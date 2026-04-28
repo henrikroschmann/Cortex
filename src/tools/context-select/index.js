@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+/**
+ * context-select: Given a task description, recommends the minimum-viable
+ * context tier from manifest.json and prints the artifact paths to load.
+ *
+ * Usage:
+ *   node tools/context-select/index.js --manifest .flexus/manifest.json --task "scaffold new NATS consumer"
+ *
+ * Outputs JSON: { tier, estimatedTokens, artifacts: [path, ...] }
+ */
+
+import fsExtra from "fs-extra";
+const { existsSync, readJsonSync } = fsExtra;
+import { resolve } from "path";
+import { selectTier } from "../../core/task-orchestrator";
+
+function getArg(name) {
+    const idx = process.argv.indexOf(name);
+    return idx >= 0 ? process.argv[idx + 1] : null;
+}
+
+  const manifestPath = resolve(getArg("--manifest") || ".flexus/manifest.json");
+const task = (getArg("--task") || "").toLowerCase();
+
+if (!existsSync(manifestPath)) {
+    process.stderr.write(`manifest not found: ${manifestPath}\n`);
+    process.exit(1);
+}
+
+const manifest = readJsonSync(manifestPath);
+const tierName = getArg("--tier") || selectTier(task);
+const tier = manifest.contextTiers?.[tierName];
+
+if (!tier) {
+    process.stderr.write(`unknown tier: ${tierName}\nAvailable: ${Object.keys(manifest.contextTiers || {}).join(", ")}\n`);
+    process.exit(1);
+}
+
+const result = {
+    tier: tierName,
+    estimatedTokens: tier.estimatedTokens,
+    artifacts: tier.artifacts.map(key => ({
+        key,
+        path: manifest.artifacts[key]?.path,
+        estimatedTokens: manifest.artifacts[key]?.estimatedTokens ?? 0,
+    })).filter(artifact => artifact.path),
+};
+
+process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);

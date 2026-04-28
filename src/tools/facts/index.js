@@ -1,0 +1,141 @@
+import fsExtra from "fs-extra";
+const { existsSync, readJsonSync, ensureDirSync, writeJsonSync } = fsExtra;
+import { resolve, basename, dirname } from "path";
+
+function getArg(name) {
+    const idx = process.argv.indexOf(name);
+    return idx >= 0 ? process.argv[idx + 1] : null;
+}
+
+function addFact(store, file, kind, name, confidence, detector, reason, metadata = {}) {
+    const fact = {
+        file,
+        kind,
+        name,
+        confidence,
+        provenance: {
+            file,
+            symbol: name || null,
+            reason,
+            detector,
+            confidence,
+        },
+        ...metadata,
+    };
+
+    store.facts.push(fact);
+    store.byFile[file] = store.byFile[file] || [];
+    store.byFile[file].push(fact);
+}
+
+function hasNameMatch(value, keywords) {
+    const lower = String(value || "").toLowerCase();
+    return keywords.some(keyword => lower.includes(keyword));
+}
+
+const repo = resolve(getArg("--repo"));
+const signaturesPath = resolve(getArg("--signatures"));
+const out = resolve(getArg("--out"));
+
+const signatures = existsSync(signaturesPath) ? readJsonSync(signaturesPath) : {};
+const result = {
+    generatedAtUtc: new Date().toISOString(),
+    repoPath: repo,
+    facts: [],
+    byFile: {},
+};
+
+for (const [file, tsSig] of Object.entries(signatures.typescript || {})) {
+    const imports = tsSig.imports || [];
+    const functions = tsSig.functions || [];
+    const classes = tsSig.classes || [];
+    const components = tsSig.components || [];
+    const hooks = tsSig.hooks || [];
+    const detections = tsSig.detections || {};
+
+    if (detections.nodeEntrypoint) {
+        addFact(result, file, "entrypoint", basename(file), 0.9, "js-entrypoint", "File bootstrap pattern or listen/createServer usage detected.");
+    }
+    if (detections.httpBootstrap) {
+        addFact(result, file, "http-bootstrap", basename(file), 0.87, "http-bootstrap", "HTTP bootstrap behavior inferred from imports and call expressions.");
+    }
+    if (detections.expressRouter) {
+        addFact(result, file, "route-handler", basename(file), 0.82, "express-router", "Express router or middleware usage detected.");
+    }
+    if (detections.reactComponentFile) {
+        addFact(result, file, "ui-surface", basename(file), 0.8, "react-surface", "JSX or React component patterns detected.");
+    }
+    if (detections.likelyPage) {
+        addFact(result, file, "page", basename(file), 0.84, "page-convention", "Page-style filename or directory convention detected.");
+    }
+
+    components.forEach(name => {
+        addFact(result, file, "ui-component", name, 0.92, "component-signature", "PascalCase function or JSX component export detected.");
+    });
+    hooks.forEach(name => {
+        addFact(result, file, "react-hook", name, 0.94, "hook-signature", "React hook naming pattern detected.");
+    });
+
+    functions.forEach(fn => {
+        if (hasNameMatch(fn.name, ["service"])) {
+            addFact(result, file, "service", fn.name, 0.76, "function-name", "Function name indicates service behavior.");
+        }
+        if (hasNameMatch(fn.name, ["handler", "middleware"])) {
+            addFact(result, file, "request-handler", fn.name, 0.72, "function-name", "Function name indicates handler or middleware behavior.");
+        }
+        if (hasNameMatch(fn.name, ["consumer", "subscribe"])) {
+            addFact(result, file, "message-consumer", fn.name, 0.7, "function-name", "Function name indicates consumer behavior.");
+        }
+        if (hasNameMatch(fn.name, ["publish", "emit", "dispatch"])) {
+            addFact(result, file, "message-publisher", fn.name, 0.68, "function-name", "Function name indicates publisher behavior.");
+        }
+    });
+
+    classes.forEach(classDecl => {
+        if (hasNameMatch(classDecl.name, ["service"])) {
+            addFact(result, file, "service", classDecl.name, 0.86, "class-name", "Class name indicates service behavior.");
+        }
+        if (hasNameMatch(classDecl.name, ["repository", "store", "query"])) {
+            addFact(result, file, "data-access", classDecl.name, 0.88, "class-name", "Class name indicates repository or query behavior.");
+        }
+    });
+
+    if (hasNameMatch(file, ["repository", "store", "query", "model"])) {
+        addFact(result, file, "data-access", basename(file), 0.66, "file-name", "File name indicates persistence or querying.");
+    }
+    if (hasNameMatch(file, ["service"])) {
+        addFact(result, file, "service", basename(file), 0.64, "file-name", "File name indicates service behavior.");
+    }
+    if (hasNameMatch(file, ["middleware"])) {
+        addFact(result, file, "request-handler", basename(file), 0.64, "file-name", "File name indicates middleware behavior.");
+    }
+
+    imports
+        .filter(entry => entry.source && !entry.source.startsWith("."))
+        .slice(0, 8)
+        .forEach(entry => {
+            addFact(result, file, "external-integration", entry.source, 0.55, "package-import", "External package import detected.");
+        });
+}
+
+for (const [file, csharpSig] of Object.entries(signatures.csharp || {})) {
+    const types = csharpSig.types || [];
+
+    types.forEach(typeDecl => {
+        if (hasNameMatch(typeDecl.name, ["controller"])) {
+            addFact(result, file, "entrypoint", typeDecl.name, 0.91, "csharp-controller", "Controller type indicates HTTP entrypoint.");
+        }
+        if (hasNameMatch(typeDecl.name, ["repository"])) {
+            addFact(result, file, "data-access", typeDecl.name, 0.9, "csharp-repository", "Repository type indicates persistence layer.");
+        }
+        if (hasNameMatch(typeDecl.name, ["service"])) {
+            addFact(result, file, "service", typeDecl.name, 0.88, "csharp-service", "Service type indicates application behavior.");
+        }
+        if (hasNameMatch(typeDecl.name, ["middleware"])) {
+            addFact(result, file, "request-handler", typeDecl.name, 0.78, "csharp-middleware", "Middleware type indicates pipeline behavior.");
+        }
+    });
+}
+
+ensureDirSync(dirname(out));
+writeJsonSync(out, result, { spaces: 2 });

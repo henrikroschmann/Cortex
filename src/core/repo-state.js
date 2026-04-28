@@ -1,0 +1,86 @@
+"use strict";
+
+import fsExtra from "fs-extra";
+const { existsSync, readJsonSync } = fsExtra;
+import { join, resolve, dirname } from "path";
+import { fileURLToPath } from "url";
+const __dirname = dirname(fileURLToPath(import.meta.url));
+import { spawnSync } from "child_process";
+
+const CLI_PATH = join(__dirname, "..", "cli", "index.js");
+
+function getCurrentCommit(repoPath) {
+    const result = spawnSync("git", ["-C", repoPath, "rev-parse", "HEAD"], { encoding: "utf8" });
+    return result.status === 0 ? result.stdout.trim() : null;
+}
+
+function isManifestFresh(manifestPath, repoPath, options = {}) {
+    if (!existsSync(manifestPath)) return false;
+
+    try {
+        const manifest = readJsonSync(manifestPath);
+        const readCurrentCommit = options.getCurrentCommit || getCurrentCommit;
+        const head = readCurrentCommit(repoPath);
+
+        if (!head || manifest.commit === "unknown") return true;
+        return manifest.commit === head;
+    } catch {
+        return false;
+    }
+}
+
+function defaultRunAnalysis(repoPath, brainDir) {
+    const result = spawnSync(
+        process.execPath,
+        [CLI_PATH, "analyze", repoPath, "--out", brainDir],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    );
+
+    return {
+        success: result.status === 0,
+        output: [result.stdout, result.stderr].filter(Boolean).join("\n").slice(0, 5000),
+    };
+}
+
+async function ensureAnalyzedRepo(repoPath, options = {}) {
+    const resolvedRepo = resolve(repoPath);
+  const brainDir = join(resolvedRepo, ".flexus");
+    const manifestPath = join(brainDir, "manifest.json");
+    const fresh = isManifestFresh(manifestPath, resolvedRepo, options);
+
+    let analyzed = false;
+    let analyzeResult = null;
+
+    if (!fresh) {
+        const runAnalysis = options.runAnalysis || defaultRunAnalysis;
+        analyzeResult = await Promise.resolve(runAnalysis(resolvedRepo, brainDir));
+        analyzed = true;
+
+        if (!analyzeResult?.success) {
+            throw new Error(`Analysis failed:\n${analyzeResult?.output || "unknown error"}`);
+        }
+    }
+
+    if (!existsSync(manifestPath)) {
+        throw new Error(`No .flexus/manifest.json found at ${brainDir}. Run analyze first.`);
+    }
+
+    const manifest = readJsonSync(manifestPath);
+
+    return {
+        repoPath: resolvedRepo,
+        brainDir,
+        manifestPath,
+        manifest,
+        fresh,
+        analyzed,
+        analyzeResult,
+    };
+}
+
+export default {
+    defaultRunAnalysis,
+    ensureAnalyzedRepo,
+    getCurrentCommit,
+    isManifestFresh,
+};

@@ -1,0 +1,251 @@
+"use strict";
+
+import { execa } from "execa";
+import fsExtra from "fs-extra";
+const { existsSync, mkdtemp, ensureDir, writeJson } = fsExtra;
+import { tmpdir } from "os";
+import { join, resolve, dirname } from "path";
+import simpleGit from "simple-git";
+import { resolveCsharpTool, getRuntimeIdentifier } from "../core/csharp-analyzer-runtime.js";
+
+import { fileURLToPath } from "url";
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = join(__dirname, "..");
+
+async function resolveRepoPath(repoPath) {
+  if (/^https?:\/\//i.test(repoPath) || repoPath.endsWith(".git")) {
+    const tmpDir = await mkdtemp(join(tmpdir(), "flexus-"));
+    await simpleGit().clone(repoPath, tmpDir, ["--depth", "1"]);
+    return tmpDir;
+  }
+
+  return resolve(repoPath);
+}
+
+async function runStep(name, runner, log) {
+  log(`-> ${name}`);
+  await runner();
+}
+
+function createRunner(stdio) {
+  return async (command, args) => execa(command, args, { stdio });
+}
+
+function hasFile(filePath) {
+  return existsSync(filePath);
+}
+
+async function runGeneratedStep(name, outputPath, runner, options = {}) {
+  const log = options.log || (() => { });
+  const resume = options.resume === true;
+
+  if (resume && hasFile(outputPath)) {
+    log(`-> ${name} skipped (existing output)`);
+    return;
+  }
+
+  await runStep(name, runner, log);
+}
+
+async function analyzeRepo(repoPath, outDir, options = {}) {
+  const resolvedRepo = await resolveRepoPath(repoPath);
+  const out = resolve(outDir);
+  const log = options.log || (() => { });
+  const stdio = options.stdio || "inherit";
+  const run = createRunner(stdio);
+
+  await ensureDir(out);
+
+  try {
+    const repomixConfig = join(ROOT_DIR, "repomix.config.json");
+    const artifactPaths = {
+      manifest: join(out, "manifest.json"),
+      repomixFull: join(out, "repo-full.xml"),
+      repomixCompressed: join(out, "repo-compressed.xml"),
+      csharpAst: join(out, "repo_signatures_csharp.json"),
+      tsAst: join(out, "repo_signatures_ts.json"),
+      mergedAst: join(out, "repo_signatures_all.json"),
+      facts: join(out, "repo_facts.json"),
+      entrypoints: join(out, "repo_entrypoints.json"),
+      relations: join(out, "repo_relations.json"),
+      semanticIndex: join(out, "repo_index.json"),
+      architecture: join(out, "repo_architecture.md"),
+    };
+    const resume = !hasFile(artifactPaths.manifest)
+      && Object.values(artifactPaths).some(filePath => filePath !== artifactPaths.manifest && hasFile(filePath));
+
+    await runGeneratedStep("RepoMix full", artifactPaths.repomixFull, async () => {
+      await run("npx", [
+        "repomix",
+        resolvedRepo,
+        "--config",
+        repomixConfig,
+        "--output",
+        artifactPaths.repomixFull
+      ]);
+    }, { log, resume });
+
+    await runGeneratedStep("RepoMix compressed", artifactPaths.repomixCompressed, async () => {
+      await run("npx", [
+        "repomix",
+        resolvedRepo,
+        "--config",
+        repomixConfig,
+        "--compress",
+        "--output",
+        artifactPaths.repomixCompressed
+      ]);
+    }, { log, resume });
+
+    const hasCsharp = (await import("glob")).glob.sync("**/*.cs", {
+      cwd: resolvedRepo,
+      ignore: ["**/bin/**", "**/obj/**"]
+    }).length > 0;
+
+    const hasScript = (await import("glob")).glob.sync("**/*.{js,jsx,ts,tsx}", {
+      cwd: resolvedRepo,
+      ignore: ["**/node_modules/**", "**/dist/**", "**/build/**"]
+    }).length > 0;
+
+    if (hasCsharp) {
+      await runGeneratedStep("C# AST", artifactPaths.csharpAst, async () => {
+        const tool = resolveCsharpTool();
+        await run(tool.command, [
+          ...tool.args,
+          "--repo",
+          resolvedRepo,
+          "--out",
+          artifactPaths.csharpAst
+        ]);
+      }, { log, resume });
+    } else {
+      log("-> C# AST skipped (no .cs files)");
+      await writeJson(artifactPaths.csharpAst, {});
+    }
+
+    if (hasScript) {
+      await runGeneratedStep("TS AST", artifactPaths.tsAst, async () => {
+        await run("node", [
+          join(ROOT_DIR, "tools", "ast-ts", "index.js"),
+          "--repo",
+          resolvedRepo,
+          "--out",
+          artifactPaths.tsAst
+        ]);
+      }, { log, resume });
+    } else {
+      log("-> TS AST skipped (no .js/.jsx/.ts/.tsx files)");
+      await writeJson(artifactPaths.tsAst, {});
+    }
+
+    await runGeneratedStep("Merge signatures", artifactPaths.mergedAst, async () => {
+      await run("node", [
+        join(ROOT_DIR, "tools", "merge-signatures", "index.js"),
+        "--csharp",
+        artifactPaths.csharpAst,
+        "--ts",
+        artifactPaths.tsAst,
+        "--out",
+        artifactPaths.mergedAst
+      ]);
+    }, { log, resume });
+
+    await runGeneratedStep("Facts", artifactPaths.facts, async () => {
+      await run("node", [
+        join(ROOT_DIR, "tools", "facts", "index.js"),
+        "--repo",
+        resolvedRepo,
+        "--signatures",
+        artifactPaths.mergedAst,
+        "--out",
+        artifactPaths.facts
+      ]);
+    }, { log, resume });
+
+    await runGeneratedStep("Entrypoints", artifactPaths.entrypoints, async () => {
+      await run("node", [
+        join(ROOT_DIR, "tools", "entrypoints", "index.js"),
+        "--facts",
+        artifactPaths.facts,
+        "--out",
+        artifactPaths.entrypoints
+      ]);
+    }, { log, resume });
+
+    await runGeneratedStep("Relations", artifactPaths.relations, async () => {
+      await run("node", [
+        join(ROOT_DIR, "tools", "relations", "index.js"),
+        "--repo",
+        resolvedRepo,
+        "--signatures",
+        artifactPaths.mergedAst,
+        "--facts",
+        artifactPaths.facts,
+        "--out",
+        artifactPaths.relations
+      ]);
+    }, { log, resume });
+
+    await runGeneratedStep("Semantic index", artifactPaths.semanticIndex, async () => {
+      await run("node", [
+        join(ROOT_DIR, "tools", "semantic-index", "index.js"),
+        "--repo",
+        resolvedRepo,
+        "--signatures",
+        artifactPaths.mergedAst,
+        "--facts",
+        artifactPaths.facts,
+        "--out",
+        artifactPaths.semanticIndex
+      ]);
+    }, { log, resume });
+
+    await runGeneratedStep("Architecture", artifactPaths.architecture, async () => {
+      await run("node", [
+        join(ROOT_DIR, "tools", "architecture", "index.js"),
+        "--repo",
+        resolvedRepo,
+        "--index",
+        artifactPaths.semanticIndex,
+        "--signatures",
+        artifactPaths.mergedAst,
+        "--facts",
+        artifactPaths.facts,
+        "--relations",
+        artifactPaths.relations,
+        "--entrypoints",
+        artifactPaths.entrypoints,
+        "--out",
+        artifactPaths.architecture
+      ]);
+    }, { log, resume });
+
+    await runGeneratedStep("Manifest", artifactPaths.manifest, async () => {
+      await run("node", [
+        join(ROOT_DIR, "tools", "manifest", "index.js"),
+        "--repo",
+        resolvedRepo,
+        "--outDir",
+        out,
+        "--out",
+        artifactPaths.manifest
+      ]);
+    }, { log, resume });
+  } catch (err) {
+    throw new Error(err.shortMessage || err.message);
+  }
+
+  return {
+    resolvedRepo,
+    out
+  };
+}
+
+export { analyzeRepo, resolveRepoPath };
+
+export default {
+  analyzeRepo,
+  resolveRepoPath,
+  resolveCsharpTool,
+  getRuntimeIdentifier
+};

@@ -1,0 +1,46 @@
+{
+  "output": {
+    "filePath": ".flexus/repo-full.xml",
+    "style": "xml"
+  },
+  "include": [
+    "src/**/*",
+    "apps/**/*",
+    "services/**/*",
+    "modules/**/*",
+    "packages/**/*",
+    "tests/**/*",
+    "docs/**/*",
+    "*.sln",
+    "**/*.csproj",
+    "**/*.props",
+    "**/*.targets",
+    "**/*.cs",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.js",
+    "**/*.jsx",
+    "**/*.json",
+    "**/*.sql",
+    "**/*.md",
+    "**/*.yml",
+    "**/*.yaml"
+  ],
+  "ignore": {
+    "customPatterns": [
+      "**/bin/**",
+      "**/obj/**",
+      "**/dist/**",
+      "**/build/**",
+      "**/coverage/**",
+      "**/.next/**",
+      "**/node_modules/**",
+      "**/*.png",
+      "**/*.jpg",
+      "**/*.jpeg",
+      "**/*.gif",
+      "**/*.pdf",
+      "**/*.zip"
+    ]
+  }
+}
