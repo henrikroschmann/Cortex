@@ -44,7 +44,7 @@ function defaultRunAnalysis(repoPath, brainDir) {
 
 async function ensureAnalyzedRepo(repoPath, options = {}) {
     const resolvedRepo = resolve(repoPath);
-  const brainDir = join(resolvedRepo, ".flexus");
+  const brainDir = join(resolvedRepo, ".cortex");
     const manifestPath = join(brainDir, "manifest.json");
     const fresh = isManifestFresh(manifestPath, resolvedRepo, options);
 
@@ -62,7 +62,7 @@ async function ensureAnalyzedRepo(repoPath, options = {}) {
     }
 
     if (!existsSync(manifestPath)) {
-        throw new Error(`No .flexus/manifest.json found at ${brainDir}. Run analyze first.`);
+        throw new Error(`No .cortex/manifest.json found at ${brainDir}. Run analyze first.`);
     }
 
     const manifest = readJsonSync(manifestPath);
