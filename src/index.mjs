@@ -7,6 +7,8 @@ const { version } = pkgJson;
 import { analyzeRepo } from "./lib/analyze-repo.js";
 import { ensureRepomix } from "./core/tool-installer.js";
 import { selectTier, getTierArtifacts } from "./core/task-routing.js";
+import { loadGraph } from "./core/graph/load-graph.js";
+import { traceImpact } from "./tools/trace-impact/index.js";
 import fsExtra from "fs-extra";
 const { existsSync, readJsonSync, writeFileSync } = fsExtra;
 
@@ -140,6 +142,33 @@ program
       }
 
       process.stdout.write("done\n");
+    } catch (err) {
+      process.stderr.write(`ERROR ${err.message}\n`);
+      process.exit(1);
+    }
+  });
+
+program
+  .command("trace-impact <symbol>")
+  .option("--graph <dir>", "graph directory", ".cortex/graph")
+  .option("--max-depth <n>", "maximum traversal depth", value => Number.parseInt(value, 10), 4)
+  .option("--min-confidence <n>", "minimum path confidence", value => Number.parseFloat(value), 0.1)
+  .option("--direction <mode>", "traversal direction: forward, reverse, or both", "forward")
+  .option("--strict", "refuse stale or dirty graph data", false)
+  .action((symbol, options) => {
+    try {
+      const graph = loadGraph(options.graph);
+      const result = traceImpact(graph, symbol, {
+        maxDepth: options.maxDepth,
+        minConfidence: options.minConfidence,
+        direction: options.direction,
+        strict: options.strict,
+      });
+
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      if (result.errors.length > 0) {
+        process.exit(1);
+      }
     } catch (err) {
       process.stderr.write(`ERROR ${err.message}\n`);
       process.exit(1);

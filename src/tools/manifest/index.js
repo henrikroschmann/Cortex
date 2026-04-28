@@ -39,6 +39,10 @@ const artifactPaths = {
     mergedAst:         join(outDir, "repo_signatures_all.json"),
     csharpAst:         join(outDir, "repo_signatures_csharp.json"),
     tsAst:             join(outDir, "repo_signatures_ts.json"),
+    graphNodes:        join(outDir, "graph", "nodes.json"),
+    graphEdges:        join(outDir, "graph", "edges.json"),
+    graphIndexes:      join(outDir, "graph", "indexes.json"),
+    graphManifest:     join(outDir, "graph", "manifest.json"),
     repomixCompressed: join(outDir, "repo-compressed.xml"),
     repomixFull:       join(outDir, "repo-full.xml"),
 };

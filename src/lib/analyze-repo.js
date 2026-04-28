@@ -2,11 +2,12 @@
 
 import { execa } from "execa";
 import fsExtra from "fs-extra";
-const { existsSync, mkdtemp, ensureDir, writeJson } = fsExtra;
+const { existsSync, mkdtemp, ensureDir, readJson, writeJson } = fsExtra;
 import { tmpdir } from "os";
 import { join, resolve, dirname } from "path";
 import simpleGit from "simple-git";
 import { resolveCsharpTool, getRuntimeIdentifier } from "../core/csharp-analyzer-runtime.js";
+import { generateGraph } from "../core/graph/generate-graph.js";
 
 import { fileURLToPath } from "url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -70,6 +71,10 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       relations: join(out, "repo_relations.json"),
       semanticIndex: join(out, "repo_index.json"),
       architecture: join(out, "repo_architecture.md"),
+      graphNodes: join(out, "graph", "nodes.json"),
+      graphEdges: join(out, "graph", "edges.json"),
+      graphIndexes: join(out, "graph", "indexes.json"),
+      graphManifest: join(out, "graph", "manifest.json"),
     };
     const resume = !hasFile(artifactPaths.manifest)
       && Object.values(artifactPaths).some(filePath => filePath !== artifactPaths.manifest && hasFile(filePath));
@@ -198,6 +203,26 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
         "--out",
         artifactPaths.semanticIndex
       ]);
+    }, { log, resume });
+
+    await runGeneratedStep("Graph", artifactPaths.graphManifest, async () => {
+      const signatures = await readJson(artifactPaths.mergedAst);
+      const facts = await readJson(artifactPaths.facts);
+      const relations = await readJson(artifactPaths.relations);
+      const graph = generateGraph({ repoRoot: resolvedRepo, signatures, facts, relations });
+      const graphDir = join(out, "graph");
+
+      await ensureDir(graphDir);
+      await writeJson(artifactPaths.graphNodes, graph.nodes, { spaces: 2 });
+      await writeJson(artifactPaths.graphEdges, graph.edges, { spaces: 2 });
+      await writeJson(artifactPaths.graphIndexes, graph.indexes, { spaces: 2 });
+      await writeJson(artifactPaths.graphManifest, {
+        version: graph.version,
+        commit: graph.commit,
+        generatedAtUtc: graph.generatedAtUtc,
+        dirty: graph.dirty,
+        dirtyNodes: graph.dirtyNodes,
+      }, { spaces: 2 });
     }, { log, resume });
 
     await runGeneratedStep("Architecture", artifactPaths.architecture, async () => {

@@ -21,6 +21,7 @@
   },
   "files": [
     "cli",
+    "src",
     "core",
     "lib",
     "mcp-server",
@@ -45,6 +46,7 @@
     "ci": "node cli/index.js analyze . --out .cortex",
     "mcp": "node mcp-server/index.js",
     "test": "node --test",
+    "trace-impact": "node src/index.mjs trace-impact",
     "pack:handoff": "powershell -ExecutionPolicy Bypass -File ./scripts/package-local.ps1",
     "pack:handoff:windows": "powershell -ExecutionPolicy Bypass -File ./scripts/package-local.ps1 -RuntimeIdentifiers win-x64",
     "pack:handoff:mac": "powershell -ExecutionPolicy Bypass -File ./scripts/package-local.ps1 -RuntimeIdentifiers osx-x64,osx-arm64",
