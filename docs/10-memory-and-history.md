@@ -2,14 +2,14 @@
 
 ## Purpose
 
-Flexus keeps lightweight JSON memory for sessions and an optional SQLite history database for queryable workflow records. Memory captures what the agent learned during a session; history captures tasks, decisions, context access, and artifact versions.
+cortex keeps lightweight JSON memory for sessions and an optional SQLite history database for queryable workflow records. Memory captures what the agent learned during a session; history captures tasks, decisions, context access, and artifact versions.
 
 ## User-Facing Entry Points
 
 CLI:
 
-- `flexus session memory <sessionId>`
-- `flexus session events <sessionId>`
+- `cortex session memory <sessionId>`
+- `cortex session events <sessionId>`
 
 MCP:
 
@@ -24,7 +24,7 @@ Environment:
 
 JSON memory is managed by `core/memory/memory-store.js`.
 
-Repo memory is stored at `.flexus/repo_memory.json` and contains:
+Repo memory is stored at `.cortex/repo_memory.json` and contains:
 
 - `conventions`
 - `validationRecipes`
@@ -32,16 +32,16 @@ Repo memory is stored at `.flexus/repo_memory.json` and contains:
 - `preferredCommands`
 - `casesPromoted`
 
-Session memory is stored at `.flexus/sessions/<sessionId>/session_memory.json` and contains:
+Session memory is stored at `.cortex/sessions/<sessionId>/session_memory.json` and contains:
 
 - `discoveries`
 - `assumptions`
 - `blockers`
 - `decisions`
 
-When a node result contains a `memory` object with those arrays, `submitNodeResult` appends the entries to session memory. Completed sessions are promoted into `.flexus/case_library/<sessionId>.json` and referenced from repo memory.
+When a node result contains a `memory` object with those arrays, `submitNodeResult` appends the entries to session memory. Completed sessions are promoted into `.cortex/case_library/<sessionId>.json` and referenced from repo memory.
 
-SQLite history is managed by `core/history-store.js`. It is enabled by default unless disabled through options or `AGENT_BRAIN_HISTORY_ENABLED`. If `better-sqlite3` is missing or cannot load, Flexus degrades gracefully and continues without history.
+SQLite history is managed by `core/history-store.js`. It is enabled by default unless disabled through options or `AGENT_BRAIN_HISTORY_ENABLED`. If `better-sqlite3` is missing or cannot load, cortex degrades gracefully and continues without history.
 
 The MCP server starts a history session on boot when history initializes successfully.
 
@@ -49,16 +49,16 @@ The MCP server starts a history session on boot when history initializes success
 
 JSON files:
 
-- `.flexus/repo_memory.json`
-- `.flexus/sessions/<sessionId>/session_memory.json`
-- `.flexus/case_library/<sessionId>.json`
-- `.flexus/sessions/<sessionId>/events.jsonl`
+- `.cortex/repo_memory.json`
+- `.cortex/sessions/<sessionId>/session_memory.json`
+- `.cortex/case_library/<sessionId>.json`
+- `.cortex/sessions/<sessionId>/events.jsonl`
 
 SQLite database:
 
-- `.flexus/history.db`
-- `.flexus/history.db-shm`
-- `.flexus/history.db-wal`
+- `.cortex/history.db`
+- `.cortex/history.db-shm`
+- `.cortex/history.db-wal`
 
 SQLite tables:
 
@@ -73,13 +73,13 @@ Default retention is 30 days. Retention is enforced by pruning expired task, dec
 
 ## Important Code Paths
 
-- `flexus/flexus/core/memory/memory-store.js`: JSON memory and case promotion.
-- `flexus/flexus/core/history-store.js`: SQLite schema and history APIs.
-- `flexus/flexus/core/session/session-history.js`: session event to history logging bridge.
-- `flexus/flexus/core/session/session.js`: appends memory from node results.
-- `flexus/flexus/mcp-server/tools/memory-tools.js`: event and memory query tools.
-- `flexus/flexus/test/history-store.test.js`: history store tests.
-- `flexus/flexus/test/integration/session-workflow.test.js`: session history logging tests.
+- `cortex/cortex/core/memory/memory-store.js`: JSON memory and case promotion.
+- `cortex/cortex/core/history-store.js`: SQLite schema and history APIs.
+- `cortex/cortex/core/session/session-history.js`: session event to history logging bridge.
+- `cortex/cortex/core/session/session.js`: appends memory from node results.
+- `cortex/cortex/mcp-server/tools/memory-tools.js`: event and memory query tools.
+- `cortex/cortex/test/history-store.test.js`: history store tests.
+- `cortex/cortex/test/integration/session-workflow.test.js`: session history logging tests.
 
 ## Constraints And Gaps
 

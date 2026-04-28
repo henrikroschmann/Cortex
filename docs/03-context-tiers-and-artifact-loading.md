@@ -2,11 +2,11 @@
 
 ## Purpose
 
-Context tiers let Flexus load the smallest useful set of `.flexus/` artifacts for a task. This gives external agents enough repository context without always loading full packed source.
+Context tiers let cortex load the smallest useful set of `.cortex/` artifacts for a task. This gives external agents enough repository context without always loading full packed source.
 
 ## User-Facing Entry Points
 
-- CLI task commands: `flexus plan`, `flexus run`, `flexus fix`
+- CLI task commands: `cortex plan`, `cortex run`, `cortex fix`
 - MCP tools: `route_task`, `load_context`, `get_skill_with_context`
 - Utility script: `node tools/context-select/index.js --manifest <manifest> --task <task>`
 
@@ -34,7 +34,7 @@ Task tier selection happens in `core/task-routing.js`:
 
 ## Data/Files Produced
 
-Context tier metadata lives in `.flexus/manifest.json`:
+Context tier metadata lives in `.cortex/manifest.json`:
 
 - `artifacts`: path, size, and estimated token count per artifact.
 - `contextTiers`: artifact keys and total estimated tokens per tier.
@@ -47,11 +47,11 @@ Context tier metadata lives in `.flexus/manifest.json`:
 
 ## Important Code Paths
 
-- `flexus/flexus/core/task-routing.js`: tier selection and artifact lookup.
-- `flexus/flexus/tools/manifest/index.js`: tier definitions and token estimates.
-- `flexus/flexus/mcp-server/load-context.js`: artifact content loading and truncation.
-- `flexus/flexus/core/task-orchestrator.js`: effective tier selection for skill briefs.
-- `flexus/flexus/tools/context-select/index.js`: standalone tier selection helper.
+- `cortex/cortex/core/task-routing.js`: tier selection and artifact lookup.
+- `cortex/cortex/tools/manifest/index.js`: tier definitions and token estimates.
+- `cortex/cortex/mcp-server/load-context.js`: artifact content loading and truncation.
+- `cortex/cortex/core/task-orchestrator.js`: effective tier selection for skill briefs.
+- `cortex/cortex/tools/context-select/index.js`: standalone tier selection helper.
 
 ## Constraints And Gaps
 

@@ -2,30 +2,30 @@
 
 ## Purpose
 
-The CLI provides direct commands for analysis, task brief generation, and persistent session management. It is the simplest way to use Flexus without MCP client integration.
+The CLI provides direct commands for analysis, task brief generation, and persistent session management. It is the simplest way to use cortex without MCP client integration.
 
 ## User-Facing Entry Points
 
 Top-level commands:
 
-- `flexus analyze <repoPath> --out <dir>`
-- `flexus plan <task> --repo <path>`
-- `flexus run <task> --repo <path>`
-- `flexus fix <task> --repo <path>`
+- `cortex analyze <repoPath> --out <dir>`
+- `cortex plan <task> --repo <path>`
+- `cortex run <task> --repo <path>`
+- `cortex fix <task> --repo <path>`
 
 Session commands:
 
-- `flexus session create <objective>`
-- `flexus session get <sessionId>`
-- `flexus session list`
-- `flexus session resume <sessionId>`
-- `flexus session advance <sessionId>`
-- `flexus session submit <sessionId> <nodeId> <resultJson>`
-- `flexus session verify <sessionId> <resultJson>`
-- `flexus session approve <sessionId> <reason>`
-- `flexus session decide <sessionId> <approvalId> <decision>`
-- `flexus session events <sessionId>`
-- `flexus session memory <sessionId>`
+- `cortex session create <objective>`
+- `cortex session get <sessionId>`
+- `cortex session list`
+- `cortex session resume <sessionId>`
+- `cortex session advance <sessionId>`
+- `cortex session submit <sessionId> <nodeId> <resultJson>`
+- `cortex session verify <sessionId> <resultJson>`
+- `cortex session approve <sessionId> <reason>`
+- `cortex session decide <sessionId> <approvalId> <decision>`
+- `cortex session events <sessionId>`
+- `cortex session memory <sessionId>`
 
 ## How It Works
 
@@ -37,7 +37,7 @@ Session commands:
 - `skillExecutionBrief`
 - `humanSummary`
 
-Task envelope creation ensures the target repository is analyzed. If `.flexus/manifest.json` is missing or stale relative to the current git commit, analysis is run before the brief is built.
+Task envelope creation ensures the target repository is analyzed. If `.cortex/manifest.json` is missing or stale relative to the current git commit, analysis is run before the brief is built.
 
 Session subcommands wrap the public API in `core/session/session.js`. `submit` and `verify` accept JSON inline or `-` to read JSON from stdin.
 
@@ -45,22 +45,22 @@ Session subcommands wrap the public API in `core/session/session.js`. `submit` a
 
 CLI commands can produce:
 
-- `.flexus/` analysis artifacts through `analyze`.
+- `.cortex/` analysis artifacts through `analyze`.
 - JSON task briefs printed to stdout.
-- `.flexus/sessions/<sessionId>/session.json` through session creation and updates.
-- `.flexus/sessions/<sessionId>/events.jsonl` through session events.
-- `.flexus/sessions/<sessionId>/session_memory.json` through submitted memory.
-- `.flexus/repo_memory.json` and `.flexus/case_library/` through memory and completed sessions.
-- `.flexus/history.db` when SQLite history is enabled and available.
+- `.cortex/sessions/<sessionId>/session.json` through session creation and updates.
+- `.cortex/sessions/<sessionId>/events.jsonl` through session events.
+- `.cortex/sessions/<sessionId>/session_memory.json` through submitted memory.
+- `.cortex/repo_memory.json` and `.cortex/case_library/` through memory and completed sessions.
+- `.cortex/history.db` when SQLite history is enabled and available.
 
 ## Important Code Paths
 
-- `flexus/flexus/cli/index.js`: CLI bin shim.
-- `flexus/flexus/cli/index.mjs`: top-level CLI commands.
-- `flexus/flexus/cli/commands/session.js`: session subcommands.
-- `flexus/flexus/core/task-orchestrator.js`: task envelope and skill brief creation.
-- `flexus/flexus/core/execution-briefs.js`: intent summaries, mode instructions, diagnostic hints, and CLI summary.
-- `flexus/flexus/core/repo-state.js`: manifest freshness and auto-analysis.
+- `cortex/cortex/cli/index.js`: CLI bin shim.
+- `cortex/cortex/cli/index.mjs`: top-level CLI commands.
+- `cortex/cortex/cli/commands/session.js`: session subcommands.
+- `cortex/cortex/core/task-orchestrator.js`: task envelope and skill brief creation.
+- `cortex/cortex/core/execution-briefs.js`: intent summaries, mode instructions, diagnostic hints, and CLI summary.
+- `cortex/cortex/core/repo-state.js`: manifest freshness and auto-analysis.
 
 ## Constraints And Gaps
 

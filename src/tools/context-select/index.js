@@ -4,7 +4,7 @@
  * context tier from manifest.json and prints the artifact paths to load.
  *
  * Usage:
- *   node tools/context-select/index.js --manifest .flexus/manifest.json --task "scaffold new NATS consumer"
+ *   node tools/context-select/index.js --manifest .cortex/manifest.json --task "scaffold new NATS consumer"
  *
  * Outputs JSON: { tier, estimatedTokens, artifacts: [path, ...] }
  */
@@ -19,7 +19,7 @@ function getArg(name) {
     return idx >= 0 ? process.argv[idx + 1] : null;
 }
 
-  const manifestPath = resolve(getArg("--manifest") || ".flexus/manifest.json");
+  const manifestPath = resolve(getArg("--manifest") || ".cortex/manifest.json");
 const task = (getArg("--task") || "").toLowerCase();
 
 if (!existsSync(manifestPath)) {

@@ -26,7 +26,7 @@ function buildModeInstructions({ mode, task, suggestedSkill, tier, documentation
         ? `Use the "${documentationSkill.displayName}" skill for the final documentation phase.`
         : "Use the repository documentation conventions visible in the target repo for the final documentation phase.";
     const commonConstraints = [
-        "Use the selected .flexus artifacts as the primary source of repo context.",
+        "Use the selected .cortex artifacts as the primary source of repo context.",
         "Keep reasoning and file edits in the external MCP-capable agent runtime.",
         "Do not invent frameworks, folders, or conventions that are not supported by the loaded context.",
     ];

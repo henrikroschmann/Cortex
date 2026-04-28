@@ -5,7 +5,7 @@ node_modules/
 dist/
 build/
 .cortex/
-.flexus/
+.cortex/
 
 # Test & coverage
 test/

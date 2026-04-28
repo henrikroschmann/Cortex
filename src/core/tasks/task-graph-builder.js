@@ -25,7 +25,7 @@ const PRE_COMPLETED = {
  */
 function buildTaskGraph({ objective, mode, tier, suggestedSkill, requiresApproval }) {
     const nodes = [
-        createNode("analyze",        NODE_TYPES.ANALYZE_REPO,   "Analyze Repo",    "Ensure repository analysis artifacts are fresh.", { ...PRE_COMPLETED, allowedActions: ["analyze_repo"], expectedOutput: { manifest: "Fresh .flexus manifest" } }),
+        createNode("analyze",        NODE_TYPES.ANALYZE_REPO,   "Analyze Repo",    "Ensure repository analysis artifacts are fresh.", { ...PRE_COMPLETED, allowedActions: ["analyze_repo"], expectedOutput: { manifest: "Fresh .cortex manifest" } }),
         createNode("select_context", NODE_TYPES.SELECT_CONTEXT, "Select Context",  "Choose the minimum viable context tier.", { ...PRE_COMPLETED, allowedActions: ["load_context"], expectedOutput: { selectedTier: tier }, result: { success: true, selectedTier: tier } }),
         createNode("select_skill",   NODE_TYPES.SELECT_SKILL,   "Select Skill",    "Route the task to the best matching repository skill.", { ...PRE_COMPLETED, allowedActions: ["list_skills", "get_skill_with_context"], expectedOutput: { skill: suggestedSkill?.id ?? null }, result: { success: true, skill: suggestedSkill ?? null } }),
         createNode("plan",           NODE_TYPES.PLAN_CHANGE,    "Plan Change",     `Produce a decision-ready plan for "${objective}".`, {

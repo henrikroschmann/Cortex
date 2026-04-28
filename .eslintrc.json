@@ -21,7 +21,7 @@
     "node_modules/",
     "dist/",
     ".cortex/",
-    ".flexus/",
+    ".cortex/",
     "*.min.js"
   ]
 }

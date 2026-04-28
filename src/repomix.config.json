@@ -1,6 +1,6 @@
 {
   "output": {
-    "filePath": ".flexus/repo-full.xml",
+    "filePath": ".cortex/repo-full.xml",
     "style": "xml"
   },
   "include": [

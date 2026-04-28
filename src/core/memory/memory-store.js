@@ -2,7 +2,7 @@
 
 /**
  * memory-store.js
- * Manages repo-level and session-level memory files under .flexus/.
+ * Manages repo-level and session-level memory files under .cortex/.
  * Only changes when memory schema or persistence strategy changes.
  */
 

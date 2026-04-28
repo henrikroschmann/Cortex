@@ -1,13 +1,13 @@
  di# Agent Brain
 
-Portable repo analyzer that produces a standard `.flexus/` folder for any repository.
+Portable repo analyzer that produces a standard `.cortex/` folder for any repository.
 
-Run it once against a repo and any compatible AI agent gains structured repo context plus a reusable skill library. `flexus` does not embed an LLM runtime. It provides context, routing, and execution briefs over CLI and MCP so an external MCP-capable agent can do the reasoning and edits.
+Run it once against a repo and any compatible AI agent gains structured repo context plus a reusable skill library. `cortex` does not embed an LLM runtime. It provides context, routing, and execution briefs over CLI and MCP so an external MCP-capable agent can do the reasoning and edits.
 
 ## How It Works
 
 ```text
-flexus analyze /path/to/repo --out /path/to/repo/.flexus
+cortex analyze /path/to/repo --out /path/to/repo/.cortex
 ```
 
 The analysis pipeline writes these artifacts:
@@ -45,45 +45,45 @@ npm install
 dotnet build tools/ast-csharp
 ```
 
-If `repomix` is not already installed, `flexus analyze` falls back to `npx --yes repomix` and downloads it on demand as part of the workflow.
+If `repomix` is not already installed, `cortex analyze` falls back to `npx --yes repomix` and downloads it on demand as part of the workflow.
 
 ## CLI
 
 Analyze a local repo:
 
 ```bash
-flexus analyze /path/to/repo --out /path/to/repo/.flexus
+cortex analyze /path/to/repo --out /path/to/repo/.cortex
 ```
 
 Analyze a remote repo:
 
 ```bash
-flexus analyze https://github.com/nexus/my-service.git --out ./output
+cortex analyze https://github.com/nexus/my-service.git --out ./output
 ```
 
 Create a planning brief for the current repo:
 
 ```bash
-flexus plan "add tracing to service"
+cortex plan "add tracing to service"
 ```
 
 Create an execution brief for the current repo:
 
 ```bash
-flexus run "add tracing to service"
+cortex run "add tracing to service"
 ```
 
 Create a diagnostic and execution brief for an issue:
 
 ```bash
-flexus fix "retry logic fails on timeout"
+cortex fix "retry logic fails on timeout"
 ```
 
 Select the minimum context tier for a task:
 
 ```bash
 node tools/context-select/index.js \
-  --manifest /path/to/repo/.flexus/manifest.json \
+  --manifest /path/to/repo/.cortex/manifest.json \
   --task "scaffold a new NATS consumer"
 ```
 
@@ -104,9 +104,9 @@ npm test
 ```mermaid
 sequenceDiagram
     participant User
-    participant CLI as flexus CLI
+    participant CLI as cortex CLI
     participant Core as Shared Orchestrator
-    participant Repo as Repo/.flexus
+    participant Repo as Repo/.cortex
     participant Skill as Skill Loader
 
     User->>CLI: plan|run|fix <task>
@@ -114,7 +114,7 @@ sequenceDiagram
     Core->>Repo: check manifest freshness
     alt stale or missing
         Core->>CLI: invoke analyze flow
-        CLI->>Repo: regenerate .flexus artifacts
+        CLI->>Repo: regenerate .cortex artifacts
     end
     Core->>Repo: load manifest tier metadata
     Core->>Skill: match best skill
@@ -154,10 +154,10 @@ Each skill declares the expected context budget so the external agent can stay o
 
 ```bash
 # Planning brief (selects tier and suggested skill)
-flexus plan "analyze repository patterns and create replication blueprint for another domain"
+cortex plan "analyze repository patterns and create replication blueprint for another domain"
 
 # Execution brief with mode-specific workflow
-flexus run "analyze repository patterns and create replication blueprint for another domain"
+cortex run "analyze repository patterns and create replication blueprint for another domain"
 ```
 
 When routing matches `analyze-repo-patterns`, use the returned guidance to produce:
@@ -181,7 +181,7 @@ Avoid prompts like these if your intent is architecture replication (they often 
 
 ## MCP Server
 
-`flexus` ships an [MCP](https://modelcontextprotocol.io/) stdio server so any MCP-capable agent can use the analysis pipeline and skills as structured tools.
+`cortex` ships an [MCP](https://modelcontextprotocol.io/) stdio server so any MCP-capable agent can use the analysis pipeline and skills as structured tools.
 
 VS Code registration is already present in `.vscode/mcp.json`.
 
@@ -197,8 +197,8 @@ npm run mcp
 
 | Tool | Description |
 |------|-------------|
-| `route_task` | Smart entry point. Ensures `.flexus` is fresh, picks a context tier, and suggests the best skill. With `mode=plan|run|fix`, returns a structured task envelope. |
-| `analyze_repo` | Runs the full analysis pipeline and writes `.flexus/` artifacts. |
+| `route_task` | Smart entry point. Ensures `.cortex` is fresh, picks a context tier, and suggests the best skill. With `mode=plan|run|fix`, returns a structured task envelope. |
+| `analyze_repo` | Runs the full analysis pipeline and writes `.cortex/` artifacts. |
 | `load_context` | Loads artifact contents for a requested tier. |
 | `list_skills` | Lists available skills from frontmatter. |
 | `get_skill_with_context` | Returns full skill guidance plus the selected context. With `mode`, also returns mode-specific execution instructions and fix diagnostics when relevant. |
@@ -220,9 +220,9 @@ npm run mcp
 ```mermaid
 sequenceDiagram
     participant Agent as MCP Client Agent
-    participant Server as flexus MCP Server
+    participant Server as cortex MCP Server
     participant Core as Shared Orchestrator
-    participant Repo as Repo/.flexus
+    participant Repo as Repo/.cortex
 
     Agent->>Server: route_task(task, repoPath, "run")
     Server->>Core: routeTask(...)
@@ -247,9 +247,9 @@ npx @modelcontextprotocol/inspector node mcp-server/index.js
 
 ### Experimental: SQLite session history (Phase 2)
 
-`flexus` now includes an optional repo-local history store inspired by the `context-mode` session model.
+`cortex` now includes an optional repo-local history store inspired by the `context-mode` session model.
 
-- DB path: `.flexus/history.db`
+- DB path: `.cortex/history.db`
 - Retention: rolling 30 days (default)
 - Status: session lifecycle logging is enabled for workflow actions, approvals, verification, memory additions, and context artifact access. Retrieval tools are added in later phases.
 
@@ -268,8 +268,8 @@ $env:AGENT_BRAIN_HISTORY_ENABLED="false"; node mcp-server/index.js
 Notes:
 
 - If `better-sqlite3` is unavailable, MCP starts normally and logs a non-fatal history-disabled message to stderr.
-- File-based session state, events, and memory under `.flexus/sessions` remain the fallback persistence path.
-- Session files under `.flexus/sessions` remain the source of truth for workflow state, while `history.db` now captures queryable SQLite history for the same session lifecycle.
+- File-based session state, events, and memory under `.cortex/sessions` remain the fallback persistence path.
+- Session files under `.cortex/sessions` remain the source of truth for workflow state, while `history.db` now captures queryable SQLite history for the same session lifecycle.
 
 ## Packaging a handoff release
 
@@ -288,18 +288,18 @@ npm run pack:handoff:windows
 npm run pack:handoff:mac
 ```
 
-Output is written to `dist/` as `flexus-<version>-<rids>.tgz`.
+Output is written to `dist/` as `cortex-<version>-<rids>.tgz`.
 
 ### Install on the target machine
 
 ```bash
-npm install -g flexus-<version>-<rids>.tgz
+npm install -g cortex-<version>-<rids>.tgz
 ```
 
 Then point the MCP host at:
 
 ```
-command: flexus-mcp
+command: cortex-mcp
 ```
 
 ### What the script does
@@ -308,7 +308,7 @@ command: flexus-mcp
 2. Runs `npm ci --omit=dev` to capture only production dependencies.
 3. Runs `dotnet publish --self-contained` for each requested runtime identifier.
 4. Calls `npm pack` on the stage folder to produce the `.tgz`.
-5. Names the tarball `flexus-<version>-<rids>.tgz` and moves it to `dist/`.
+5. Names the tarball `cortex-<version>-<rids>.tgz` and moves it to `dist/`.
 
 ### Requirements
 
@@ -348,5 +348,5 @@ This pattern is useful when you want MCP analysis and repository exploration to 
 ## Notes
 
 - Repo-specific conventions belong in skills, not in the analyzer.
-- `flexus` stays stateless and portable: it reads repos and produces artifacts.
+- `cortex` stays stateless and portable: it reads repos and produces artifacts.
 - The external MCP-capable agent owns reasoning, code generation, and file edits.

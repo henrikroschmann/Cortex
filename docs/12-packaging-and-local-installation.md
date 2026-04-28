@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Flexus can be used from source during development or packaged into a handoff tarball that includes production dependencies and self-contained C# analyzer binaries.
+cortex can be used from source during development or packaged into a handoff tarball that includes production dependencies and self-contained C# analyzer binaries.
 
 ## User-Facing Entry Points
 
@@ -21,20 +21,20 @@ Package scripts:
 
 Bins:
 
-- `flexus`
-- `flexus-mcp`
+- `cortex`
+- `cortex-mcp`
 
 Install examples from README:
 
 - `npm install`
 - `dotnet build tools/ast-csharp`
-- `npm install -g flexus-<version>-<rids>.tgz`
+- `npm install -g cortex-<version>-<rids>.tgz`
 
 ## How It Works
 
 `package.json` defines package metadata:
 
-- package name: `@flexus/flexus`
+- package name: `@cortex/cortex`
 - version in this snapshot: `0.0.3`
 - module type: `module`
 - CLI bin: `cli/index.js`
@@ -51,7 +51,7 @@ The package file list includes CLI, core, lib, MCP server, skills, analyzer tool
 5. Runs `npm ci --omit=dev --omit=optional`.
 6. Publishes `tools/ast-csharp` as self-contained binaries for requested runtime identifiers.
 7. Runs `npm pack`.
-8. Moves the tarball to `dist/flexus-<version>-<rids>.tgz`.
+8. Moves the tarball to `dist/cortex-<version>-<rids>.tgz`.
 9. Removes the staging directory unless `-KeepStageDir` is passed.
 
 Default runtime identifiers are:
@@ -62,10 +62,10 @@ Default runtime identifiers are:
 
 ## Data/Files Produced
 
-Packaging writes under `flexus/flexus/dist/`:
+Packaging writes under `cortex/cortex/dist/`:
 
 - `package-stage/` during packaging.
-- `flexus-<version>-<rids>.tgz` as the handoff tarball.
+- `cortex-<version>-<rids>.tgz` as the handoff tarball.
 
 The staged package includes published C# analyzer binaries under:
 
@@ -73,14 +73,14 @@ The staged package includes published C# analyzer binaries under:
 
 ## Important Code Paths
 
-- `flexus/flexus/package.json`: package metadata, bins, files, scripts, dependencies.
-- `flexus/flexus/scripts/package-local.ps1`: handoff packaging.
-- `flexus/flexus/scripts/build-ast-csharp.js`: C# analyzer build helper.
-- `flexus/flexus/scripts/install-local.ps1`: local installation helper.
-- `flexus/flexus/scripts/install-local.sh`: shell local installation helper.
-- `flexus/flexus/scripts/start-mcp.ps1`: PowerShell MCP startup helper.
-- `flexus/flexus/scripts/start-mcp.sh`: shell MCP startup helper.
-- `flexus/flexus/core/csharp-analyzer-runtime.js`: runtime-specific analyzer resolution.
+- `cortex/cortex/package.json`: package metadata, bins, files, scripts, dependencies.
+- `cortex/cortex/scripts/package-local.ps1`: handoff packaging.
+- `cortex/cortex/scripts/build-ast-csharp.js`: C# analyzer build helper.
+- `cortex/cortex/scripts/install-local.ps1`: local installation helper.
+- `cortex/cortex/scripts/install-local.sh`: shell local installation helper.
+- `cortex/cortex/scripts/start-mcp.ps1`: PowerShell MCP startup helper.
+- `cortex/cortex/scripts/start-mcp.sh`: shell MCP startup helper.
+- `cortex/cortex/core/csharp-analyzer-runtime.js`: runtime-specific analyzer resolution.
 
 ## Constraints And Gaps
 

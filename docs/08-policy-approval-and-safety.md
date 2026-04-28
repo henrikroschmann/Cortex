@@ -11,8 +11,8 @@ The policy layer classifies task risk and inserts approval gates for high-risk m
   - `request_approval`
   - `record_user_decision`
 - CLI equivalents:
-  - `flexus session approve`
-  - `flexus session decide`
+  - `cortex session approve`
+  - `cortex session decide`
 
 ## How It Works
 
@@ -29,11 +29,11 @@ The policy object includes:
 - `requiresApprovalForMutations`
 - allowed command categories: read, build, test, lint, git-status.
 - restricted command categories: network, deployment, secret-access, destructive-git.
-- allowed file roots: repo path and `.flexus`.
+- allowed file roots: repo path and `.cortex`.
 - denied path patterns: `.git`, `node_modules`, `bin`, `obj`.
 - network defaults set to disallowed for the workflow backbone.
 
-During `advanceSession`, Flexus evaluates the next node. High-risk mutating nodes require approval before work proceeds. Mutating node types are:
+During `advanceSession`, cortex evaluates the next node. High-risk mutating nodes require approval before work proceeds. Mutating node types are:
 
 - `implement_change`
 - `repair_failure`
@@ -59,11 +59,11 @@ When SQLite history is enabled, approval requests and decisions are also logged 
 
 ## Important Code Paths
 
-- `flexus/flexus/core/policy-engine.js`: risk classification and node policy evaluation.
-- `flexus/flexus/core/session/session.js`: approval handling during advance and explicit approval APIs.
-- `flexus/flexus/core/tasks/task-graph-builder.js`: optional approval node insertion.
-- `flexus/flexus/mcp-server/tools/workflow-tools.js`: MCP approval tools.
-- `flexus/flexus/cli/commands/session.js`: CLI approval commands.
+- `cortex/cortex/core/policy-engine.js`: risk classification and node policy evaluation.
+- `cortex/cortex/core/session/session.js`: approval handling during advance and explicit approval APIs.
+- `cortex/cortex/core/tasks/task-graph-builder.js`: optional approval node insertion.
+- `cortex/cortex/mcp-server/tools/workflow-tools.js`: MCP approval tools.
+- `cortex/cortex/cli/commands/session.js`: CLI approval commands.
 
 ## Constraints And Gaps
 

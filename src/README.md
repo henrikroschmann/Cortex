@@ -1,27 +1,27 @@
-# @flexus/flexus
+# @cortex/cortex
 
 Portable repo intelligence generator for AI-assisted development.
 
 ## Installation
 
 ```bash
-npm install -g @flexus/flexus
+npm install -g @cortex/cortex
 ```
 
 ## CLI Usage
 
 ```bash
 # Analyze a repository
-flexus analyze <repoPath>
+cortex analyze <repoPath>
 
 # Output to custom directory
-flexus analyze <repoPath> -o <outputDir>
+cortex analyze <repoPath> -o <outputDir>
 ```
 
 ## API Usage
 
 ```javascript
-import { analyzeRepo } from "@flexus/flexus/lib/analyze-repo.js";
+import { analyzeRepo } from "@cortex/cortex/lib/analyze-repo.js";
 
 await analyzeRepo("/path/to/repo", "./output", {
   stdio: "inherit",

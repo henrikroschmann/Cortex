@@ -2,17 +2,17 @@
 
 ## Purpose
 
-Skills give Flexus task-specific guidance that can be attached to CLI or MCP briefs. Skill routing selects the best skill from `skills/` using lightweight metadata and trigger matching.
+Skills give cortex task-specific guidance that can be attached to CLI or MCP briefs. Skill routing selects the best skill from `skills/` using lightweight metadata and trigger matching.
 
 ## User-Facing Entry Points
 
-- CLI task commands: `flexus plan`, `flexus run`, `flexus fix`
+- CLI task commands: `cortex plan`, `cortex run`, `cortex fix`
 - MCP tools: `route_task`, `list_skills`, `get_skill_with_context`
 - Session creation: selects a skill as part of the initial task envelope.
 
 ## How It Works
 
-Each skill is a directory under `flexus/flexus/skills` containing `SKILL.md`.
+Each skill is a directory under `cortex/cortex/skills` containing `SKILL.md`.
 
 `core/skill-matcher.js`:
 
@@ -51,11 +51,11 @@ Current bundled skill directories in this workspace snapshot:
 
 ## Important Code Paths
 
-- `flexus/flexus/core/skill-matcher.js`: parsing, trigger extraction, scoring, fallback.
-- `flexus/flexus/core/task-orchestrator.js`: attaches selected and supplemental skills to briefs.
-- `flexus/flexus/core/execution-briefs.js`: includes documentation skill in mode instructions.
-- `flexus/flexus/skills/update-repo-documentation/SKILL.md`: supplemental docs guidance.
-- `flexus/flexus/mcp-server/index.js`: `list_skills` and `get_skill_with_context` MCP tools.
+- `cortex/cortex/core/skill-matcher.js`: parsing, trigger extraction, scoring, fallback.
+- `cortex/cortex/core/task-orchestrator.js`: attaches selected and supplemental skills to briefs.
+- `cortex/cortex/core/execution-briefs.js`: includes documentation skill in mode instructions.
+- `cortex/cortex/skills/update-repo-documentation/SKILL.md`: supplemental docs guidance.
+- `cortex/cortex/mcp-server/index.js`: `list_skills` and `get_skill_with_context` MCP tools.
 
 ## Constraints And Gaps
 

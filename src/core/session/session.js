@@ -35,7 +35,7 @@ import {
 } from "./session-history.js";
 
 function brainDirFor(repoPath) {
-    return join(resolve(repoPath), ".flexus");
+    return join(resolve(repoPath), ".cortex");
 }
 
 function readSession(repoPath, sessionId) {
@@ -281,7 +281,7 @@ function runVerification({ sessionId, repoPath = ".", profile = "repo_default", 
     return submitNodeResult({ sessionId, repoPath, nodeId: "verify", result: { ...result, profile } }, options);
 }
 
-function requestApproval({ sessionId, repoPath = ".", reason, requestedBy = "flexus", metadata = {} }, options = {}) {
+function requestApproval({ sessionId, repoPath = ".", reason, requestedBy = "cortex", metadata = {} }, options = {}) {
     const session  = readSession(repoPath, sessionId);
     const approval = { id: randomUUID(), requestedBy, reason, metadata, status: "pending", requestedAtUtc: new Date().toISOString() };
     session.approvals.push(approval);

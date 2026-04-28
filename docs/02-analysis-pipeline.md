@@ -2,11 +2,11 @@
 
 ## Purpose
 
-The analysis pipeline turns a local or remote repository into a standard `.flexus/` context folder. The generated artifacts are used by CLI task briefs, MCP tools, context loading, skill routing, and sessions.
+The analysis pipeline turns a local or remote repository into a standard `.cortex/` context folder. The generated artifacts are used by CLI task briefs, MCP tools, context loading, skill routing, and sessions.
 
 ## User-Facing Entry Points
 
-- CLI: `flexus analyze <repoPath> --out <dir>`
+- CLI: `cortex analyze <repoPath> --out <dir>`
 - npm script: `npm run analyze`
 - CI script: `npm run ci`
 - MCP tool: `analyze_repo`
@@ -35,7 +35,7 @@ The pipeline has a resume behavior for partially generated output: if `manifest.
 
 ## Data/Files Produced
 
-The pipeline writes these files under the selected output directory, usually `.flexus/`:
+The pipeline writes these files under the selected output directory, usually `.cortex/`:
 
 - `repo-full.xml`: full RepoMix packed source.
 - `repo-compressed.xml`: compressed RepoMix packed source.
@@ -51,17 +51,17 @@ The pipeline writes these files under the selected output directory, usually `.f
 
 ## Important Code Paths
 
-- `flexus/flexus/lib/analyze-repo.js`: pipeline coordinator.
-- `flexus/flexus/repomix.config.json`: RepoMix configuration.
-- `flexus/flexus/tools/ast-csharp/Program.cs`: C# signature extractor.
-- `flexus/flexus/tools/ast-ts/index.js`: JS/TS extractor.
-- `flexus/flexus/tools/merge-signatures/index.js`: signature merger.
-- `flexus/flexus/tools/facts/index.js`: fact generation.
-- `flexus/flexus/tools/entrypoints/index.js`: entrypoint selection.
-- `flexus/flexus/tools/relations/index.js`: relation generation.
-- `flexus/flexus/tools/semantic-index/index.js`: semantic index generation.
-- `flexus/flexus/tools/architecture/index.js`: architecture markdown generation.
-- `flexus/flexus/tools/manifest/index.js`: manifest and tier metadata generation.
+- `cortex/cortex/lib/analyze-repo.js`: pipeline coordinator.
+- `cortex/cortex/repomix.config.json`: RepoMix configuration.
+- `cortex/cortex/tools/ast-csharp/Program.cs`: C# signature extractor.
+- `cortex/cortex/tools/ast-ts/index.js`: JS/TS extractor.
+- `cortex/cortex/tools/merge-signatures/index.js`: signature merger.
+- `cortex/cortex/tools/facts/index.js`: fact generation.
+- `cortex/cortex/tools/entrypoints/index.js`: entrypoint selection.
+- `cortex/cortex/tools/relations/index.js`: relation generation.
+- `cortex/cortex/tools/semantic-index/index.js`: semantic index generation.
+- `cortex/cortex/tools/architecture/index.js`: architecture markdown generation.
+- `cortex/cortex/tools/manifest/index.js`: manifest and tier metadata generation.
 
 ## Constraints And Gaps
 

@@ -1,10 +1,10 @@
-# Flexus Feature Index
+# cortex Feature Index
 
 ## Purpose
 
-This folder documents the Flexus system feature by feature. The docs are grounded in the implementation under `flexus/flexus` and are intended to help engineers understand what Flexus provides, how the pieces fit together, and where to look in the code.
+This folder documents the cortex system feature by feature. The docs are grounded in the implementation under `cortex/cortex` and are intended to help engineers understand what cortex provides, how the pieces fit together, and where to look in the code.
 
-These docs live at the workspace root (`docs/`), not inside the npm package folder. The package metadata in `flexus/flexus/package.json` can include a package-local `docs` directory, but this documentation set is intentionally outside the package because it was requested at the Cortex workspace root.
+These docs live at the workspace root (`docs/`), not inside the npm package folder. The package metadata in `cortex/cortex/package.json` can include a package-local `docs` directory, but this documentation set is intentionally outside the package because it was requested at the Cortex workspace root.
 
 ## Feature Map
 
@@ -35,7 +35,7 @@ Start with the overview, then follow the path that matches the task:
 
 ## Important Code Paths
 
-The main implementation is in `flexus/flexus`:
+The main implementation is in `cortex/cortex`:
 
 - `README.md`: current user-facing description and examples.
 - `package.json`: npm package metadata, commands, bins, dependencies, and packed file list.
@@ -43,7 +43,7 @@ The main implementation is in `flexus/flexus`:
 - `lib/analyze-repo.js`: analysis pipeline coordinator.
 - `mcp-server/`: MCP stdio server, context loader, and MCP tool registration.
 - `core/`: task routing, sessions, policy, verification, history, memory, and workflow logic.
-- `tools/`: analyzer scripts that produce `.flexus` artifacts.
+- `tools/`: analyzer scripts that produce `.cortex` artifacts.
 - `skills/`: bundled skills used for task routing and execution guidance.
 - `prompts/`: subagent orchestration prompt templates.
 - `test/`: behavioral coverage for routing, sessions, policy, verification, history, analyzer tools, and README expectations.
@@ -51,5 +51,5 @@ The main implementation is in `flexus/flexus`:
 ## Constraints And Gaps
 
 - These docs describe the current code, not a future product roadmap.
-- Generated dependencies and outputs such as `node_modules`, `dist`, `obj`, and `.flexus/history.db*` are only mentioned when they affect system behavior.
+- Generated dependencies and outputs such as `node_modules`, `dist`, `obj`, and `.cortex/history.db*` are only mentioned when they affect system behavior.
 - Some README links point to package-local docs that are not present in this workspace snapshot. The prompt files exist, but the referenced package docs are absent.

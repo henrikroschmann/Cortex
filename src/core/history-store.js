@@ -36,7 +36,7 @@ function isHistoryFeatureEnabled(options = {}) {
 
 function resolveHistoryDbPath(repoPath = ".") {
     const resolvedRepo = path.resolve(repoPath);
-    return path.join(resolvedRepo, ".flexus", "history.db");
+    return path.join(resolvedRepo, ".cortex", "history.db");
 }
 
 function normalizeRetentionDays(retentionDays) {

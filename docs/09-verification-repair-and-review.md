@@ -8,8 +8,8 @@ Verification normalizes validation results, classifies failures, and routes sess
 
 CLI:
 
-- `flexus session verify <sessionId> <resultJson>`
-- `flexus session submit <sessionId> verify <resultJson>`
+- `cortex session verify <sessionId> <resultJson>`
+- `cortex session submit <sessionId> verify <resultJson>`
 
 MCP:
 
@@ -19,7 +19,7 @@ MCP:
 
 Task brief modes:
 
-- `flexus fix` and MCP `mode=fix` include diagnostic hints.
+- `cortex fix` and MCP `mode=fix` include diagnostic hints.
 
 ## How It Works
 
@@ -70,16 +70,16 @@ The docs and review nodes expect structured outputs:
 
 ## Important Code Paths
 
-- `flexus/flexus/core/verification.js`: validation profiles, classification, and normalization.
-- `flexus/flexus/core/workflow-constants.js`: validation profile definitions.
-- `flexus/flexus/core/tasks/task-sequencer.js`: repair routing and verification reactivation.
-- `flexus/flexus/core/session/session.js`: `runVerification`, verification result handling, docs/review completion.
-- `flexus/flexus/core/execution-briefs.js`: mode-specific diagnostic hints and documentation requirements.
-- `flexus/flexus/test/unit/verification.test.js`: verification behavior coverage.
+- `cortex/cortex/core/verification.js`: validation profiles, classification, and normalization.
+- `cortex/cortex/core/workflow-constants.js`: validation profile definitions.
+- `cortex/cortex/core/tasks/task-sequencer.js`: repair routing and verification reactivation.
+- `cortex/cortex/core/session/session.js`: `runVerification`, verification result handling, docs/review completion.
+- `cortex/cortex/core/execution-briefs.js`: mode-specific diagnostic hints and documentation requirements.
+- `cortex/cortex/test/unit/verification.test.js`: verification behavior coverage.
 
 ## Constraints And Gaps
 
-- Flexus records verification outcomes but does not run validation commands itself in the session API.
+- cortex records verification outcomes but does not run validation commands itself in the session API.
 - Command hints are suggestions for the external executor.
 - Classification depends on structured fields and summary text, so vague summaries may classify as environment/tooling.
 - Documentation and review nodes define expected workflow outputs; external agents still perform the actual writing and summarization.

@@ -8,17 +8,17 @@ Persistent sessions turn a task into a tracked engineering workflow with state, 
 
 CLI:
 
-- `flexus session create`
-- `flexus session get`
-- `flexus session list`
-- `flexus session resume`
-- `flexus session advance`
-- `flexus session submit`
-- `flexus session verify`
-- `flexus session approve`
-- `flexus session decide`
-- `flexus session events`
-- `flexus session memory`
+- `cortex session create`
+- `cortex session get`
+- `cortex session list`
+- `cortex session resume`
+- `cortex session advance`
+- `cortex session submit`
+- `cortex session verify`
+- `cortex session approve`
+- `cortex session decide`
+- `cortex session events`
+- `cortex session memory`
 
 MCP:
 
@@ -36,7 +36,7 @@ MCP:
 
 ## How It Works
 
-`createSession` builds a task envelope, policy, task graph, execution adapter, and skill execution brief. It writes initial session state under `.flexus/sessions/<sessionId>/`.
+`createSession` builds a task envelope, policy, task graph, execution adapter, and skill execution brief. It writes initial session state under `.cortex/sessions/<sessionId>/`.
 
 The task graph is created by `core/tasks/task-graph-builder.js`. Standard nodes are:
 
@@ -57,7 +57,7 @@ In `plan` mode, implementation, verification, repair, docs, and review nodes are
 
 ## Data/Files Produced
 
-Session files live under `.flexus/sessions/<sessionId>/`:
+Session files live under `.cortex/sessions/<sessionId>/`:
 
 - `session.json`: current session state.
 - `events.jsonl`: append-only event log.
@@ -65,24 +65,24 @@ Session files live under `.flexus/sessions/<sessionId>/`:
 
 Repo-level files:
 
-- `.flexus/repo_memory.json`
-- `.flexus/case_library/<sessionId>.json` for completed promoted cases.
-- `.flexus/history.db` when SQLite history is enabled and available.
+- `.cortex/repo_memory.json`
+- `.cortex/case_library/<sessionId>.json` for completed promoted cases.
+- `.cortex/history.db` when SQLite history is enabled and available.
 
 ## Important Code Paths
 
-- `flexus/flexus/core/session/session.js`: public session API.
-- `flexus/flexus/core/session/session-lifecycle.js`: initial session object and status transitions.
-- `flexus/flexus/core/session/session-state.js`: session file paths and persistence.
-- `flexus/flexus/core/session/session-events.js`: event log read/write.
-- `flexus/flexus/core/tasks/task-graph-builder.js`: workflow node construction.
-- `flexus/flexus/core/tasks/task-sequencer.js`: next-node selection and repair routing.
-- `flexus/flexus/core/tasks/execution-context.js`: execution packet creation.
-- `flexus/flexus/core/tasks/task-state.js`: node status transitions and result merging.
+- `cortex/cortex/core/session/session.js`: public session API.
+- `cortex/cortex/core/session/session-lifecycle.js`: initial session object and status transitions.
+- `cortex/cortex/core/session/session-state.js`: session file paths and persistence.
+- `cortex/cortex/core/session/session-events.js`: event log read/write.
+- `cortex/cortex/core/tasks/task-graph-builder.js`: workflow node construction.
+- `cortex/cortex/core/tasks/task-sequencer.js`: next-node selection and repair routing.
+- `cortex/cortex/core/tasks/execution-context.js`: execution packet creation.
+- `cortex/cortex/core/tasks/task-state.js`: node status transitions and result merging.
 
 ## Constraints And Gaps
 
 - Session workflows coordinate execution but do not perform source edits directly.
-- The code uses `.flexus` as the session root, while some variable names call it `brainDir`.
-- Session completion promotes a case into `.flexus/case_library/`.
+- The code uses `.cortex` as the session root, while some variable names call it `brainDir`.
+- Session completion promotes a case into `.cortex/case_library/`.
 - Tests include some hand-written session states; they verify session APIs without always running the full analysis pipeline.

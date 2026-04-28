@@ -50,7 +50,7 @@ function buildPolicy({ repoPath, objective, mode }) {
             restricted: ["network", "deployment", "secret-access", "destructive-git"],
         },
         fileScopes: {
-            allowedRoots:   [repoPath, join(repoPath, ".flexus")],
+            allowedRoots:   [repoPath, join(repoPath, ".cortex")],
             deniedPatterns: [".git", "node_modules", "bin", "obj"],
         },
         network: {

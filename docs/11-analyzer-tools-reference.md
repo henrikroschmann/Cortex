@@ -2,11 +2,11 @@
 
 ## Purpose
 
-The tools under `flexus/flexus/tools` generate the artifacts used by Flexus context tiers. This reference summarizes each tool's role, inputs, outputs, and limitations.
+The tools under `cortex/cortex/tools` generate the artifacts used by cortex context tiers. This reference summarizes each tool's role, inputs, outputs, and limitations.
 
 ## User-Facing Entry Points
 
-Most tools are invoked by `flexus analyze` through `lib/analyze-repo.js`. Some can also be run directly with `node` or, for C#, through the published .NET executable.
+Most tools are invoked by `cortex analyze` through `lib/analyze-repo.js`. Some can also be run directly with `node` or, for C#, through the published .NET executable.
 
 ## How It Works
 
@@ -73,20 +73,20 @@ Most tools are invoked by `flexus analyze` through `lib/analyze-repo.js`. Some c
 
 ## Data/Files Produced
 
-The analyzer tools produce the standard `.flexus` analysis artifact set documented in [02-analysis-pipeline.md](02-analysis-pipeline.md).
+The analyzer tools produce the standard `.cortex` analysis artifact set documented in [02-analysis-pipeline.md](02-analysis-pipeline.md).
 
 ## Important Code Paths
 
-- `flexus/flexus/tools/ast-csharp/Program.cs`
-- `flexus/flexus/tools/ast-ts/index.js`
-- `flexus/flexus/tools/merge-signatures/index.js`
-- `flexus/flexus/tools/facts/index.js`
-- `flexus/flexus/tools/entrypoints/index.js`
-- `flexus/flexus/tools/relations/index.js`
-- `flexus/flexus/tools/semantic-index/index.js`
-- `flexus/flexus/tools/architecture/index.js`
-- `flexus/flexus/tools/manifest/index.js`
-- `flexus/flexus/tools/context-select/index.js`
+- `cortex/cortex/tools/ast-csharp/Program.cs`
+- `cortex/cortex/tools/ast-ts/index.js`
+- `cortex/cortex/tools/merge-signatures/index.js`
+- `cortex/cortex/tools/facts/index.js`
+- `cortex/cortex/tools/entrypoints/index.js`
+- `cortex/cortex/tools/relations/index.js`
+- `cortex/cortex/tools/semantic-index/index.js`
+- `cortex/cortex/tools/architecture/index.js`
+- `cortex/cortex/tools/manifest/index.js`
+- `cortex/cortex/tools/context-select/index.js`
 
 ## Constraints And Gaps
 

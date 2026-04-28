@@ -14,7 +14,7 @@ const ROOT_DIR = join(__dirname, "..");
 
 async function resolveRepoPath(repoPath) {
   if (/^https?:\/\//i.test(repoPath) || repoPath.endsWith(".git")) {
-    const tmpDir = await mkdtemp(join(tmpdir(), "flexus-"));
+    const tmpDir = await mkdtemp(join(tmpdir(), "cortex-"));
     await simpleGit().clone(repoPath, tmpDir, ["--depth", "1"]);
     return tmpDir;
   }
