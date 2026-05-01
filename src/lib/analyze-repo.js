@@ -35,21 +35,29 @@ function isRemoteRepo(repoPath) {
 async function resolveRepoPath(repoPath) {
   if (isRemoteRepo(repoPath)) {
     const tmpDir = await mkdtemp(join(tmpdir(), "cortex-"));
+    const isFileUrl = /^file:/i.test(repoPath);
+    
     try {
-      // Use --depth 1 for shallow clone, but allow fallback for file:// URLs
-      await simpleGit().clone(repoPath, tmpDir, ["--depth", "1"]);
-      return tmpDir;
+      // Shallow clone (--depth 1) doesn't work reliably with file:// URLs
+      // Skip depth flag for file:// URLs since they're local and already small
+      const cloneOptions = isFileUrl ? [] : ["--depth", "1"];
+      await simpleGit().clone(repoPath, tmpDir, cloneOptions);
     } catch (cloneError) {
-      // If clone fails (e.g., shallow clone not supported for file:// URLs),
-      // fall back to full clone without depth limit
+      // If clone fails, try without depth limit
       try {
         await simpleGit().clone(repoPath, tmpDir);
-        return tmpDir;
       } catch (fullCloneError) {
-        // If all cloning fails, return original path as fallback
-        return repoPath;
+        throw new Error(`Failed to clone repository: ${fullCloneError.message}`);
       }
     }
+    
+    // Verify clone produced content before returning
+    const files = fsExtra.readdirSync(tmpDir);
+    if (files.length === 0) {
+      throw new Error(`Clone produced empty directory for ${repoPath}`);
+    }
+    
+    return tmpDir;
   }
 
   return resolve(repoPath);
