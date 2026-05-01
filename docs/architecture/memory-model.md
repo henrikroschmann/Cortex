@@ -1,62 +1,56 @@
 # Memory Model
 
-## Current state
+## Status
 
-Human-approved durable memory is implemented as a preview surface in the current workspace.
-
-The preview can accept or reject memory proposals from proposal directories and include scoped approved memory in context packs. It is not yet a complete production memory system.
+Partially implemented as a file-backed preview.
 
 ## Purpose
 
-Memory captures engineering outcomes, not model thoughts.
+Memory captures reviewed engineering outcomes, not raw model thoughts.
 
-## Memory must be derived from decisions
+## Current Runtime
 
-Valid durable memory sources:
-
-- accepted proposal,
-- rejected proposal,
-- failed verification,
-- reviewer feedback,
-- approved architecture decision,
-- approved generated tool result.
-
-## Memory entry example
-
-```json
-{
-  "id": "mem_2026_00042",
-  "type": "accepted_pattern",
-  "scope": ["src/DeviceService/**"],
-  "claim": "Device command handlers should be idempotent and safe to retry.",
-  "source_proposal": "prop_2026_00018",
-  "human_decision": "approval_2026_00018",
-  "verification": ["dotnet test"],
-  "confidence": "high",
-  "created_at": "2026-05-01T12:45:00Z",
-  "review_after": "2026-08-01",
-  "invalidates_when": [
-    "architecture rule changes",
-    "handler pipeline replaced"
-  ]
-}
-```
-
-## Implemented preview
-
-Proposal directories contain decision and proposed-memory records:
+`cortex propose --out-dir` writes:
 
 ```txt
-.cortex/proposals/<id>/approval.json
-.cortex/proposals/<id>/memory-update.proposed.json
+.cortex/proposals/<proposal-id>/approval.json
+.cortex/proposals/<proposal-id>/memory-update.proposed.json
 ```
 
-Then add a command:
+`cortex memory accept <proposal-id>` reads the proposal directory and appends accepted entries to:
 
-```bash
-cortex memory accept <proposal-id>
-cortex memory reject <proposal-id>
-cortex memory list
+```txt
+.cortex/memory/accepted-memory.jsonl
 ```
 
-Only after approval should memory become durable.
+`cortex memory reject <proposal-id>` appends rejected proposal records to:
+
+```txt
+.cortex/memory/rejected-proposals.jsonl
+```
+
+`cortex context` can include scoped approved memory when it matches files or symbols and the capability token authorizes `read` access to `memory:<entry-id>`.
+
+## Current Limitations
+
+- Approval is represented by editable JSON files, not a hardened approval service.
+- Review dates and invalidation triggers are recorded but not actively scheduled.
+- Memory compaction, conflict resolution, expiry, and audit review are not production systems.
+- The preview does not store raw chain-of-thought and should not be extended to do so.
+
+## Target Model
+
+Durable memory should eventually require:
+
+- source proposal,
+- evidence,
+- verification result where applicable,
+- explicit human decision,
+- scoped claim,
+- confidence,
+- review date or invalidation rule,
+- policy-compliant access controls.
+
+## Rule
+
+No human approval means no durable memory.

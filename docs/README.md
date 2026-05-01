@@ -1,79 +1,84 @@
-# Cortex Documentation Set — v0.1.1 Aligned
+# Cortex Documentation
 
-This package is an updated Cortex documentation set aligned with the current repository state:
+Cortex is a repository intelligence generator evolving into a capability-oriented control plane for human-approved AI-assisted software engineering.
+
+As of `@cortex/cortex` v0.1.1, the runtime is a Node.js CLI and ESM package that generates `.cortex/` repository artifacts, builds a resource graph, traces impact, produces capability-gated context packs, creates evidence-first proposal skeletons, and provides preview human-approved memory commands.
+
+It is not yet a complete autonomous agent runtime, production MCP server, generated tool lifecycle, or production-grade policy enforcement system.
+
+## Current Runtime
 
 - Package: `@cortex/cortex`
 - Version: `0.1.1`
 - Runtime target: Node.js `>=18.0.0`
-- Current workspace surface: repository analyzer, artifact generator, resource graph, trace-impact tooling, context tier selection, capability-gated context packs, evidence-first proposal lifecycle artifacts, and human-approved memory preview commands.
-- Current release surface: the v0.0.7 through v0.1.1 preview features are implemented in the package metadata version.
-- Target direction: capability-oriented control plane for human-approved AI-assisted software engineering.
+- CLI binary: `cortex`
+- Primary runtime boundary: [current-state/runtime-boundary-v0.1.1.md](current-state/runtime-boundary-v0.1.1.md)
+- Implemented vs target matrix: [current-state/implemented-vs-target.md](current-state/implemented-vs-target.md)
 
-## Important boundary
+## Commands
 
-As of the current workspace, Cortex is **not yet** a complete enforced capability runtime.
+| Command | Status | Purpose |
+|---|---|---|
+| `cortex analyze <repoPath>` | Implemented | Generate `.cortex` artifacts, signatures, facts, relations, graph, architecture summary, and manifest. |
+| `cortex analyze <repoPath> --skip-repomix` | Implemented | Run analyzer smoke/offline mode with placeholder RepoMix artifacts. |
+| `cortex analyze <repoPath> --tier "<task>"` | Implemented | Add heuristic context tier selection to analysis output. |
+| `cortex trace-impact <symbol>` | Implemented | Traverse generated graph impact paths. |
+| `cortex context "<task>"` | Implemented | Build a capability-gated context pack from a graph and capability token. |
+| `cortex propose "<task>" --target <symbol>` | Partially implemented | Create an evidence-first proposal skeleton and optional proposal directory. |
+| `cortex skills list/route/get` | Implemented | Route tasks to bundled Cortex skills and selected context tiers. |
+| `cortex memory accept/reject/list` | Partially implemented | Preview human-approved memory acceptance, rejection, listing, and scoped context inclusion. |
 
-Implemented today:
+## Generated Artifacts
 
-- `cortex analyze`
-- `.cortex` artifact generation
-- RepoMix packs
-- C# and TypeScript/JavaScript signature extraction hooks
-- fact, entrypoint, relation, semantic index, and architecture summary generation
-- graph generation and validation
-- trace-impact traversal
-- context tier selection
-- capability token loading
-- deny-by-default context read authorization
-- capability-gated context pack generation
-- context authorization audit log
-- stable capability denial codes
-- proposal operation authorization for `trace_impact` and `propose_patch`
-- evidence-first proposal skeleton generation
-- proposal lifecycle directory output
-- pending human approval stubs
-- proposed memory update artifacts
-- human-approved memory accept/reject/list commands
-- scoped approved-memory inclusion in context packs
-- policy and verification helper modules
-- schemas and design docs aligned to runtime artifacts
+`cortex analyze` writes the current artifact set under `.cortex/`:
 
-Target architecture:
+- `repo-full.xml`
+- `repo-compressed.xml`
+- `repo_signatures_csharp.json`
+- `repo_signatures_ts.json`
+- `repo_signatures_all.json`
+- `repo_facts.json`
+- `repo_entrypoints.json`
+- `repo_relations.json`
+- `repo_index.json`
+- `repo_architecture.md`
+- `manifest.json`
+- `graph/nodes.json`
+- `graph/edges.json`
+- `graph/indexes.json`
+- `graph/manifest.json`
 
-- enforced tool invocation checks
-- patch mutation enforcement
-- tool generation lifecycle
-- MCP server integration
-- evaluation harness
+`cortex context` writes context packs and authorization audit logs. `cortex propose --out-dir` writes proposal request, context, evidence, verification, approval, and proposed memory artifacts.
 
-## Reading order
+## Documentation Map
 
-1. `changelog/CHANGELOG.md`
-2. `Cortex Current Version Deep Analysis.md`
-3. `current-state/implemented-vs-target.md`
-4. `doctrine/mission.md`
-5. `doctrine/principles.md`
-6. `decisions/ADR-0001-capability-oriented-agent-control-plane.md`
-7. `architecture/system-overview.md`
-8. `architecture/capability-model.md`
-9. `roadmap/version-roadmap.md`
-10. `roadmap/migration-plan.md`
+- [current-state](current-state/implemented-vs-target.md): runtime boundary, known gaps, package integrity notes.
+- [architecture](architecture/system-overview.md): staged target architecture and current implementation mapping.
+- [decisions](decisions/ADR-0001-capability-oriented-agent-control-plane.md): ADRs with explicit implementation status.
+- [doctrine](doctrine/principles.md): stable product principles and non-goals.
+- [playbooks](playbooks/README.md): evidence-first workflows for humans and LLM-routed skills.
+- [prompts](prompts/extractor.prompt.md): structured prompt contracts for target role separation.
+- [schema](schema/README.md): runtime-used, target-only, draft, and historical schema labels.
+- [roadmap](roadmap/version-roadmap.md): staged implementation direction.
+- [raw-sources](raw-sources/overview.md): provenance only, not canonical runtime documentation.
 
-## Roadmap baseline
+## Capabilities
 
-`roadmap/version-roadmap.md` is the canonical staged plan. It marks the v0.0.7 through v0.1.1 scope as implemented in v0.1.1.
+Capabilities are partially implemented. The current runtime validates capability tokens, denies context reads by default, excludes unauthorized graph nodes from context packs, records authorization audit entries, and blocks proposal generation when `trace_impact` or `propose_patch` authorization is missing.
 
-The implemented preview sequence is:
+Full enforcement across all tool calls, patch mutations, shell execution, generated tools, MCP operations, and durable policy is still target architecture.
 
-- `v0.0.7 — Package/API Integrity Release`
-- `v0.0.8 — Analyze Pipeline Smoke Release`
-- `v0.0.9 — Capability Enforcement Tightening`
-- `v0.1.0 — Proposal Lifecycle Preview`
-- `v0.1.1 — Human-Approved Memory Preview`
+## Playbooks
 
-## Core principle
+Playbooks are evidence-first workflows. A playbook may describe a target workflow before the runtime can execute it end to end. Each playbook must state required capabilities and current implementation status so users can tell what is CLI-supported today and what remains manual or planned.
 
-> No capability = no context.  
-> No context = no reasoning.  
-> No verification = no trust.  
-> No human approval = no memory.
+Runtime-routable skill versions live under [../src/skills](../src/skills).
+
+## Current Limitations
+
+- MCP server integration is not a production runtime surface.
+- Proposal generation produces skeletons and lifecycle files, not patches.
+- Verification plans are recorded but not executed by an end-to-end verifier.
+- Memory is file-backed preview behavior gated by edited approval artifacts, not a hardened memory service.
+- Tool generation is target architecture.
+- Capability enforcement is meaningful for context and proposal operations, but not universal.

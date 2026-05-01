@@ -85,6 +85,18 @@ function listSkillDirs(options = {}) {
     }
 }
 
+function listSkills(options = {}) {
+    return listSkillDirs(options)
+        .map(skillId => readSkill(skillId, options))
+        .filter(Boolean)
+        .map(skill => ({
+            id: skill.id,
+            displayName: skill.displayName,
+            description: skill.description,
+            path: skill.path,
+        }));
+}
+
 function findBestSkill(task, options = {}) {
     const skillsDir = options.skillsDir || SKILLS_DIR;
     let entries;
@@ -142,6 +154,7 @@ export {
     SKILLS_DIR,
     extractTriggers,
     findBestSkill,
+    listSkills,
     listSkillDirs,
     parseFrontmatter,
     readSkill,
@@ -152,6 +165,7 @@ export default {
     SKILLS_DIR,
     extractTriggers,
     findBestSkill,
+    listSkills,
     listSkillDirs,
     parseFrontmatter,
     readSkill,

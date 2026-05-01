@@ -1,6 +1,6 @@
 "use strict";
 
-const TASK_MODES = ["plan", "run", "fix"];
+const TASK_MODES = ["plan", "run", "fix", "implement"];
 const DEFAULT_TASK_MODE = "run";
 const REVIEW_TIERS = new Set(["tier-4-review", "tier-5-full"]);
 

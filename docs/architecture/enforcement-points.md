@@ -1,81 +1,44 @@
 # Enforcement Points
 
-## Current state
+## Status
 
-Cortex v0.0.6 has an initial capability-gated context read implementation, but not complete enforcement across all context reads, proposal operations, tool use, mutations, approvals, and memory updates.
+Partially implemented.
 
-## Target enforcement points
+## Implemented Enforcement
 
-### 1. Context enforcement
+| Enforcement point | Status | Runtime evidence |
+|---|---|---|
+| Capability token required for context reads | Implemented | `buildContextPack`, `test/capability-context.test.js` |
+| Expired token denial | Implemented | `validateCapabilityToken` |
+| Denied path exclusion | Implemented | `createCapabilityAuthorizer` |
+| Context authorization audit log | Implemented | `authorization-audit.jsonl` |
+| Proposal `trace_impact` authorization | Implemented | `createProposalSkeleton` |
+| Proposal `propose_patch` authorization | Implemented | `createProposalSkeleton` |
+| Memory accept requires approved proposal file | Implemented preview | `acceptMemory` |
 
-Before a file, symbol, graph node, decision, or memory item is included in a context pack:
+## Target Enforcement
 
-```txt
-authorize(actor, "read", resource)
-```
+Before full control-plane claims are valid, Cortex still needs runtime enforcement for:
 
-### 2. Tool enforcement
+- every artifact read,
+- every tool invocation,
+- every patch mutation,
+- every verification command,
+- every shell/network operation,
+- every generated tool spec and activation,
+- every MCP operation,
+- every durable memory write and invalidation update.
 
-Before a tool runs:
+## Deny-by-default Rule
 
-```txt
-authorize(actor, operation, resource, toolInvocation)
-```
+If Cortex cannot prove access is allowed, it must deny access and record why.
 
-### 3. Patch enforcement
+## Recommended Implementation Order
 
-Before a diff is accepted for review:
-
-```txt
-check scope
-check denied paths
-check max files
-check max diff lines
-check required verification
-check required approval
-```
-
-### 4. Memory enforcement
-
-Before durable memory is written:
-
-```txt
-check human decision
-check proposal source
-check evidence
-check scope
-check invalidation
-```
-
-## Recommended implementation order
-
-1. context read enforcement,
-2. trace-impact authorization,
-3. verification command allowlist,
-4. patch scope enforcement,
-5. memory write enforcement,
-6. generated tool activation enforcement.
-
-## Runtime interface
-
-```ts
-export type CapabilityDecision = {
-  allowed: boolean;
-  reason: string;
-  requiredApprovals?: string[];
-};
-
-export type CapabilityAuthorizer = {
-  authorize(input: {
-    actor: string;
-    operation: string;
-    resource: string;
-    token?: CapabilityToken;
-    invocation?: unknown;
-  }): CapabilityDecision;
-};
-```
-
-## Deny-by-default
-
-If Cortex cannot prove that access is allowed, it must deny access.
+1. Extend artifact-reference authorization from metadata to actual reads.
+2. Add patch scope enforcement.
+3. Add verification command allowlists.
+4. Gate all tool invocations.
+5. Harden memory writes and invalidation.
+6. Add generated tool activation enforcement.
+7. Expose the enforced surface through a production MCP server.

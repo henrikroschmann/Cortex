@@ -7,7 +7,7 @@ import { fileURLToPath } from "url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 import { spawnSync } from "child_process";
 
-const CLI_PATH = join(__dirname, "..", "cli", "index.js");
+const CLI_PATH = join(__dirname, "..", "..", "cli", "index.js");
 
 function getCurrentCommit(repoPath) {
     const result = spawnSync("git", ["-C", repoPath, "rev-parse", "HEAD"], { encoding: "utf8" });

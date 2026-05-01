@@ -1,41 +1,41 @@
 # Cortex Principles
 
-## 1. Start from repository facts
+## Start From Repository Facts
 
 LLM reasoning must be grounded in deterministic repository artifacts wherever possible.
 
-## 2. The graph is the foundation
+## The Graph Is The Foundation
 
-The resource graph and trace-impact system are the bridge from repository analysis to evidence-first proposals.
+The resource graph and trace-impact system bridge repository analysis, context assembly, evidence, and verification.
 
-## 3. Agents do not get repo access
+## Context Is Authority
 
-Agents receive scoped capabilities. They do not receive ambient authority.
+What an agent can see determines what it can reason about. Context assembly must therefore be governed.
 
-## 4. Context is authority
+## No Capability Means No Context
 
-Context assembly must be governed because what an agent can see determines what it can reason about.
+Agents should not receive ambient repository access. They should receive explicit, scoped, revocable capabilities.
 
-## 5. Tool calls are capability use
+## No Context Means No Reasoning
 
-Every tool invocation must be checked against actor, operation, resource, token, and policy.
+If Cortex cannot provide authorized evidence for a claim, the claim must be labeled as missing evidence or assumption.
 
-## 6. Verification is the trust boundary
+## No Verification Means No Trust
 
-Generated output is not trusted. Deterministic checks and human review establish trust.
+Generated output is not trusted by default. Deterministic checks and human review establish trust.
 
-## 7. Memory must come from outcomes
+## No Human Approval Means No Memory
 
-Durable memory must be based on approved or explicitly rejected outcomes, not raw model output.
+Durable memory must come from reviewed outcomes, not raw model output or unverified assumptions.
 
-## 8. Policies override tokens
+## Policies Override Grants
 
-Deny policies must override capability grants.
+Deny policies and safety constraints must override broad capability grants.
 
-## 9. Runtime and documentation must not drift
+## Tool Calls Are Capability Use
 
-Docs must clearly label implemented behavior versus target architecture.
+Every tool invocation in the target architecture is an operation against resources and must be checked before execution.
 
-## 10. Model size is not the architecture
+## Runtime And Documentation Must Not Drift
 
-Repo ingestion, graph quality, policy enforcement, verification, and developer trust matter more than model size.
+Documentation must clearly label implemented behavior, partial behavior, planned behavior, historical notes, and target architecture.

@@ -9,3 +9,4 @@ export * from "./context-loader.js";
 export * from "./context-pack.js";
 export * from "./proposal.js";
 export * from "./approved-memory.js";
+export * from "./task-orchestrator.js";

@@ -1,72 +1,56 @@
 # Graph Evolution
 
-## Current graph
+## Status
+
+Implemented foundation; partially implemented semantic richness.
+
+## Current Graph
 
 The current graph supports:
 
-- nodes,
-- edges,
-- indexes,
-- manifest,
+- node and edge files,
+- generated indexes,
+- manifest lifecycle metadata,
 - validation,
 - impact traversal,
 - confidence normalization.
 
-## Current limitation
+Runtime artifacts:
 
-The graph is strongest for file/symbol containment and import/dependency relations.
+- `.cortex/graph/nodes.json`
+- `.cortex/graph/edges.json`
+- `.cortex/graph/indexes.json`
+- `.cortex/graph/manifest.json`
 
-Richer semantic edge types exist conceptually, but generation depends on extractor quality.
+## Current Limits
 
-## Target edge types
+The graph is strongest for file/symbol containment and lightweight dependency relations. Richer semantic relationships depend on extractor quality and repository language support.
 
-Recommended edge types:
+## Implemented Edge Types
 
-- contains,
-- imports,
-- depends_on,
-- calls,
-- publishes,
-- subscribes,
-- reads,
-- writes,
-- handles,
-- tests,
-- configures,
-- owns,
-- exposes,
-- consumes_contract.
+The current graph schema defines:
+
+- `calls`
+- `publishes`
+- `subscribes`
+- `reads`
+- `writes`
+- `contains`
+- `imports`
+
+Trace-impact traverses `calls`, `publishes`, `subscribes`, `reads`, `writes`, and `imports`.
+
+## Target Evolution
+
+Future graph enrichment should add better evidence for:
+
+- event publishers and subscribers,
+- data read/write ownership,
+- test-to-symbol relationships,
+- deployment and runtime dependencies,
+- API and event contract consumers,
+- architectural ownership boundaries.
 
 ## Rule
 
-Do not generate semantic edges unless grounded by extractor evidence.
-
-Every semantic edge should include:
-
-```json
-{
-  "source": "res:symbol:A",
-  "target": "res:symbol:B",
-  "type": "calls",
-  "confidence": 0.86,
-  "evidence": [
-    {
-      "type": "syntax",
-      "file": "src/A.cs",
-      "range": "L42-L44"
-    }
-  ]
-}
-```
-
-## Next graph milestone
-
-Add one high-value semantic edge family first.
-
-Recommended first choice for event-driven systems:
-
-```txt
-publishes / subscribes / handles
-```
-
-This directly improves trace-impact for async architecture.
+Do not generate semantic edges unless they are grounded by extractor evidence or clearly labeled lower-confidence heuristic evidence.

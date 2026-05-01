@@ -1,57 +1,42 @@
 # Context Engine
 
-## Current state
+## Status
 
-Cortex v0.0.6 supports context tier selection and an initial capability-gated context pack command.
+Implemented for capability-gated context pack generation; partially implemented for the broader target context engine.
 
-## Target state
+## Current Runtime
 
-Context generation should become more completely capability-gated and evidence-aware.
+`cortex context "<task>"` calls `buildContextPack` and reads:
 
-## Context pack
+- a generated graph directory,
+- an optional capability token,
+- optional approved memory directory.
 
-A context pack should be an explicit artifact:
+It writes:
 
-```json
-{
-  "context_pack_id": "ctx_2026_00018",
-  "task": "Improve the device update handler",
-  "actor": "agent:cortex-planner",
-  "capability_token": "cap_01HX...",
-  "included": {
-    "files": [],
-    "symbols": [],
-    "graph_nodes": [],
-    "graph_edges": [],
-    "rules": [],
-    "tests": [],
-    "memory": []
-  },
-  "excluded": {
-    "denied_by_policy": [],
-    "outside_capability": [],
-    "irrelevant": []
-  }
-}
-```
+- a context pack JSON file when `--out` is provided,
+- an authorization audit log beside the context pack unless `--audit-log` is specified.
 
-## Recommended first command
+## Current Behavior
 
-```bash
-cortex context "<task>" --graph .cortex/graph --capability cap.json --out .cortex/context/ctx.json
-```
+- Missing or invalid capability tokens deny all graph-node reads.
+- Denied paths exclude matching graph nodes.
+- Allowed graph nodes determine included files, symbols, and graph edges.
+- Artifact paths are referenced as `available_if_authorized`; they are not automatically hydrated.
+- Scoped approved memory is included only when matching scope and authorized.
+- Excluded resources are grouped by `denied_by_policy`, `outside_capability`, and `irrelevant`.
 
-## Context layers
+## Target Context Engine
 
-1. task request,
-2. changed files,
-3. directly affected graph nodes,
-4. trace-impact neighbors,
-5. relevant tests,
-6. applicable rules,
-7. scoped memory,
-8. selected context tier summary.
+The target engine should also:
 
-## First enforcement milestone
+- select context from trace-impact scope,
+- enforce every artifact read,
+- enforce every memory read,
+- explain missing context before planning,
+- link context packs to proposals and verification results,
+- support production policy decisions.
 
-Context pack generation must exclude unauthorized resources and report why.
+## Guardrail
+
+No context pack should imply access to denied or missing files. When context is unavailable, prompts and playbooks must label that gap explicitly.

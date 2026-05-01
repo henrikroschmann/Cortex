@@ -1,8 +1,8 @@
-# MVP Scope — Updated for v0.0.6
+# MVP Scope
 
-## Current MVP foundation already exists
+## Current Baseline
 
-Cortex already has:
+As of `@cortex/cortex` v0.1.1, the MVP repository intelligence foundation exists:
 
 - analyzer CLI,
 - artifact generation,
@@ -11,50 +11,48 @@ Cortex already has:
 - context tiering,
 - capability-gated context packs,
 - evidence-first proposal skeletons,
-- helper modules,
-- schemas/docs.
+- skill routing,
+- human-approved memory preview,
+- schema contract tests.
 
-## Revised MVP goal
+## Current MVP Goal
 
-The next MVP is not “build repo intelligence”.
+The next MVP milestone is to harden the preview authority surface without overstating it:
 
-The next MVP is:
+```txt
+analyze -> graph -> trace-impact -> context -> proposal -> verification -> human approval -> memory
+```
 
-> Harden package/API integrity, prove the analyze pipeline, and tighten capability enforcement around the existing context and proposal foundations.
+Verification, human approval, and memory are only partially implemented today.
 
-## Updated P0 scope
+## P0 Runtime Scope
 
-- package/API integrity fixes,
-- full analyze smoke tests,
-- graph/manifest stability,
-- runtime boundary docs,
-- capability token runtime loading,
-- deny-by-default policy authorizer,
-- context pack builder,
-- context read enforcement,
-- trace-impact evidence export,
-- proposal evidence bundle,
-- proposal operation authorization,
-- human-approved memory preview.
+- Keep package/API integrity covered.
+- Keep analyze smoke coverage.
+- Keep graph/manifest compatibility stable.
+- Tighten capability enforcement around context and proposal operations.
+- Add verification execution for proposal directories.
+- Harden memory approval and invalidation behavior.
+- Keep documentation honest about target architecture.
 
 ## Deferred
 
-- human-approved durable memory,
-- generated tool lifecycle,
-- MCP production support,
-- multi-repo memory,
-- autonomous agent workflows.
+- Production MCP server.
+- Autonomous execution.
+- Generated tool lifecycle.
+- Multi-repo memory service.
+- Production policy administration.
+- Patch mutation enforcement across all writes.
 
-## Success criteria
+## Success Criteria
 
-The next MVP succeeds when Cortex can:
+The hardened MVP succeeds when Cortex can:
 
 1. analyze a fixture repository,
 2. produce a valid graph,
-3. issue/read a capability token,
-4. build a context pack,
-5. exclude unauthorized resources,
-6. trace impact from a target symbol,
-7. create an evidence-first proposal skeleton,
-8. prove package imports do not run the CLI,
-9. stage human-approved memory without automatic durable writes.
+3. deny unauthorized context by default,
+4. trace impact from a target symbol,
+5. create an evidence-first proposal directory,
+6. execute and record verification,
+7. require human approval before durable memory,
+8. include only authorized memory in future context packs.

@@ -11,7 +11,7 @@ const {
 } = _default;
 import __default from "./skill-matcher.js";
 const {
-    SKILLS_DIR, findBestSkill, listSkillDirs, parseFrontmatter, readSkill,
+    SKILLS_DIR, findBestSkill, listSkillDirs, listSkills, parseFrontmatter, readSkill,
 } = __default;
 import { DEFAULT_TASK_MODE, REVIEW_TIERS, TASK_MODES, getTierArtifacts, normalizeMode, selectTier } from "./task-routing.js";
 
@@ -39,7 +39,7 @@ async function buildTaskEnvelope({ task, repoPath = ".", mode = DEFAULT_TASK_MOD
 
 async function routeTask(task, modeOrRepoPath, repoPathArg = ".", options = {}) {
     // Legacy compatibility: if the second arg doesn't match a known mode, treat it as repoPath.
-    const isLegacyCall = !modeOrRepoPath || !TASK_MODES[modeOrRepoPath];
+    const isLegacyCall = !modeOrRepoPath || !TASK_MODES.includes(modeOrRepoPath);
     const mode     = isLegacyCall ? DEFAULT_TASK_MODE : modeOrRepoPath;
     const repoPath = isLegacyCall && modeOrRepoPath ? modeOrRepoPath : repoPathArg;
 
@@ -151,6 +151,7 @@ export {
     getSkillWithContext,
     isManifestFresh,
     listSkillDirs,
+    listSkills,
     parseFrontmatter,
     readSkill,
     routeTask,
@@ -173,6 +174,7 @@ export default {
     getSkillWithContext,
     isManifestFresh,
     listSkillDirs,
+    listSkills,
     parseFrontmatter,
     readSkill,
     routeTask,

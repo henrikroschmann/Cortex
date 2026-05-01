@@ -106,6 +106,14 @@ cortex memory reject <proposal-id> --proposals .cortex/proposals --memory .corte
 cortex memory list --memory .cortex/memory
 ```
 
+Route an LLM prompt to the most relevant Cortex skill and retrieve its condensed workflow:
+
+```bash
+cortex skills list
+cortex skills route "map service relationships" --repo . --mode plan
+cortex skills get service-relationship-mapping --task "map service relationships" --repo . --mode plan
+```
+
 ## Example Workflow
 
 Use the task service example to run the full v0.1.1 preview workflow end to end:
@@ -113,6 +121,7 @@ Use the task service example to run the full v0.1.1 preview workflow end to end:
 - Example project: [examples/task-service](examples/task-service)
 - Playbook: [docs/playbooks/cortex-v0.1.1-preview.md](docs/playbooks/cortex-v0.1.1-preview.md)
 - Full playbook collection: [docs/playbooks/README.md](docs/playbooks/README.md)
+- Runtime skills: [src/skills](src/skills)
 
 Trace impact from a known graph symbol:
 
@@ -146,7 +155,7 @@ Production MCP server integration is target architecture and is not declared as 
 
 ## C# extractor publish modes
 
-`src/tools/ast-csharp/RepoAst.CSharp.csproj` is multitargeted for `net10.0`.
+`src/tools/ast-csharp/RepoAst.CSharp.csproj` currently targets `net10.0`.
 
 - Use self-contained publish when distributing standalone executables (no .NET runtime required on target machine).
 - Use framework-dependent publish when consuming the tool as a DLL/NuGet-style dependency under a managed runtime.
@@ -155,10 +164,10 @@ Examples:
 
 ```bash
 # Standalone executable distribution
-dotnet publish src/tools/ast-csharp/RepoAst.CSharp.csproj -c Release -f net8.0 -r win-x64 --self-contained true
+dotnet publish src/tools/ast-csharp/RepoAst.CSharp.csproj -c Release -f net10.0 -r win-x64 --self-contained true
 
 # DLL / host-managed runtime distribution
-dotnet publish src/tools/ast-csharp/RepoAst.CSharp.csproj -c Release -f net8.0 --self-contained false
+dotnet publish src/tools/ast-csharp/RepoAst.CSharp.csproj -c Release -f net10.0 --self-contained false
 ```
 
 ## Notes

@@ -1,68 +1,66 @@
 # System Overview
 
-## Current architecture
+## Status
 
-As of v0.0.6, Cortex consists of:
+Partially implemented.
+
+## Current Runtime Flow
+
+As of `@cortex/cortex` v0.1.1, the implemented runtime flow is:
 
 ```txt
-CLI
-  -> analyzeRepo
-  -> RepoMix packs
-  -> language extractors
-  -> signature merge
-  -> facts/entrypoints/relations
-  -> semantic index
-  -> architecture summary
+repository analyzer
+  -> artifact generator
   -> resource graph
   -> trace-impact
-  -> capability-gated context packs
+  -> capability-gated context
   -> evidence-first proposal skeletons
+  -> human-approved memory preview
 ```
 
-## Target architecture
+Runtime evidence:
 
-Cortex should evolve into:
+- `cortex analyze <repoPath>` in `src/cli.mjs`
+- `analyzeRepo` in `src/lib/analyze-repo.js`
+- graph modules in `src/core/graph`
+- `traceImpact` in `src/tools/trace-impact/index.js`
+- `buildContextPack` in `src/core/context-pack.js`
+- `createProposalSkeleton` in `src/core/proposal.js`
+- memory preview commands in `src/core/approved-memory.js`
+- skill routing in `src/core/task-orchestrator.js`
+
+## Target Architecture
+
+The target architecture extends the implemented foundation:
 
 ```txt
-Repository Intelligence Foundation
-  -> Capability and Policy Enforcement
-  -> Context Engine
-  -> Proposal Engine
-  -> Verification Engine
-  -> Human Review
-  -> Memory Engine
-  -> Tool Generation Lifecycle
+repository analyzer
+  -> artifact generator
+  -> resource graph
+  -> trace-impact
+  -> capability-gated context
+  -> evidence-first proposals
+  -> verification
+  -> human approval
+  -> memory
+  -> tool generation
 ```
 
-## Updated high-level flow
+## Implementation Boundary
 
-```mermaid
-flowchart LR
-  Repo[Repository] --> Analyze[cortex analyze]
-  Analyze --> Artifacts[.cortex artifacts]
-  Analyze --> Graph[Resource Graph]
+| Stage | Status | Runtime mapping |
+|---|---|---|
+| Repository analyzer | Implemented | `cortex analyze`, `analyzeRepo` |
+| Artifact generator | Implemented | `.cortex` outputs |
+| Resource graph | Implemented | `graph/nodes.json`, `graph/edges.json`, `graph/indexes.json`, `graph/manifest.json` |
+| Trace-impact | Implemented | `cortex trace-impact`, `traceImpact` |
+| Capability-gated context | Implemented for context packs | `cortex context`, `buildContextPack` |
+| Evidence-first proposals | Partially implemented | `cortex propose`, proposal skeleton/directories |
+| Verification | Partially implemented | verification plans and schemas; no executor loop |
+| Human approval | Partially implemented | approval stubs consumed by memory accept |
+| Memory | Partially implemented | file-backed preview memory |
+| Tool generation | Planned | architecture and prompt docs only |
 
-  Graph --> Impact[trace-impact]
-  Artifacts --> Tiering[Context Tier Selection]
+## Explicit Non-claims
 
-  Policy[Policy Helpers] --> Authorizer[Capability Authorizer - Initial Runtime Slice]
-  Graph --> Context[Capability-Gated Context]
-  Tiering --> Context
-  Authorizer --> Context
-
-  Context --> Proposal[Evidence-First Proposal Skeleton]
-  Impact --> Proposal
-  Proposal --> Verify[Verification - Target]
-  Verify --> Review[Human Review - Target]
-  Review --> Memory[Human-Approved Memory - Target]
-```
-
-## Boundary
-
-Implemented:
-
-- left side of the diagram through graph, trace-impact, context tiers, capability-gated context packs, evidence-first proposal lifecycle artifacts, approved-memory preview commands, and helper modules.
-
-Target:
-
-- full tool/patch enforcement, full proposal lifecycle, verification lifecycle, human memory, MCP runtime, and generated tool lifecycle.
+Cortex v0.1.1 does not provide full autonomous execution, production MCP integration, patch mutation enforcement, generated tool activation, or universal policy enforcement.

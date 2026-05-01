@@ -7,6 +7,7 @@ const { version } = pkgJson;
 import { analyzeRepo } from "./lib/analyze-repo.js";
 import { ensureRepomix } from "./core/tool-installer.js";
 import { selectTier, getTierArtifacts } from "./core/task-routing.js";
+import { buildTaskEnvelope, getSkillWithContext, listSkills } from "./core/task-orchestrator.js";
 import { loadGraph } from "./core/graph/load-graph.js";
 import { buildContextPack } from "./core/context-pack.js";
 import { createProposalSkeleton } from "./core/proposal.js";
@@ -230,6 +231,64 @@ export function createProgram() {
         if (proposal.type === "insufficient_evidence" || proposal.type === "policy_blocked") {
           process.exitCode = 1;
         }
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  const skills = program
+    .command("skills")
+    .description("Route LLM prompts to Cortex skills");
+
+  skills
+    .command("list")
+    .description("List available Cortex skills")
+    .action(() => {
+      try {
+        process.stdout.write(`${JSON.stringify({ skills: listSkills() }, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  skills
+    .command("route <task>")
+    .description("Select the best Cortex skill and context tier for a task")
+    .option("--repo <path>", "repository path", ".")
+    .option("--mode <mode>", "task mode: plan, fix, implement, or run", "run")
+    .action(async (task, options) => {
+      try {
+        const result = await buildTaskEnvelope({
+          task,
+          repoPath: options.repo,
+          mode: options.mode,
+        });
+
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  skills
+    .command("get <skillId>")
+    .description("Get a Cortex skill with selected context metadata for a task")
+    .requiredOption("--task <task>", "task description")
+    .option("--repo <path>", "repository path", ".")
+    .option("--mode <mode>", "task mode: plan, fix, implement, or run", "run")
+    .action(async (skillId, options) => {
+      try {
+        const result = await getSkillWithContext({
+          skillName: skillId,
+          task: options.task,
+          repoPath: options.repo,
+          mode: options.mode,
+        });
+
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       } catch (err) {
         process.stderr.write(`ERROR ${err.message}\n`);
         process.exit(1);

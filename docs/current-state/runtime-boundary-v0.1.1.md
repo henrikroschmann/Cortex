@@ -1,85 +1,99 @@
-# Runtime Boundary — `@cortex/cortex` v0.1.1
-
-## Status
-
-Current runtime state as of 2026-05-01.
+# Runtime Boundary v0.1.1
 
 ## Summary
 
-As of `@cortex/cortex` v0.1.1, Cortex is best understood as a **portable repository intelligence generator with a preview capability/proposal/memory surface**.
+As of `@cortex/cortex` v0.1.1, Cortex is a portable repository intelligence generator with a preview capability, proposal, skill-routing, and human-approved memory surface.
 
-It can analyze a repository, write a `.cortex` artifact set, generate a lightweight resource graph, expose graph-based trace-impact utilities, build capability-gated context packs, create evidence-first proposal skeletons, write reviewable proposal lifecycle directories, and accept/reject human-approved memory proposals.
+It implements the repository intelligence foundation:
 
-It should **not yet** be described as a complete capability-oriented control plane.
+```txt
+repository analyzer
+  -> artifact generator
+  -> resource graph
+  -> trace-impact
+  -> capability-gated context
+  -> evidence-first proposal skeletons
+  -> human-approved memory preview
+```
 
-## Implemented product surface
+It should not be described as a complete capability-oriented control plane, autonomous AI agent runtime, production MCP server, or generated tool lifecycle.
 
-Implemented:
+## Package Metadata
 
-- Node.js CLI and library package.
-- `cortex analyze <repoPath>`.
-- `cortex analyze <repoPath> --skip-repomix`.
-- `cortex analyze <repoPath> --tier "<task description>"`.
-- `cortex trace-impact <symbol>`.
-- `cortex context "<task>" --graph .cortex/graph --capability cap.json --out .cortex/context/ctx.json`.
-- `cortex propose "<task>" --target <symbol> --graph .cortex/graph --capability cap.json --out-dir .cortex/proposals`.
-- `cortex memory accept <proposal-id>`.
-- `cortex memory reject <proposal-id>`.
-- `cortex memory list`.
+- Package name: `@cortex/cortex`
+- Package version: `0.1.1`
+- Runtime target: Node.js `>=18.0.0`
+- CLI binary: `cortex`
+- Package exports:
+  - `@cortex/cortex`
+  - `@cortex/cortex/lib`
+  - `@cortex/cortex/core`
+  - `@cortex/cortex/tools`
+
+## Current CLI Commands
+
+- `cortex analyze <repoPath>`
+- `cortex analyze <repoPath> --skip-repomix`
+- `cortex analyze <repoPath> --tier "<task>"`
+- `cortex trace-impact <symbol>`
+- `cortex context "<task>"`
+- `cortex propose "<task>" --target <symbol>`
+- `cortex skills list`
+- `cortex skills route <task>`
+- `cortex skills get <skillId>`
+- `cortex memory accept <proposal-id>`
+- `cortex memory reject <proposal-id>`
+- `cortex memory list`
+
+## Implemented Runtime Surface
+
 - `.cortex` artifact generation.
-- RepoMix full and compressed packs.
-- C# AST/signature extraction hooks.
-- TypeScript/JavaScript AST/signature extraction hooks.
-- signature merging.
-- fact extraction.
-- entrypoint extraction.
-- relation extraction.
-- semantic indexing.
-- graph generation.
-- graph validation.
-- graph loading.
-- graph indexes.
-- confidence normalization.
-- trace-impact traversal.
-- heuristic context tier selection.
-- capability token loading.
-- deny-by-default context read authorization.
-- capability-gated context pack generation.
-- context authorization audit logging.
-- stable capability denial codes.
-- proposal operation authorization for `trace_impact` and `propose_patch`.
-- evidence-first proposal skeleton generation.
-- proposal lifecycle directory output.
-- pending approval stubs.
-- proposed memory update artifacts.
-- human-approved memory accept/reject/list commands.
-- scoped approved memory inclusion in context packs.
-- policy object construction helpers.
-- verification result normalization helpers.
-- schemas and design documentation.
+- RepoMix full and compressed packs, with test/offline skip mode.
+- C# and JS/TS signature extraction hooks.
+- Signature merge, facts, entrypoints, relations, semantic index, architecture summary.
+- Resource graph generation, validation, loading, indexes, lifecycle metadata.
+- Trace-impact traversal with confidence, direct/indirect impacts, flows, required context, and risk classification.
+- Heuristic context tier selection.
+- Capability token loading and validation.
+- Deny-by-default authorization for context pack graph-node reads.
+- Authorization audit logging for context packs.
+- Capability-gated context packs with included/excluded resources.
+- Proposal operation authorization for `trace_impact` and `propose_patch`.
+- Evidence-first proposal skeletons with trace-impact evidence and assumptions.
+- Proposal directory output: request, context pack, evidence, verification plan, approval stub, proposed memory update.
+- Preview memory accept/reject/list commands.
+- Scoped approved memory inclusion in context packs when authorized.
+- Skill routing and skill retrieval for bundled Cortex skills.
+- Runtime schema contract tests for current preview artifacts.
 
-## Not yet implemented end-to-end
+## Partially Implemented
 
-Not yet complete:
+- Capability-oriented control plane: meaningful context/proposal checks exist, but enforcement is not universal.
+- Evidence-first proposals: proposal artifacts exist, but patches and automated review flow do not.
+- Human-approved memory: file-backed preview exists, but not production lifecycle management.
+- Verification: plans and schemas exist, but no end-to-end verification executor is wired into proposal acceptance.
+- Policy: token constraints and denial codes exist, but full policy evaluation is not applied to every operation.
+- Multi-language extraction: C# and JS/TS are supported paths, but graph richness depends on extractor quality.
 
-- enforced capability tokens across the full runtime,
-- policy enforcement before every context read and tool use,
-- patch mutation enforcement,
-- verification-to-review workflow,
-- generated tool sandbox/review/activation lifecycle,
-- complete MCP server integration,
-- evaluation harness,
-- production hardening for the preview memory/proposal lifecycle.
+## Target Architecture / Not Complete
 
-## Boundary statement
+- MCP runtime.
+- Autonomous execution.
+- Patch mutation enforcement.
+- Generated tool lifecycle.
+- Production-grade capability enforcement.
+- Production durable memory and review/invalidation workflow.
+- Verification-to-human-review-to-memory automation.
+- Evaluation harness.
 
-Use this wording in README and docs:
+## Test Coverage Observed
 
-> Cortex v0.1.1 includes the preview surface for analyzer, graph generation, context-tier selection, trace-impact, capability-gated context packs, evidence-first proposal lifecycle artifacts, and human-approved memory preview commands. Full capability-oriented runtime enforcement is still being introduced incrementally.
+Tests exist for analyzer smoke behavior, remote repo resolution, graph validation/indexes, trace impact, capability context, proposal generation, approved memory, schema contracts, package integrity, task-service example behavior, and skill routing.
 
-## Why this boundary matters
+This does not prove production completeness. It proves the current preview artifacts and APIs have regression coverage.
 
-The documentation describes where Cortex is going. The runtime currently implements the repository intelligence foundation.
+## Boundary Wording
 
-Without this boundary, users may assume roadmap behavior already exists, especially around MCP, capability enforcement, memory, tool generation, and human approval.</content>
-<parameter name="filePath">/home/henrik/code/Cortex/docs/current-state/runtime-boundary-v0.1.1.md
+Use this wording in outward-facing docs:
+
+> Cortex v0.1.1 is a portable repository intelligence generator with graph impact analysis, capability-gated context packs, evidence-first proposal skeletons, skill routing, and preview human-approved memory commands. Full capability-oriented runtime enforcement remains target architecture.

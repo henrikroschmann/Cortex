@@ -2,60 +2,37 @@
 
 ## Status
 
-Proposed
+Partially Implemented
 
 ## Context
 
-Cortex already has graph and trace-impact functionality. This should become the evidence foundation for proposals.
-
-A proposal should not merely sound plausible. It should cite repository facts, graph relationships, impact traces, tests, policies, and verification results.
+Cortex has repository artifacts, graph outputs, trace-impact, context packs, schemas, and proposal skeletons. Proposals should cite evidence instead of relying on plausible language.
 
 ## Decision
 
-Every actionable Cortex proposal must include an evidence bundle.
+Every actionable Cortex proposal must include evidence, assumptions, scope, risk, policy context, and verification expectations.
 
-## Current implementation leverage
+## Current Implementation
 
-Use existing graph and trace-impact artifacts:
+Implemented:
 
-- `graph/nodes.json`
-- `graph/edges.json`
-- `graph/indexes.json`
-- `graph/manifest.json`
-- trace-impact direct/indirect paths
-- trace-impact confidence
-- trace-impact risk classification
-- recommended context tiers
+- `cortex propose "<task>" --target <symbol>`,
+- trace-impact evidence embedded in proposal output,
+- target graph-node evidence when available,
+- graph manifest evidence,
+- authorization denial evidence for policy-blocked proposals,
+- labeled assumptions for missing or weak evidence,
+- proposal directory output with evidence and verification-plan files.
 
-## Proposal evidence example
+Not complete:
 
-```json
-{
-  "proposal_id": "prop_2026_00018",
-  "target": "DeviceService.UpdateDeviceHandler.Handle",
-  "impact": {
-    "direct": [],
-    "indirect": [],
-    "risk": "medium",
-    "required_context_tiers": []
-  },
-  "evidence": [
-    {
-      "type": "graph_node",
-      "ref": "res:symbol:DeviceService.UpdateDeviceHandler.Handle",
-      "reason": "Target symbol exists in generated graph"
-    },
-    {
-      "type": "trace_impact",
-      "ref": "trace_2026_00018",
-      "reason": "Impact paths determine review and verification scope"
-    }
-  ]
-}
-```
+- patch generation,
+- patch application,
+- automated verification execution,
+- review routing,
+- merge gating,
+- proposal state machine beyond generated files.
 
-## Review rule
+## Review Rule
 
-No major unsupported claims.
-
-If a proposal lacks evidence, it may be treated as brainstorming but not as a reviewable engineering proposal.
+If a proposal lacks evidence, it may be brainstorming but should not be treated as a reviewable engineering proposal.

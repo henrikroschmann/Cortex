@@ -1,107 +1,58 @@
-# Cortex Hidden Workflow Detector Playbook
+# Hidden Workflow Detector
 
-This playbook demonstrates how to discover implicit orchestration across services and hidden workflows that lack an explicit orchestrator.
+## Purpose
 
-The key insight: **If multiple services are connected through data and event flows, a hidden workflow may be forming.**
+Answer: “Are services accidentally forming a workflow without an explicit orchestrator?”
 
----
+## When to use
 
-## User Intent
+Use when event chains, HTTP calls, shared writes, or repeated operational incidents suggest a hidden saga or process manager.
 
-> “Are services accidentally forming a workflow without an explicit orchestrator?”
+## Required Cortex capabilities
 
-This is implicit workflow detection across event and HTTP graphs.
+- Repository analysis: Implemented.
+- Resource graph and trace-impact: Implemented.
+- Capability-gated context: Implemented for context packs.
+- Event and data-flow extraction: Partial.
+- Automated workflow classification: Planned.
 
----
+## Inputs
 
-## Focus
+- Analyzed repository graph.
+- Starting service, endpoint, event, or data entity.
+- Capability token for the involved services.
+- Optional incident or deployment evidence.
 
-- BFF calling Service A, then B, then C
-- Service A emits event causing B, which calls C
-- Multiple services updating related state without a saga/process manager
+## Workflow
 
----
+1. Run `cortex trace-impact` from suspected endpoints, events, and shared data entities.
+2. Inspect multi-hop flows that cross service, module, async, or data boundaries.
+3. Group paths that repeatedly participate in the same business outcome.
+4. Identify missing orchestration, compensation, retry, and ownership evidence.
+5. Label unsupported assumptions explicitly.
+6. Produce a review report with candidate hidden workflows and verification gaps.
 
-## Outputs
+## Evidence produced
 
-- `implicit-workflows.md`
-- `missing-orchestrator-candidates.md`
-- `failure-mode-analysis.md`
+- Trace-impact paths.
+- Graph nodes and edges.
+- Relation artifacts.
+- Context pack exclusions.
+- Incident or test references if provided.
 
----
+## Output
 
-## Phase 1: Discover chained service calls
-
-### Step 1.1: Extract multi-hop service chains
-
-```bash
-node --input-type=module -e '
-import fs from "node:fs";
-const edges = JSON.parse(fs.readFileSync("examples/task-service/.cortex/graph/edges.json", "utf8"));
-const chains = edges.filter(e => e.kind === "http" || e.kind === "publish");
-fs.writeFileSync("examples/task-service/.cortex/implicit-workflows.json", JSON.stringify(chains, null, 2));
-'
-```
-
----
-
-## Phase 2: Identify hidden orchestrators
-
-### Step 2.1: Summarize implicit workflow patterns
-
-```bash
-cat > examples/task-service/.cortex/implicit-workflows.md <<'EOF'
-# Implicit Workflows
-
-- `BFF -> OrderService -> InventoryService` forms an implicit workflow.
-- `OrderService` publishes `OrderPlaced` which indirectly triggers `InventoryService` and `ShippingService`.
-- There is no explicit saga or process manager coordinating the overall workflow.
-EOF
-```
-
----
-
-## Phase 3: Flag missing orchestrator candidates
-
-### Step 3.1: Record candidates
-
-```bash
-cat > examples/task-service/.cortex/missing-orchestrator-candidates.md <<'EOF'
-# Missing Orchestrator Candidates
-
-- `OrderService` and `InventoryService` should be coordinated by a workflow manager.
-- `PaymentService` and `ShippingService` are currently connected only through events and manual compensations.
-EOF
-```
-
----
-
-## Phase 4: Analyze failure modes
-
-### Step 4.1: Document potential failure paths
-
-```bash
-cat > examples/task-service/.cortex/failure-mode-analysis.md <<'EOF'
-# Failure Mode Analysis
-
-- If `InventoryService` fails after `OrderPlaced`, the order may remain partially processed.
-- If `ShippingService` consumes events out of order, dispatch may happen with stale inventory.
-- Lack of a centralized workflow makes retry/recovery harder.
-EOF
-```
-
----
-
-## Why this is unique
-
-- Cortex detects hidden workflows that are not explicit in code or design docs.
-- It identifies when service coupling is effectively a workflow, even without a saga.
-- It surfaces operational failure modes from the hidden orchestration.
-
----
+- Hidden workflow candidates.
+- Missing orchestrator analysis.
+- Failure mode list.
+- Required verification and ownership questions.
 
 ## Guardrails
 
-- Validate discovered workflows with domain experts.
-- Do not assume every multi-step path needs an orchestrator; some may be intentionally event-driven.
-- Use this playbook to decide whether a workflow manager or clearer contract is needed.
+- Do not assume every multi-hop flow is a bug.
+- Do not read denied services to complete a chain.
+- Do not recommend orchestration changes without evidence of risk.
+
+## Current implementation status
+
+Partial.

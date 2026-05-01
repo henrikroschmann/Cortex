@@ -6,13 +6,13 @@ Proposed
 
 ## Context
 
-The current analyzer foundation can be improved by repo-specific deterministic tools. However, generated tools are risky if they are activated without sandboxing, tests, and review.
+Cortex can be improved by deterministic repo-specific tools, especially graph enrichment tools. Generated tools are risky if activated without specification, sandboxing, tests, and human approval.
 
 ## Decision
 
 Tool generation must be spec-first.
 
-Lifecycle:
+Target lifecycle:
 
 ```txt
 need detected
@@ -25,34 +25,25 @@ need detected
   -> tool registry
 ```
 
+## Current Implementation
+
+Implemented:
+
+- hand-authored analyzer tools under `src/tools`,
+- toolsmith prompt documentation.
+
+Not implemented:
+
+- generated tool specification command,
+- generated tool sandbox,
+- generated tool activation registry,
+- generated tool approval workflow,
+- generated tool rollback.
+
 ## Rules
 
 - Agents may propose tool specs.
-- Agents may generate code only in a sandbox workspace.
 - Generated tools must declare required capabilities.
-- Generated tools must have tests.
 - Generated tools must default to no network access.
-- Generated tools must not access denied paths.
+- Generated tools must include tests.
 - Generated tools must be approved before activation.
-
-## Near-term scope
-
-Do not implement free-form tool generation yet.
-
-First target:
-
-> Generate one deterministic analyzer proposal that improves graph quality.
-
-Example:
-
-```txt
-csharp-message-flow-indexer
-```
-
-Purpose:
-
-- extract command publishers,
-- extract event publishers,
-- extract subscribers/consumers,
-- output `.cortex/artifacts/message-flow.json`,
-- feed graph enrichment.

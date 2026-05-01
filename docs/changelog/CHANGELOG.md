@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-05-01 — v0.1.1 documentation alignment
+
+### Changed
+
+- Re-aligned documentation with the current `@cortex/cortex` v0.1.1 runtime boundary.
+- Rewrote current-state docs around implemented, partially implemented, and planned capabilities.
+- Rebuilt architecture docs to describe the staged system from repository analyzer through target tool generation.
+- Updated ADR statuses for capability control plane, human-approved memory, evidence-first proposals, and spec-first tool generation.
+- Refreshed doctrine to remove stale current-version claims and keep principles timeless.
+- Normalized the required playbook set and added missing evidence-first playbooks.
+- Added prompt docs for architecture compliance, service relationship mapping, and event contract archaeology.
+- Added schema status labeling in `docs/schema/README.md`.
+- Repaired `docs/README.md`, which contained pasted stale fragments.
+- Updated roadmap and source mapping docs from stale v0.0.6 current-state language to v0.1.1.
+
+### Unresolved uncertainties
+
+- `docs/Cortex Current Version Deep Analysis.md` is deleted in the working tree and could not be used as a source of truth.
+- Some older playbooks remain long-form examples and may still need full structural normalization beyond the required set.
+- Schema labels are documented in `docs/schema/README.md`; individual JSON schemas were not renamed or structurally changed to avoid breaking runtime schema tests.
+
 ## 2026-05-01 — v0.1.1 package metadata release
 
 ### Changed
@@ -61,7 +82,7 @@ This implements the planned v0.0.7 through v0.1.1 preview surface, but Cortex is
 
 ### Boundary
 
-Cortex remains at package version `0.0.6`.
+Historical note: at the time of this superseded planning entry, Cortex remained at package version `0.0.6`.
 
 This entry is superseded by the v0.1.1 preview runtime implementation entry above.
 

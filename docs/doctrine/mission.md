@@ -1,38 +1,30 @@
 # Mission
 
-Cortex exists to make AI-assisted software engineering safer, more useful, and more repo-aware.
+Cortex exists to make AI-assisted software engineering safer, more useful, and more repository-aware.
 
-## Current product identity
+## Product Framing
 
-As of v0.0.6:
+Cortex is a repository intelligence generator evolving into a capability-oriented control plane for human-approved AI-assisted software engineering.
 
-> Cortex is a portable repository intelligence generator with graph impact utilities, capability-gated context packs, and evidence-first proposal skeletons.
+## What Cortex Is Today
 
-## Target product identity
-
-Cortex is evolving into:
-
-> A capability-oriented control plane for human-approved AI-assisted software engineering.
-
-## What Cortex does today
-
-Cortex analyzes repositories and generates structured artifacts:
+Cortex generates grounded repository artifacts and graph-based evidence that can be used by humans and external AI agents:
 
 - repository packs,
-- signatures,
+- language signatures,
 - facts,
 - entrypoints,
 - relations,
-- semantic index,
-- architecture summary,
-- resource graph,
-- graph indexes,
-- impact traces,
+- semantic indexes,
+- architecture summaries,
+- resource graph files,
+- trace-impact results,
 - context tier recommendations,
 - capability-gated context packs,
-- evidence-first proposal skeletons.
+- evidence-first proposal skeletons,
+- preview human-approved memory records.
 
-## What Cortex should become
+## What Cortex Is Becoming
 
 Cortex should eventually:
 
@@ -41,14 +33,12 @@ Cortex should eventually:
 - produce evidence-first proposals,
 - verify proposed changes,
 - route proposals to human review,
-- persist memory only from approved/rejected outcomes,
+- persist durable memory only from approved or rejected outcomes,
 - safely generate deterministic repo-specific tools.
 
-## Strategic thesis
+## Strategic Thesis
 
-The future of AI coding is not merely larger models.
-
-The defensible layer is:
+The durable layer is:
 
 ```txt
 repo truth
@@ -56,5 +46,7 @@ repo truth
   + evidence
   + verification
   + human approval
-  + durable memory
+  + scoped memory
 ```
+
+The doctrine is intentionally stable. Runtime implementation status belongs in [../current-state/implemented-vs-target.md](../current-state/implemented-vs-target.md).

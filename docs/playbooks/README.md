@@ -1,53 +1,70 @@
 # Cortex Playbooks
 
-A collection of Cortex playbooks demonstrating workflow patterns, architecture analysis, and system-level intelligence.
+Playbooks are evidence-first workflows for using Cortex artifacts, graph paths, context packs, proposals, and human review. They are documentation and workflow guidance; they do not mean the v0.1.1 runtime can execute every workflow end to end.
 
-## Existing playbooks
+The runtime-routable condensed versions live as Cortex skills under `src/skills/<skill-id>/SKILL.md` and are selected through `cortex skills list`, `cortex skills route`, and `cortex skills get`.
 
-- [v0.1.1 Preview Playbook](cortex-v0.1.1-preview.md)
-- [Feature Development Playbook](cortex-feature-development-guide.md)
-- [Refactoring Safety Playbook](cortex-refactoring-safety.md)
-- [Security & Policy Control Playbook](cortex-security-policy-control.md)
-- [Architecture Review Playbook](cortex-architecture-review.md)
-- [Bug Investigation Playbook](cortex-bug-investigation.md)
-- [Memory Evolution Playbook](cortex-memory-evolution.md)
-- [Multi-Language Analysis Playbook](cortex-multi-language-analysis.md)
+## Required Playbook Set
 
-## New system and architecture playbooks
+- [Service Pattern Replication](cortex-service-pattern-replication.md)
+- [Architecture Contract Compliance](cortex-architecture-contract-compliance.md)
+- [Cross-Service Relationship Mapping](cross-service-relationship-mapping.md)
+- [Event Contract Archaeology](cortex-event-contract-archaeology.md)
+- [Async Workflow Reconstruction](cortex-async-workflow-reconstruction.md)
+- [Safe Contract Change Planner](cortex-safe-contract-change-planner.md)
+- [Eventual Consistency Risk Review](cortex-eventual-consistency-risk-review.md)
+- [Hidden Workflow Detector](cortex-hidden-workflow-detector.md)
+- [Idempotency Proof Assistant](idempotency-proof-assistant.md)
+- [Data Ownership Violation Review](data-ownership-violation-review.md)
+- [Projection Freshness Risk Review](projection-freshness-risk-review.md)
+- [Capability Leak Audit](cortex-capability-leak-audit.md)
+- [Deployment Dependency Playbook](deployment-dependency-playbook.md)
+- [Why Is This Here Archaeology](why-is-this-here-archaeology.md)
 
-- [Service Pattern Replication Playbook](cortex-service-pattern-replication.md)
-- [Architecture Contract Compliance Playbook](cortex-architecture-contract-compliance.md)
-- [Service Relationship Mapping Playbook](cortex-service-relationship-mapping.md)
-- [Event Contract Archaeology Playbook](cortex-event-contract-archaeology.md)
-- [Async Workflow Reconstruction Playbook](cortex-async-workflow-reconstruction.md)
-- [Safe Contract Change Planner Playbook](cortex-safe-contract-change-planner.md)
-- [Architectural Drift Forensics Playbook](cortex-architectural-drift-forensics.md)
-- [Boundary Stress Test Playbook](cortex-boundary-stress-test.md)
-- [Architecture Decision Compliance Playbook](cortex-architecture-decision-compliance.md)
-- [Capability Leak Audit Playbook](cortex-capability-leak-audit.md)
-- [Test Gap From Impact Trace Playbook](cortex-test-gap-from-impact-trace.md)
-- [Service Extraction Candidates Playbook](cortex-service-extraction-candidates.md)
-- [Ownership Boundary Conflict Review Playbook](cortex-ownership-boundary-conflict-review.md)
-- [Observability Readiness Review Playbook](cortex-observability-readiness-review.md)
-- [Dead Code and Dead Contract Detection Playbook](cortex-dead-code-dead-contract-detection.md)
-- [Change Blast Radius Budgeting Playbook](cortex-change-blast-radius-budgeting.md)
-- [Golden Path Extraction Playbook](cortex-golden-path-extraction.md)
-- [Cross-Service Migration Planner Playbook](cortex-cross-service-migration-planner.md)
-- [Reverse Incident Trace Playbook](cortex-reverse-incident-trace.md)
-- [Runtime Ownership Map Playbook](cortex-runtime-ownership-map.md)
-- [Eventual Consistency Risk Review Playbook](cortex-eventual-consistency-risk-review.md)
-- [Dependency Inversion Rescue Playbook](cortex-dependency-inversion-rescue.md)
-- [Hidden Workflow Detector Playbook](cortex-hidden-workflow-detector.md)
-- [Distributed Transaction Smell Review Playbook](cortex-distributed-transaction-smell-review.md)
-- [Feature Flag Blast Radius Audit Playbook](cortex-feature-flag-blast-radius-audit.md)
-- [Compatibility Envelope Builder Playbook](cortex-compatibility-envelope-builder.md)
-- [Semantic Duplicate Detector Playbook](cortex-semantic-duplicate-detector.md)
-- [Service Merge Candidate Finder Playbook](cortex-service-merge-candidate-finder.md)
+## Additional Playbooks
 
-## How to use playbooks
+- [v0.1.1 Preview](cortex-v0.1.1-preview.md)
+- [Feature Development](cortex-feature-development-guide.md)
+- [Refactoring Safety](cortex-refactoring-safety.md)
+- [Security and Policy Control](cortex-security-policy-control.md)
+- [Architecture Review](cortex-architecture-review.md)
+- [Bug Investigation](cortex-bug-investigation.md)
+- [Memory Evolution](cortex-memory-evolution.md)
+- [Multi-Language Analysis](cortex-multi-language-analysis.md)
+- [Architectural Drift Forensics](cortex-architectural-drift-forensics.md)
+- [Boundary Stress Test](cortex-boundary-stress-test.md)
+- [Architecture Decision Compliance](cortex-architecture-decision-compliance.md)
+- [Test Gap From Impact Trace](cortex-test-gap-from-impact-trace.md)
+- [Service Extraction Candidates](cortex-service-extraction-candidates.md)
+- [Ownership Boundary Conflict Review](cortex-ownership-boundary-conflict-review.md)
+- [Observability Readiness Review](cortex-observability-readiness-review.md)
+- [Dead Code and Dead Contract Detection](cortex-dead-code-dead-contract-detection.md)
+- [Change Blast Radius Budgeting](cortex-change-blast-radius-budgeting.md)
+- [Golden Path Extraction](cortex-golden-path-extraction.md)
+- [Cross-Service Migration Planner](cortex-cross-service-migration-planner.md)
+- [Reverse Incident Trace](cortex-reverse-incident-trace.md)
+- [Runtime Ownership Map](cortex-runtime-ownership-map.md)
+- [Dependency Inversion Rescue](cortex-dependency-inversion-rescue.md)
+- [Distributed Transaction Smell Review](cortex-distributed-transaction-smell-review.md)
+- [Feature Flag Blast Radius Audit](cortex-feature-flag-blast-radius-audit.md)
+- [Compatibility Envelope Builder](cortex-compatibility-envelope-builder.md)
+- [Semantic Duplicate Detector](cortex-semantic-duplicate-detector.md)
+- [Service Merge Candidate Finder](cortex-service-merge-candidate-finder.md)
 
-Each playbook is designed to be executed against a Cortex-analyzed repository.
+## Required Structure
 
-1. Run `node cli/index.js analyze <repo> --out <repo>/.cortex --no-install --skip-repomix`.
-2. Follow the playbook steps to extract context, run graph queries, and produce evidence artifacts.
-3. Review the generated `*.md` and `*.json` outputs for architecture and service-level insights.
+Every new or normalized playbook should include:
+
+- Purpose
+- When to use
+- Required Cortex capabilities
+- Inputs
+- Workflow
+- Evidence produced
+- Output
+- Guardrails
+- Current implementation status
+
+## Runtime Boundary
+
+Current CLI support includes analysis, trace-impact, context packs, proposal skeletons, skills routing, and preview memory commands. Playbook steps that require patch generation, autonomous execution, production MCP operations, or generated tool activation are target architecture unless a runtime file proves otherwise.

@@ -1,134 +1,54 @@
 # Capability Model
 
+## Status
+
+Partially implemented.
+
 ## Purpose
 
-The capability model turns Cortex from repository intelligence into controlled agent authority.
+The capability model turns repository intelligence into controlled authority. Agents should receive explicit, scoped, revocable capabilities rather than ambient repository access.
 
-## Core idea
-
-Agents never get generic repo access.
-
-They receive explicit, scoped, revocable capabilities.
-
-A capability answers:
+Capability question:
 
 ```txt
 Who may do what, to which resource, under which constraints, with what proof?
 ```
 
-## Mapping to current graph
+## Current Runtime Mapping
 
-Current graph artifacts should become the source of resource identity:
+| Concept | Status | Runtime artifact |
+|---|---|---|
+| Capability token | Implemented | `docs/schema/capability-token.schema.json`, `loadCapabilityToken` |
+| Token validation | Implemented | `validateCapabilityToken` |
+| Deny-by-default authorization | Implemented | `createCapabilityAuthorizer` |
+| Denied path handling | Implemented | `constraints.denied_paths` |
+| Context read authorization | Implemented for context packs | `buildContextPack` |
+| Proposal operation authorization | Implemented for `trace_impact` and `propose_patch` | `createProposalSkeleton` |
+| Audit log | Implemented for context packs | `authorization-audit.jsonl` |
+| Tool invocation enforcement | Planned | no universal runtime gate |
+| Patch mutation enforcement | Planned | no patch engine |
+| MCP enforcement | Planned | no production MCP server surface |
 
-| Capability concept | Current artifact |
-|---|---|
-| file resource | graph node |
-| symbol resource | graph node |
-| dependency/resource relation | graph edge |
-| lookup/index | graph indexes |
-| graph freshness | graph manifest |
-| impact scope | trace-impact result |
+## Resource Identity
 
-## Resource node example
+Current resource identity is grounded in graph outputs:
 
-```json
-{
-  "id": "res:file:src/DeviceService/Handlers/UpdateDeviceHandler.cs",
-  "type": "file",
-  "path": "src/DeviceService/Handlers/UpdateDeviceHandler.cs",
-  "language": "csharp",
-  "owner": "team:iceberg",
-  "classification": "source-code",
-  "tags": ["device", "handler", "write-sensitive"]
-}
-```
+- files and symbols in `graph/nodes.json`,
+- relationships in `graph/edges.json`,
+- lookup maps in `graph/indexes.json`,
+- freshness in `graph/manifest.json`,
+- impact scope in trace-impact output.
 
-## Operation model
+## Current Operation Examples
 
-Operations are engineering actions:
+The runtime currently checks operations such as:
 
-- read,
-- summarize,
-- inspect_dependencies,
-- trace_impact,
-- propose_patch,
-- modify_file,
-- create_test,
-- run_test,
-- run_build,
-- run_benchmark,
-- create_tool_spec,
-- create_generated_tool,
-- propose_memory_update,
-- open_pr.
+- `read` for context pack inclusion,
+- `trace_impact` for proposal generation,
+- `propose_patch` for proposal generation.
 
-## Capability token example
+Target operations include `modify_file`, `run_test`, `run_build`, `create_tool_spec`, `create_generated_tool`, `propose_memory_update`, and `open_pr`, but these are not universally enforced in v0.1.1.
 
-```json
-{
-  "token_id": "cap_01HX...",
-  "actor": "agent:cortex-planner",
-  "issued_by": "human:henrik",
-  "issued_at": "2026-05-01T12:00:00Z",
-  "expires_at": "2026-05-01T13:00:00Z",
-  "grants": [
-    {
-      "operation": "read",
-      "resources": [
-        "res:file:src/DeviceService/**",
-        "res:symbol:DeviceService.*"
-      ]
-    },
-    {
-      "operation": "trace_impact",
-      "resources": [
-        "res:symbol:DeviceService.*"
-      ]
-    },
-    {
-      "operation": "propose_patch",
-      "resources": [
-        "res:file:src/DeviceService/**"
-      ]
-    }
-  ],
-  "constraints": {
-    "max_files_changed": 5,
-    "max_diff_lines": 300,
-    "denied_paths": [
-      "**/secrets/**",
-      "**/*.env",
-      "**/appsettings.Production.json"
-    ],
-    "network": "deny",
-    "shell": "deny",
-    "memory_write": "deny"
-  },
-  "verification_required": [
-    "npm test",
-    "dotnet test"
-  ],
-  "human_approval_required": true
-}
-```
+## Boundary
 
-## Current runtime checkpoint
-
-The current workspace implements capability-gated context generation and proposal operation authorization before enforcing all tool use.
-
-Context pack builder asks:
-
-```txt
-Can actor read this graph node or artifact?
-If no, exclude it and record the reason.
-```
-
-Artifact references in context packs are marked `available_if_authorized`; the runtime does not hydrate those artifact paths automatically.
-
-Proposal generation asks:
-
-```txt
-Can actor trace_impact on this target?
-Can actor propose_patch for this target/file scope?
-If no, return a policy_blocked proposal with denial evidence.
-```
+Capability-gated context exists in runtime and should be documented as implemented for context packs. Production-grade capability enforcement across all runtime behavior remains target architecture.

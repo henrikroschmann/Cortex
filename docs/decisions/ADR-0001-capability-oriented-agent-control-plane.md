@@ -2,73 +2,46 @@
 
 ## Status
 
-Proposed
+Partially Implemented
 
 ## Context
 
-Cortex v0.0.6 already implements a repository intelligence foundation plus the first capability-gated context and proposal-evidence runtime slices:
+Cortex v0.1.1 implements repository analysis, graph generation, trace-impact, context tiering, capability-gated context packs, proposal operation authorization, and evidence-first proposal skeletons.
 
-- artifact generation,
-- graph generation,
-- trace-impact,
-- context tiering,
-- capability-gated context packs,
-- evidence-first proposal skeletons,
-- policy and verification helpers.
-
-The next architectural step is to convert this foundation into an enforced control plane for AI-assisted development.
+The target architecture is a full capability-oriented control plane for AI-assisted development. That broader control plane is not complete.
 
 ## Decision
 
-Cortex will evolve toward a capability-oriented agent control plane.
+Cortex will evolve toward a capability-oriented control plane.
 
-Agents will not receive generic repository access. Every meaningful action will require an explicit capability.
+Agents should not receive generic repository access. Every meaningful action should require an explicit capability.
 
-A capability answers:
+## Current Implementation
 
-```txt
-Who may do what, to which resource, under which constraints, with what proof?
-```
+Implemented:
 
-## Current implementation mapping
+- capability token loading and validation,
+- deny-by-default authorizer,
+- denied path handling,
+- context pack read authorization,
+- context authorization audit logs,
+- proposal authorization for `trace_impact` and `propose_patch`.
 
-| Control-plane concept | Current foundation |
-|---|---|
-| Resource nodes | `graph/nodes.json` |
-| Resource relations | `graph/edges.json` |
-| Resource indexes | `graph/indexes.json` |
-| Evidence source | trace-impact output |
-| Context selection | context tier selection and capability-gated context packs |
-| Proposal evidence | evidence-first proposal skeletons |
-| Policy | policy helper modules |
-| Verification | verification normalization helpers |
+Partially implemented:
 
-## Target enforcement rule
+- capability-gated context,
+- evidence-first proposal workflow,
+- memory inclusion through authorized context packs.
 
-```txt
-No capability = no context.
-No context = no reasoning.
-No verification = no trust.
-No human approval = no memory.
-```
+Planned:
+
+- tool invocation enforcement,
+- patch mutation enforcement,
+- shell/network enforcement,
+- generated tool lifecycle enforcement,
+- production MCP enforcement,
+- durable policy administration.
 
 ## Consequences
 
-Positive:
-
-- stronger safety,
-- clearer enterprise story,
-- lower blast radius,
-- better distinction from generic AI coding tools,
-- natural extension of the existing graph foundation.
-
-Negative:
-
-- implementation complexity,
-- more schemas to maintain,
-- risk of documentation/runtime drift,
-- more tests required.
-
-## Near-term implementation requirement
-
-The next enforcement milestones should tighten proposal authorization, artifact-reference authorization, and patch/tool constraints before full end-to-end agent automation.
+Cortex documentation and runtime names must be precise. Capability-gated context is implemented for context packs, but production-grade universal enforcement remains target architecture.

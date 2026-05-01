@@ -1,33 +1,33 @@
 # Non-goals
 
-## Not an autonomous committer
+## Not An Autonomous Committer
 
-Cortex must not autonomously merge to main.
+Cortex must not autonomously merge changes to a protected branch.
 
-## Not a generic RAG-over-repo system
+## Not A Generic RAG-Over-Repo System
 
-Cortex may use retrieval, but its differentiator is structured artifacts, graph, capabilities, and verification.
+Cortex may use retrieval, but its differentiator is structured artifacts, graph evidence, capabilities, verification, and human approval.
 
-## Not a complete control plane yet
+## Not A Complete Control Plane Yet
 
-The current v0.0.6 runtime should not be marketed as complete capability enforcement.
+The current v0.1.1 runtime must not be marketed as complete capability-oriented runtime enforcement.
 
-## Not a replacement for ownership
+## Not A Replacement For Ownership
 
-Cortex does not replace code owners, architects, reviewers, or release governance.
+Cortex does not replace code owners, architects, reviewers, release governance, or incident ownership.
 
-## Not a raw prompt dumping system
+## Not A Raw Prompt Dumping System
 
-Cortex should not solve repo understanding by dumping large raw code packs into prompts.
+Cortex should not solve repository understanding by dumping large raw code packs into prompts when structured artifacts and scoped context are available.
 
-## Not self-authorizing
+## Not Self-Authorizing
 
 Cortex must not grant itself new authority, approve generated tools, or rewrite durable policy without human approval.
 
-## Not permanent memory by default
+## Not Permanent Memory By Default
 
-Memory must have scope, evidence, review dates, and invalidation triggers.
+Memory must have scope, evidence, review dates where appropriate, and invalidation triggers.
 
-## Not UI-first
+## Not UI-First
 
-A heavy standalone UI is not part of the near-term MVP. PR/MR and CLI workflows are enough initially.
+A heavy standalone UI is not part of the near-term runtime boundary. CLI, package API, and review-system workflows are enough for the current direction.

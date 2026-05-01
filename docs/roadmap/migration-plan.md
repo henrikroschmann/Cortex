@@ -2,55 +2,44 @@
 
 ## Goal
 
-Keep the target architecture documents aligned with the current v0.0.6 runtime without overstating planned behavior.
+Keep documentation aligned with the current v0.1.1 runtime while preserving historical records.
 
-## Current baseline
+## Current Baseline
 
-The original v0.0.3 documentation migration has already been superseded by the v0.0.6 package state. The current baseline includes analyzer artifacts, graph/trace-impact, capability-gated context packs, and evidence-first proposal skeletons.
+The current runtime includes analyzer artifacts, graph/trace-impact, capability-gated context packs, evidence-first proposal skeletons, skill routing, and human-approved memory preview commands.
 
-The file name below is historical, but the document content should remain aligned with v0.0.6 until a separate link-safe rename is performed:
-
-```txt
-docs/current-state/runtime-boundary-v0.0.3.md
-```
-
-## Step 1: Preserve current artifact names
-
-Do not rename current generated artifacts until there is a manifest migration.
-
-## Step 2: Align roadmap after v0.0.6
-
-Use `docs/Cortex Current Version Deep Analysis.md` and `docs/roadmap/version-roadmap.md` as the canonical planning sources.
-
-Next planned releases:
+Historical v0.0.3 and v0.0.6 documents may remain if clearly labeled historical. Current guidance should point to:
 
 ```txt
-v0.0.7 Package/API Integrity Release
-v0.0.8 Analyze Pipeline Smoke Release
-v0.0.9 Capability Enforcement Tightening
-v0.1.0 Proposal Lifecycle Preview
-v0.1.1 Human-Approved Memory Preview
+docs/current-state/runtime-boundary-v0.1.1.md
+docs/current-state/implemented-vs-target.md
 ```
 
-## Step 3: Keep runtime boundary language explicit
+## Step 1: Preserve Runtime Artifact Names
+
+Do not rename current generated artifacts until there is a versioned manifest migration.
+
+## Step 2: Remove Stale Current-Version Claims
+
+Docs may mention v0.0.3 and v0.0.6 only as historical changelog or migration context. Current runtime claims must say v0.1.1.
+
+## Step 3: Keep Target Architecture Explicit
 
 Use explicit wording:
 
 ```txt
-Cortex v0.0.6 is an analyzer, graph generator, trace-impact foundation, capability-gated context pack builder, and evidence-first proposal skeleton generator.
+Cortex v0.1.1 is a repository intelligence generator with graph impact analysis, capability-gated context packs, evidence-first proposal skeletons, skill routing, and preview human-approved memory commands.
 ```
 
-Do not claim complete capability-oriented runtime enforcement until tool invocation, patch scope, approval, memory, MCP, and generated tool activation enforcement exist end-to-end.
+Do not claim complete capability-oriented runtime enforcement until tool invocation, patch scope, approval, memory, MCP, and generated tool activation enforcement exist end to end.
 
-## Step 4: Add tests in roadmap order
+## Step 4: Add Tests In Runtime Order
 
-Minimum future test additions:
+Recommended future test additions:
 
-- package import smoke,
-- analyze fixture smoke,
-- artifact existence assertions,
-- graph manifest assertions,
-- package dry-run assertion,
-- declared binary checks,
-- proposal authorization denial checks,
-- memory approval flow checks.
+- verification execution,
+- proposal status transitions,
+- patch scope denial,
+- memory invalidation,
+- generated tool spec validation,
+- Markdown link checking.

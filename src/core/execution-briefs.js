@@ -152,7 +152,7 @@ function buildCliSummary({ taskEnvelope, skillExecutionBrief }) {
 }
 
 function getSupplementalSkills(mode, options = {}) {
-    if (!["plan", "run", "fix"].includes(mode)) return [];
+    if (!["plan", "run", "fix", "implement"].includes(mode)) return [];
 
     const documentationSkill = readSkill(DOCUMENTATION_SKILL_ID, options);
     return documentationSkill ? [documentationSkill] : [];

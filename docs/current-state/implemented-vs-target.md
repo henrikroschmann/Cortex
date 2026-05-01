@@ -1,82 +1,62 @@
 # Implemented vs Target Architecture
 
-## Current implementation
+Runtime source of truth: package `@cortex/cortex` v0.1.1, `src/cli.mjs`, `src/index.mjs`, `src/core`, `src/tools`, and tests under `test/`.
 
-| Area | Current workspace state |
+## Implemented
+
+| Capability | Runtime evidence |
 |---|---|
-| CLI | Implemented |
-| Repository analysis | Implemented |
-| `.cortex` artifact generation | Implemented |
-| RepoMix packs | Implemented |
-| C# extraction | Implemented/partial, based on file presence and extractor support |
-| TypeScript/JavaScript extraction | Implemented/partial |
-| Signature merge | Implemented |
-| Facts, entrypoints, relations | Implemented |
-| Semantic index | Implemented |
-| Architecture summary | Implemented |
-| Resource graph | Implemented |
-| Graph validation | Implemented |
-| Trace-impact | Implemented |
-| Context tier selection | Implemented/heuristic |
-| Capability token loading | Implemented |
-| Context read authorization | Implemented for context pack generation |
-| Capability-gated context pack | Implemented |
-| Authorization audit log | Implemented for context reads with stable denial codes and context correlation ids |
-| Evidence-first proposal skeleton | Implemented |
-| Proposal operation authorization | Implemented for `trace_impact` and `propose_patch` |
-| Proposal lifecycle directory output | Preview implemented |
-| Human approval stubs | Preview implemented |
-| Proposed memory updates | Preview implemented |
-| Human-approved memory accept/reject/list | Preview implemented |
-| Scoped approved memory in context packs | Preview implemented |
-| Policy helpers | Implemented as helper-level metadata |
-| Verification helpers | Implemented as normalization/classification |
-| Schemas | Runtime-aligned contracts for current preview artifacts |
+| Node.js package and CLI | `package.json`, `cli/index.js`, `src/cli.mjs` |
+| ESM package exports | `src/index.mjs`, `src/core/index.js`, `src/tools/index.js`, `test/package-integrity.test.js` |
+| Repository analysis pipeline | `src/lib/analyze-repo.js`, `test/analyze-smoke.test.js`, `test/analyze-repo-remote.test.js` |
+| `.cortex` artifact generation | `src/lib/analyze-repo.js` |
+| RepoMix full/compressed packs and skip mode | `src/lib/analyze-repo.js`, `test/analyze-smoke.test.js` |
+| C# and JS/TS signature extraction hooks | `src/tools/ast-csharp`, `src/tools/ast-ts` |
+| Facts, entrypoints, relations, semantic index, architecture summary | `src/tools/facts`, `src/tools/entrypoints`, `src/tools/relations`, `src/tools/semantic-index`, `src/tools/architecture` |
+| Resource graph generation, loading, indexes, validation | `src/core/graph`, `test/graph-validation.test.js`, `test/graph-indexes.test.js` |
+| Trace-impact traversal | `src/tools/trace-impact/index.js`, `test/trace-impact.test.js` |
+| Heuristic context tier selection | `src/core/task-routing.js`, `src/tools/context-select` |
+| Capability token validation and deny-by-default authorizer | `src/core/capability-authorizer.js`, `test/capability-context.test.js` |
+| Capability-gated context packs | `src/core/context-pack.js`, `cortex context`, `test/capability-context.test.js` |
+| Authorization audit log entries | `src/core/context-pack.js`, `docs/schema/authorization-audit-entry.schema.json` |
+| Skill listing/routing/get APIs and CLI | `src/core/task-orchestrator.js`, `src/skills`, `test/skills-routing.test.js` |
+| Runtime schema contract tests for preview artifacts | `test/schema-contracts.test.js` |
 
-## Target architecture
+## Partially Implemented
 
-| Area | Target state |
+| Capability | Current boundary |
 |---|---|
-| Capability enforcement | Every context/tool/mutation action checked |
-| Proposal lifecycle | Patch/tool/test proposal execution and verification-to-review automation |
-| Human approval | Required before merge and tool activation; preview exists for memory approval |
-| Memory | Production hardening beyond approved-memory preview |
-| Tool generation | Spec-first, sandboxed, verified, approved |
-| MCP | Working server with tool list and capability-aware operations |
-| Evaluation | Golden-task suite and regression measurements |
-| Policy | Deny-by-default runtime gate, not only metadata |
+| Capability-oriented control plane | Context read and proposal operation checks exist. Universal tool, patch, shell, MCP, and generated tool enforcement is not implemented. |
+| Evidence-first proposals | `cortex propose` creates skeletons, evidence, assumptions, trace-impact, policy context, and proposal directories. It does not create or apply patches. |
+| Proposal lifecycle | Request, context, evidence, verification-plan, approval, and memory-update files are generated. Automated verification, review routing, and merge gates are not implemented. |
+| Human-approved memory | `memory accept/reject/list` can persist JSONL records after an approval file is edited. This is a file-backed preview, not a hardened memory service. |
+| Scoped memory in context packs | Approved memory can be included when scoped and authorized. Review/invalidation workflow is minimal. |
+| Policy and verification | Policy context and verification plans/results schemas exist, plus helper modules. There is no production policy engine enforcing every operation. |
+| Multi-language analysis | C# and JS/TS paths exist. Extraction quality depends on language/tool support and repository shape. |
 
-## Maturity ladder
+## Planned / Target Architecture
 
-| Level | Name | Status |
-|---|---|---|
-| L0 | Repo pack generator | Implemented |
-| L1 | AST/signature/fact extraction | Implemented/partial |
-| L2 | Resource graph + trace impact | Implemented |
-| L3 | Context tier selection | Implemented/heuristic |
-| L4 | Capability-gated context | Implemented for context packs |
-| L5 | Proposal + verification lifecycle | Preview: evidence-first proposal directories and verification plans |
-| L6 | Human-approved memory | Preview: accept/reject/list and scoped context inclusion |
-| L7 | MCP agent runtime | Planned/unverified |
-| L8 | Tool generation lifecycle | Planned |
+- Production MCP server runtime.
+- End-to-end autonomous execution with bounded capabilities.
+- Patch mutation enforcement before proposed diffs reach review.
+- Verification engine that runs required checks and links results to proposals.
+- Human approval workflow integrated with review systems.
+- Production-grade durable memory with review dates and invalidation.
+- Spec-first generated tool lifecycle with sandboxing, tests, approval, activation, and rollback.
+- Capability enforcement for every context read, tool invocation, shell command, mutation, generated tool, and memory write.
+- Evaluation harness and golden-task regression suite.
 
-## Immediate interpretation
+## Known Gaps
 
-Cortex already has the sensory system:
+- `docs/Cortex Current Version Deep Analysis.md` is currently deleted in the working tree, so it could not be used as a source of truth.
+- Existing documentation contained stale v0.0.6 current-state claims; runtime version is v0.1.1.
+- Schemas cover both runtime-used preview artifacts and target-only concepts. See [../schema/README.md](../schema/README.md).
+- Playbooks are guidance and skill documentation, not proof that the runtime executes those workflows end to end.
 
-- observe,
-- extract,
-- summarize,
-- graph,
-- trace impact.
+## Recommended Next Steps
 
-The current major evolution is the authority system:
-
-- capabilities,
-- policies,
-- enforcement,
-- proposals,
-- approvals,
-- memory.
-
-The implemented authority surface is still intentionally bounded: context reads and proposal operations are enforced, approved-memory writes require human approval, while general tool use, patch mutation enforcement, MCP runtime enforcement, and generated tool activation remain target architecture.
+1. Add automated Markdown link checks to CI.
+2. Add a CLI command that reports runtime capability coverage from code.
+3. Extend proposal lifecycle from skeleton generation to verification execution.
+4. Harden memory approval and invalidation semantics.
+5. Decide whether to restore or permanently replace the deleted deep analysis document.

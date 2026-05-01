@@ -1,66 +1,58 @@
 # Evidence Model
 
+## Status
+
+Partially implemented.
+
 ## Purpose
 
-The evidence model converts current graph and trace-impact outputs into reviewable proposal support.
+The evidence model turns generated repository artifacts, graph data, trace-impact output, policy decisions, and verification results into reviewable support for engineering proposals.
 
-## Current sources of evidence
+## Current Runtime Evidence
 
-Cortex v0.0.6 already generates useful evidence sources:
+Cortex v0.1.1 can ground claims in:
 
-- `repo_signatures_all.json`
-- `repo_facts.json`
-- `repo_entrypoints.json`
-- `repo_relations.json`
-- `repo_index.json`
-- `repo_architecture.md`
-- `graph/nodes.json`
-- `graph/edges.json`
-- `graph/indexes.json`
-- `graph/manifest.json`
-- trace-impact output
+- `repo_signatures_all.json`,
+- `repo_facts.json`,
+- `repo_entrypoints.json`,
+- `repo_relations.json`,
+- `repo_index.json`,
+- `repo_architecture.md`,
+- `graph/nodes.json`,
+- `graph/edges.json`,
+- `graph/indexes.json`,
+- `graph/manifest.json`,
+- trace-impact output,
+- authorization audit entries,
+- proposal evidence files.
 
-## Evidence bundle
+## Current Proposal Evidence
 
-```json
-{
-  "proposal_id": "prop_2026_00018",
-  "evidence": [
-    {
-      "type": "graph_node",
-      "ref": "res:symbol:DeviceService.UpdateDeviceHandler.Handle",
-      "reason": "Target symbol exists in generated graph"
-    },
-    {
-      "type": "trace_impact",
-      "ref": "trace_2026_00018",
-      "reason": "Impact paths determine affected area"
-    },
-    {
-      "type": "artifact",
-      "ref": ".cortex/repo_relations.json",
-      "reason": "Relation extraction supports dependency claim"
-    }
-  ]
-}
+`cortex propose` embeds:
+
+- target graph-node evidence when the symbol exists,
+- trace-impact evidence,
+- graph manifest evidence,
+- authorization denial evidence when policy blocks proposal operations,
+- labeled assumptions when graph evidence is weak or missing.
+
+With `--out-dir`, Cortex writes:
+
+```txt
+.cortex/proposals/<proposal-id>/evidence.json
 ```
 
-## Unsupported assumptions
+## Target Evidence Model
 
-When evidence is weak, Cortex must state that.
+The target architecture should add:
 
-```json
-{
-  "assumptions": [
-    {
-      "assumption": "No external consumers depend on this behavior.",
-      "risk": "medium",
-      "required_verification": "contract or integration test review"
-    }
-  ]
-}
-```
+- verification result evidence,
+- policy check evidence across all operations,
+- test-to-symbol mapping,
+- review decision evidence,
+- memory provenance evidence,
+- generated tool test evidence.
 
-## Implemented preview
+## Rule
 
-Trace-impact already returns JSON from the CLI and runtime API. Proposal generation embeds trace-impact output as evidence and writes proposal evidence files when `--out-dir` is used.
+If evidence is unavailable, Cortex must not silently promote an assumption into a fact.

@@ -1,44 +1,39 @@
 # Package Integrity Notes
 
-## Current risk
+## Status
 
-`package.json` appears to reference some root paths that may not exist in the current checkout:
+Implemented for the current package surface; additional supply-chain hardening is planned.
 
-- `mcp-server/`
-- root `skills`
-- root `scripts`
+## Current Runtime Evidence
 
-If these entries are declared but absent, publishing, binary startup, `npm pack`, prepack scripts, and handoff workflows may fail.
+- Package name and version are declared in `package.json`: `@cortex/cortex` v0.1.1.
+- CLI binary is declared as `cortex -> cli/index.js`.
+- Package exports are declared for:
+  - `.`
+  - `./lib`
+  - `./core`
+  - `./tools`
+- `test/package-integrity.test.js` verifies:
+  - declared binaries point at existing files,
+  - CLI help starts when dependencies are installed,
+  - `npm pack --dry-run` succeeds,
+  - root package import exposes library APIs without running the CLI,
+  - `@cortex/cortex/core` and `@cortex/cortex/tools` are importable.
 
-## Recommendation for v0.0.4
+## Current Boundary
 
-Treat v0.0.4 as an Analyzer Integrity Release.
+The package has runtime integrity tests for declared exports and packaging behavior. It does not yet implement package signing, provenance attestations, or a broader supply-chain policy.
 
-Either:
+## Known Gaps
 
-1. add the expected root entrypoints and directories, or
-2. update `package.json` to match the actual current `src/` layout.
+- No package signing.
+- No provenance attestation.
+- No automated Markdown link check in CI.
+- No generated API reference from exports.
 
-## Required package smoke checks
+## Recommended Next Steps
 
-Add tests or scripts for:
-
-```bash
-npm test
-npm pack --dry-run
-node cli/index.js --help
-node cli/index.js analyze ./fixtures/simple-ts --out ./tmp/cortex
-node cli/index.js trace-impact <known-symbol> --graph ./tmp/cortex/graph
-```
-
-If `cortex-mcp` is declared, add:
-
-```bash
-node mcp-server/index.js --help
-```
-
-or remove the binary until it exists.
-
-## Rule
-
-Package metadata must not promise capabilities that the runtime cannot start.
+1. Add CI enforcement for package dry-run and import checks.
+2. Add Markdown link checking to CI.
+3. Document supported Node and .NET toolchain expectations.
+4. Consider package provenance/signing after runtime boundaries stabilize.
