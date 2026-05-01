@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Capability Token",
+  "type": "object",
+  "required": [
+    "token_id",
+    "actor",
+    "issued_by",
+    "issued_at",
+    "expires_at",
+    "grants"
+  ],
+  "properties": {
+    "token_id": {
+      "type": "string"
+    },
+    "actor": {
+      "type": "string"
+    },
+    "issued_by": {
+      "type": "string"
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "grants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "operation",
+          "resources"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "constraints": {
+      "type": "object"
+    },
+    "verification_required": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "human_approval_required": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

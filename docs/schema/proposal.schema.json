@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Proposal",
+  "type": "object",
+  "required": [
+    "proposal_id",
+    "type",
+    "summary",
+    "scope",
+    "evidence",
+    "verification_plan"
+  ],
+  "properties": {
+    "proposal_id": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "scope": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "risk": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "evidence": {
+      "type": "array"
+    },
+    "assumptions": {
+      "type": "array"
+    },
+    "verification_plan": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "proposed_memory_update": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": true
+}

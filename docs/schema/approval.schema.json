@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Approval Decision",
+  "type": "object",
+  "required": [
+    "approval_id",
+    "proposal_id",
+    "decision",
+    "decided_by",
+    "decided_at"
+  ],
+  "properties": {
+    "approval_id": {
+      "type": "string"
+    },
+    "proposal_id": {
+      "type": "string"
+    },
+    "decision": {
+      "type": "string",
+      "enum": [
+        "approved",
+        "rejected",
+        "needs_changes"
+      ]
+    },
+    "decided_by": {
+      "type": "string"
+    },
+    "decided_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "memory_update_allowed": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

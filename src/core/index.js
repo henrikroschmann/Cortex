@@ -1,6 +1,10 @@
 export * from "./graph/build-indexes.js";
 export * from "./graph/generate-graph.js";
 export * from "./graph/load-graph.js";
+export * from "./graph/read-graph-dir.js";
 export * from "./graph/schema.js";
 export * from "./graph/validate-graph.js";
-
+export * from "./capability-authorizer.js";
+export * from "./context-loader.js";
+export * from "./context-pack.js";
+export * from "./proposal.js";

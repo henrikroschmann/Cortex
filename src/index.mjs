@@ -8,6 +8,8 @@ import { analyzeRepo } from "./lib/analyze-repo.js";
 import { ensureRepomix } from "./core/tool-installer.js";
 import { selectTier, getTierArtifacts } from "./core/task-routing.js";
 import { loadGraph } from "./core/graph/load-graph.js";
+import { buildContextPack } from "./core/context-pack.js";
+import { createProposalSkeleton } from "./core/proposal.js";
 import { traceImpact } from "./tools/trace-impact/index.js";
 import fsExtra from "fs-extra";
 const { existsSync, readJsonSync, writeFileSync } = fsExtra;
@@ -168,6 +170,65 @@ program
       process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       if (result.errors.length > 0) {
         process.exit(1);
+      }
+    } catch (err) {
+      process.stderr.write(`ERROR ${err.message}\n`);
+      process.exit(1);
+    }
+  });
+
+program
+  .command("context <task>")
+  .description("Build a capability-gated context pack")
+  .option("--graph <dir>", "graph directory", ".cortex/graph")
+  .option("--capability <file>", "capability token JSON file")
+  .option("--out <file>", "context pack output file", ".cortex/context/ctx.json")
+  .option("--actor <actor>", "actor id; defaults to token actor")
+  .option("--audit-log <file>", "authorization audit log path")
+  .action((task, options) => {
+    try {
+      const pack = buildContextPack({
+        task,
+        graphDir: options.graph,
+        capabilityPath: options.capability,
+        out: options.out,
+        actor: options.actor,
+        auditLog: options.auditLog,
+      });
+
+      process.stdout.write(`${JSON.stringify(pack, null, 2)}\n`);
+    } catch (err) {
+      process.stderr.write(`ERROR ${err.message}\n`);
+      process.exit(1);
+    }
+  });
+
+program
+  .command("propose <task>")
+  .description("Create an evidence-first proposal skeleton")
+  .requiredOption("--target <symbol>", "target graph symbol id")
+  .option("--graph <dir>", "graph directory", ".cortex/graph")
+  .option("--capability <file>", "capability token JSON file")
+  .option("--out <file>", "proposal output file")
+  .option("--max-depth <n>", "maximum trace-impact traversal depth", value => Number.parseInt(value, 10), 4)
+  .option("--min-confidence <n>", "minimum path confidence", value => Number.parseFloat(value), 0.1)
+  .option("--direction <mode>", "trace-impact traversal direction: forward, reverse, or both", "both")
+  .action((task, options) => {
+    try {
+      const proposal = createProposalSkeleton({
+        task,
+        target: options.target,
+        graphDir: options.graph,
+        capabilityPath: options.capability,
+        out: options.out,
+        maxDepth: options.maxDepth,
+        minConfidence: options.minConfidence,
+        direction: options.direction,
+      });
+
+      process.stdout.write(`${JSON.stringify(proposal, null, 2)}\n`);
+      if (proposal.type === "insufficient_evidence") {
+        process.exitCode = 1;
       }
     } catch (err) {
       process.stderr.write(`ERROR ${err.message}\n`);

@@ -1,0 +1,150 @@
+import { existsSync, readFileSync } from "node:fs";
+
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function nowMs(clock = Date) {
+  return typeof clock.now === "function" ? clock.now() : Date.now();
+}
+
+function parseTime(value) {
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? time : null;
+}
+
+function escapeRegex(value) {
+  return String(value).replace(/[.+^${}()|[\]\\]/g, "\\$&");
+}
+
+function globToRegex(pattern) {
+  const normalized = String(pattern || "").replaceAll("\\", "/");
+  let source = "";
+  for (let index = 0; index < normalized.length; index += 1) {
+    const char = normalized[index];
+    const next = normalized[index + 1];
+    if (char === "*" && next === "*") {
+      source += ".*";
+      index += 1;
+    } else if (char === "*") {
+      source += "[^/]*";
+    } else {
+      source += escapeRegex(char);
+    }
+  }
+  return new RegExp(`^${source}$`);
+}
+
+function deniedPathPatterns(token) {
+  return asArray(token?.constraints?.denied_paths);
+}
+
+function resourceCandidates(resource, invocation = {}) {
+  const candidates = new Set();
+  const add = value => {
+    if (value !== null && value !== undefined && String(value).length > 0) {
+      candidates.add(String(value).replaceAll("\\", "/"));
+    }
+  };
+
+  add(resource);
+  add(invocation.resource);
+  add(invocation.resourceId);
+  add(invocation.nodeId);
+  add(invocation.path);
+  add(invocation.file);
+
+  if (typeof resource === "string") {
+    const normalized = resource.replaceAll("\\", "/");
+    add(normalized.replace(/^res:/, ""));
+    if (normalized.startsWith("file:")) add(normalized.slice("file:".length));
+    if (normalized.startsWith("res:file:")) add(normalized.slice("res:file:".length));
+    if (normalized.startsWith("symbol:")) add(normalized.slice("symbol:".length));
+    if (normalized.startsWith("res:symbol:")) add(normalized.slice("res:symbol:".length));
+  }
+
+  return [...candidates];
+}
+
+function matchesPattern(pattern, candidates) {
+  const normalizedPattern = String(pattern || "").replaceAll("\\", "/");
+  return candidates.some(candidate => (
+    candidate === normalizedPattern ||
+    globToRegex(normalizedPattern).test(candidate) ||
+    globToRegex(normalizedPattern.replace(/^res:/, "")).test(candidate)
+  ));
+}
+
+function operationAllowed(grantOperation, operation) {
+  return grantOperation === "*" || grantOperation === operation;
+}
+
+export function loadCapabilityToken(filePath) {
+  if (!filePath || !existsSync(filePath)) return null;
+  return JSON.parse(readFileSync(filePath, "utf8"));
+}
+
+export function validateCapabilityToken(token, clock = Date) {
+  if (!token || typeof token !== "object") {
+    return { valid: false, reason: "missing capability token" };
+  }
+
+  for (const field of ["token_id", "actor", "issued_by", "issued_at", "expires_at", "grants"]) {
+    if (token[field] === undefined || token[field] === null) {
+      return { valid: false, reason: `capability token missing ${field}` };
+    }
+  }
+
+  if (!Array.isArray(token.grants)) {
+    return { valid: false, reason: "capability token grants must be an array" };
+  }
+
+  const expiresAt = parseTime(token.expires_at);
+  if (!expiresAt) return { valid: false, reason: "capability token expires_at is invalid" };
+  if (expiresAt <= nowMs(clock)) return { valid: false, reason: "capability token expired" };
+
+  const issuedAt = parseTime(token.issued_at);
+  if (!issuedAt) return { valid: false, reason: "capability token issued_at is invalid" };
+
+  return { valid: true, reason: "valid capability token" };
+}
+
+export function createCapabilityAuthorizer({ clock = Date } = {}) {
+  return {
+    authorize({ actor, operation, resource, token, invocation = {} } = {}) {
+      const tokenValidation = validateCapabilityToken(token, clock);
+      if (!tokenValidation.valid) {
+        return { allowed: false, reason: tokenValidation.reason };
+      }
+
+      if (actor && token.actor !== actor) {
+        return { allowed: false, reason: "capability token actor mismatch" };
+      }
+
+      const candidates = resourceCandidates(resource, invocation);
+      for (const deniedPattern of deniedPathPatterns(token)) {
+        if (matchesPattern(deniedPattern, candidates)) {
+          return { allowed: false, reason: "resource denied by policy" };
+        }
+      }
+
+      const grants = asArray(token.grants);
+      const grant = grants.find(item => (
+        operationAllowed(item.operation, operation) &&
+        asArray(item.resources).some(pattern => matchesPattern(pattern, candidates))
+      ));
+
+      if (!grant) {
+        return { allowed: false, reason: "resource outside capability" };
+      }
+
+      return { allowed: true, reason: "authorized by capability token" };
+    },
+  };
+}
+
+export default {
+  createCapabilityAuthorizer,
+  loadCapabilityToken,
+  validateCapabilityToken,
+};

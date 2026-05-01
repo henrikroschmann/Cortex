@@ -1,6 +1,6 @@
 {
   "name": "@cortex/cortex",
-  "version": "0.0.3",
+  "version": "0.0.6",
   "type": "module",
   "private": false,
   "engines": {
@@ -16,42 +16,22 @@
     "./tools": "./src/tools/index.js"
   },
   "bin": {
-    "cortex": "cli/index.js",
-    "cortex-mcp": "mcp-server/index.js"
+    "cortex": "cli/index.js"
   },
   "files": [
     "cli",
     "src",
-    "core",
-    "lib",
-    "mcp-server",
-    "skills",
-    "tools/architecture",
-    "tools/ast-csharp/publish",
-    "tools/ast-ts",
-    "tools/context-select",
-    "tools/entrypoints",
-    "tools/facts",
-    "tools/manifest",
-    "tools/merge-signatures",
-    "tools/relations",
-    "tools/semantic-index",
-    "prompts",
+    "!src/tools/ast-csharp/obj",
+    "!src/tools/ast-csharp/bin",
     "docs",
-    "repomix.config.json",
-    "scripts"
+    "package.json",
+    "README.md"
   ],
   "scripts": {
     "analyze": "node cli/index.js analyze .",
     "ci": "node cli/index.js analyze . --out .cortex",
-    "mcp": "node mcp-server/index.js",
     "test": "node --test",
     "trace-impact": "node src/index.mjs trace-impact",
-    "pack:handoff": "powershell -ExecutionPolicy Bypass -File ./scripts/package-local.ps1",
-    "pack:handoff:windows": "powershell -ExecutionPolicy Bypass -File ./scripts/package-local.ps1 -RuntimeIdentifiers win-x64",
-    "pack:handoff:mac": "powershell -ExecutionPolicy Bypass -File ./scripts/package-local.ps1 -RuntimeIdentifiers osx-x64,osx-arm64",
-    "build:ast-csharp": "node scripts/build-ast-csharp.js",
-    "prepack": "npm run build:ast-csharp",
     "smoke:pack": "npm pack --dry-run"
   },
   "dependencies": {

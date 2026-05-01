@@ -22,7 +22,7 @@ import { getNextActionableNode, hasActionableNodes, resolveRepairFlow, reactivat
 import { buildExecutionPacket }                   from "../tasks/execution-context.js";
 import { mergeNodeResult }                        from "../tasks/task-state.js";
 import { getExecutionAdapter }                    from "../adapters/adapter-registry.js";
-import { loadContext }                            from "../../mcp-server/load-context.js";
+import { loadContext }                            from "../context-loader.js";
 import {
     logHistoryContextArtifacts,
     logSessionAdvance,

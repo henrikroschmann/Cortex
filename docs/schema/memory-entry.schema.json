@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Memory Entry",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "scope",
+    "claim",
+    "source_proposal",
+    "human_decision",
+    "created_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string"
+    },
+    "scope": {
+      "type": "string"
+    },
+    "claim": {
+      "type": "string"
+    },
+    "source_proposal": {
+      "type": "string"
+    },
+    "human_decision": {
+      "type": "string"
+    },
+    "verification": {
+      "type": "string"
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "review_after": {
+      "type": "string",
+      "format": "date"
+    },
+    "invalidates_when": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

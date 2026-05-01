@@ -1,6 +1,6 @@
 "use strict";
 
-import { loadContext } from "../mcp-server/load-context.js";
+import { loadContext } from "./context-loader.js";
 import executionBriefs from "./execution-briefs.js";
 const {
     DOCUMENTATION_SKILL_ID, buildCliSummary, buildDiagnosticHints, buildIntentSummary, buildModeInstructions, getSupplementalSkills,
