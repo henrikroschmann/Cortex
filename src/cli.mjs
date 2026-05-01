@@ -16,6 +16,7 @@ import { getCapabilitiesReport } from "./core/capabilities-report.js";
 import { checkArchitectureCompliance } from "./core/compliance.js";
 import { createFeaturePlan } from "./core/feature-plan.js";
 import { createServiceBlueprint, extractPatternPackage } from "./core/patterns.js";
+import { runDetectors, evaluateDetector, DETECTOR_REGISTRY, DETECTOR_CATEGORIES } from "./core/compliance-detectors-v2.js";
 import { traceImpact } from "./tools/trace-impact/index.js";
 import fsExtra from "fs-extra";
 const { existsSync, readJsonSync, writeFileSync } = fsExtra;
@@ -380,6 +381,73 @@ export function createProgram() {
       }
     });
 
+  // Detector registry v2 commands
+  compliance
+    .command("detectors")
+    .description("List available compliance detectors (v2 registry)");
+
+  compliance
+    .command("list-detectors")
+    .description("List all detectors in the v2 registry")
+    .option("--category <category>", "filter by category: security, resilience, architecture, data")
+    .action((options) => {
+      try {
+        let detectors = Object.entries(DETECTOR_REGISTRY).map(([id, config]) => ({
+          id,
+          version: config.version,
+          category: config.category,
+          description: config.description,
+        }));
+
+        if (options.category) {
+          detectors = detectors.filter(d => d.category === options.category);
+        }
+
+        process.stdout.write(`${JSON.stringify({ detectors }, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  compliance
+    .command("run-detector")
+    .description("Run a specific detector against architecture facts")
+    .requiredOption("--detector <id>", "detector identifier")
+    .option("--facts <file>", "architecture facts JSON file", ".cortex/graph/facts.json")
+    .action((options) => {
+      try {
+        const facts = existsSync(options.facts) ? readJsonSync(options.facts) : { facts: [] };
+        const result = evaluateDetector(options.detector, facts);
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  compliance
+    .command("run-all")
+    .description("Run all v2 detectors against architecture facts")
+    .option("--facts <file>", "architecture facts JSON file", ".cortex/graph/facts.json")
+    .option("--category <category>", "filter by category: security, resilience, architecture, data")
+    .option("--detector <id>", "run specific detector(s) (comma-separated)")
+    .action((options) => {
+      try {
+        const facts = existsSync(options.facts) ? readJsonSync(options.facts) : { facts: [] };
+        const detectorIds = options.detector ? options.detector.split(",") : undefined;
+        const result = runDetectors({
+          facts,
+          detectorIds,
+          category: options.category,
+        });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
   const feature = program
     .command("feature")
     .description("Plan feature work from graph, facts, patterns, and contracts");
@@ -391,6 +459,7 @@ export function createProgram() {
     .option("--patterns <dir>", "pattern package directory", ".cortex/patterns")
     .option("--compliance <file>", "compliance report path", ".cortex/reports/architecture-compliance.json")
     .option("--out <file>", "feature plan output", ".cortex/feature-plan.json")
+    .option("--no-slices", "disable implementation slices generation")
     .action((task, options) => {
       try {
         const result = createFeaturePlan({
@@ -400,6 +469,7 @@ export function createProgram() {
           patternsDir: options.patterns,
           complianceReport: options.compliance,
           out: options.out,
+          includeSlices: options.slices !== false,
         });
         process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       } catch (err) {
@@ -415,12 +485,14 @@ export function createProgram() {
   pattern
     .command("extract")
     .requiredOption("--source-service <name>", "source service or component name")
+    .option("--target-service <name>", "target service name (enables v2 features)")
     .option("--graph <dir>", "graph directory", ".cortex/graph")
     .option("--out <file>", "pattern package output", ".cortex/patterns/pattern.json")
     .action((options) => {
       try {
         const result = extractPatternPackage({
           sourceService: options.sourceService,
+          targetService: options.targetService,
           graphDir: options.graph,
           out: options.out,
         });
@@ -439,12 +511,14 @@ export function createProgram() {
     .command("blueprint")
     .requiredOption("--name <name>", "new service name")
     .requiredOption("--from-pattern <file>", "pattern package JSON file")
+    .option("--generate-tasks", "generate executable task list")
     .option("--out <file>", "service blueprint output", ".cortex/blueprints/service-blueprint.json")
     .action((options) => {
       try {
         const result = createServiceBlueprint({
           name: options.name,
           fromPattern: options.fromPattern,
+          generateTasks: options.generateTasks === true,
           out: options.out,
         });
         process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);

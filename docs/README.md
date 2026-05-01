@@ -2,9 +2,22 @@
 
 Cortex is a repository intelligence generator evolving into a capability-oriented control plane for human-approved AI-assisted software engineering.
 
-As of `@cortex/cortex` v0.1.1, the runtime is a Node.js CLI and ESM package that generates `.cortex/` repository artifacts, builds a resource graph, traces impact, produces capability-gated context packs, creates evidence-first proposal skeletons, and provides preview human-approved memory commands.
+As of `@cortex/cortex` v0.2.0, the runtime is a Node.js CLI and ESM package that generates `.cortex/` repository artifacts, builds a resource graph, traces impact, produces capability-gated context packs, creates evidence-first proposal skeletons, and provides preview human-approved memory commands.
 
 It is not yet a complete autonomous agent runtime, production MCP server, generated tool lifecycle, or production-grade policy enforcement system.
+
+## Documentation Tiers
+
+Cortex documentation is organized by stability and maturity. Choose the right tier for your needs:
+
+| Tier | Status | Use Case | Link |
+|------|--------|----------|------|
+| **Current** | ✅ Shipped & Stable | Production-ready features | [Browse →](./current/) |
+| **Preview** | ✨ Experimental | New features, feedback welcome | [Browse →](./preview/) |
+| **Target** | 🎯 Planned | Roadmap and architecture vision | [Browse →](./target/) |
+| **Deprecated** | ⚠️ Phasing out | Legacy features with replacements | [Browse →](./deprecated/) |
+
+[Learn more about the tier system →](./TIERED_DOCS.md)
 
 ## Current Runtime
 
