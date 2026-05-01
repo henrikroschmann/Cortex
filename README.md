@@ -112,6 +112,7 @@ Use the task service example to run the full v0.1.1 preview workflow end to end:
 
 - Example project: [examples/task-service](examples/task-service)
 - Playbook: [docs/playbooks/cortex-v0.1.1-preview.md](docs/playbooks/cortex-v0.1.1-preview.md)
+- Full playbook collection: [docs/playbooks/README.md](docs/playbooks/README.md)
 
 Trace impact from a known graph symbol:
 
