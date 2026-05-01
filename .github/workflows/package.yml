@@ -1,0 +1,47 @@
+name: Package
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-package:
+    name: Build distributable package
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Validate package contents
+        run: npm run smoke:pack
+
+      - name: Build package tarball
+        run: |
+          mkdir -p dist
+          npm pack --pack-destination dist
+          test "$(find dist -maxdepth 1 -name '*.tgz' | wc -l)" -eq 1
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-package
+          path: dist/*.tgz
+          if-no-files-found: error
+          retention-days: 14
