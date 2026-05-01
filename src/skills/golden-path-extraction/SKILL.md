@@ -64,6 +64,11 @@ cortex memory list --memory <repoPath>/.cortex/memory
 - `anti-patterns.md`
 - `golden-path-extraction.md` summarizing findings, assumptions, and recommended next actions.
 
+## Structured Output Contract
+- Expected schema: `docs/schema/pattern-package.schema.json`.
+- Preferred command: `cortex pattern extract --source-service <serviceName> --graph <repoPath>/.cortex/graph --out <repoPath>/.cortex/patterns/<serviceName>.json`.
+- Required evidence: source service nodes, adjacent graph roles, observed conventions, verification plan, and forbidden shortcuts.
+
 ## LLM Guidance
 - Treat Cortex graph artifacts, context packs, traces, proposals, and tests as evidence; label unsupported conclusions as assumptions.
 - Prefer graph and context output over broad repository reads, and do not claim relationships that are not visible in code, generated artifacts, tests, schemas, or approved memory.

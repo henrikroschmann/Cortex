@@ -12,6 +12,10 @@ import { loadGraph } from "./core/graph/load-graph.js";
 import { buildContextPack } from "./core/context-pack.js";
 import { createProposalSkeleton } from "./core/proposal.js";
 import { acceptMemory, listMemory, rejectMemory } from "./core/approved-memory.js";
+import { getCapabilitiesReport } from "./core/capabilities-report.js";
+import { checkArchitectureCompliance } from "./core/compliance.js";
+import { createFeaturePlan } from "./core/feature-plan.js";
+import { createServiceBlueprint, extractPatternPackage } from "./core/patterns.js";
 import { traceImpact } from "./tools/trace-impact/index.js";
 import fsExtra from "fs-extra";
 const { existsSync, readJsonSync, writeFileSync } = fsExtra;
@@ -66,6 +70,13 @@ export function createProgram() {
     .name("cortex")
     .description("Portable repo intelligence generator")
     .version(version);
+
+  program
+    .command("capabilities")
+    .description("Report implemented, preview, and target runtime capabilities")
+    .action(() => {
+      process.stdout.write(`${JSON.stringify(getCapabilitiesReport(), null, 2)}\n`);
+    });
 
   program
     .command("analyze <repoPath>")
@@ -333,6 +344,109 @@ export function createProgram() {
     .action((options) => {
       try {
         const result = listMemory({ memoryDir: options.memory });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  const compliance = program
+    .command("compliance")
+    .description("Parse architecture contracts and check repository compliance");
+
+  compliance
+    .command("check")
+    .option("--repo <path>", "repository path", ".")
+    .option("--adr <dir>", "ADR markdown directory", "docs/decisions")
+    .option("--nfr <dir>", "NFR markdown directory")
+    .option("--graph <dir>", "graph directory", ".cortex/graph")
+    .option("--contracts <dir>", "contracts output directory", ".cortex/contracts")
+    .option("--out <file>", "compliance report output", ".cortex/reports/architecture-compliance.json")
+    .action((options) => {
+      try {
+        const report = checkArchitectureCompliance({
+          repo: options.repo,
+          adrDir: options.adr,
+          nfrDir: options.nfr,
+          graphDir: options.graph,
+          contractsDir: options.contracts,
+          out: options.out,
+        });
+        process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  const feature = program
+    .command("feature")
+    .description("Plan feature work from graph, facts, patterns, and contracts");
+
+  feature
+    .command("plan <task>")
+    .requiredOption("--target <symbol>", "target graph symbol id")
+    .option("--graph <dir>", "graph directory", ".cortex/graph")
+    .option("--patterns <dir>", "pattern package directory", ".cortex/patterns")
+    .option("--compliance <file>", "compliance report path", ".cortex/reports/architecture-compliance.json")
+    .option("--out <file>", "feature plan output", ".cortex/feature-plan.json")
+    .action((task, options) => {
+      try {
+        const result = createFeaturePlan({
+          task,
+          target: options.target,
+          graphDir: options.graph,
+          patternsDir: options.patterns,
+          complianceReport: options.compliance,
+          out: options.out,
+        });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  const pattern = program
+    .command("pattern")
+    .description("Extract reusable architecture patterns");
+
+  pattern
+    .command("extract")
+    .requiredOption("--source-service <name>", "source service or component name")
+    .option("--graph <dir>", "graph directory", ".cortex/graph")
+    .option("--out <file>", "pattern package output", ".cortex/patterns/pattern.json")
+    .action((options) => {
+      try {
+        const result = extractPatternPackage({
+          sourceService: options.sourceService,
+          graphDir: options.graph,
+          out: options.out,
+        });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  const service = program
+    .command("service")
+    .description("Create service implementation blueprints from patterns");
+
+  service
+    .command("blueprint")
+    .requiredOption("--name <name>", "new service name")
+    .requiredOption("--from-pattern <file>", "pattern package JSON file")
+    .option("--out <file>", "service blueprint output", ".cortex/blueprints/service-blueprint.json")
+    .action((options) => {
+      try {
+        const result = createServiceBlueprint({
+          name: options.name,
+          fromPattern: options.fromPattern,
+          out: options.out,
+        });
         process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       } catch (err) {
         process.stderr.write(`ERROR ${err.message}\n`);

@@ -13,6 +13,22 @@ function push(errorList, code, message, metadata = {}) {
   errorList.push({ code, message, ...metadata });
 }
 
+function validateEvidenceShape(edge, errors, warnings) {
+  if (!Array.isArray(edge.evidence) || edge.evidence.length === 0) {
+    push(warnings, "missing-edge-evidence", "edge evidence should be a non-empty array", { edgeId: edge.id });
+    return;
+  }
+
+  for (const [index, item] of edge.evidence.entries()) {
+    if (!item?.type) push(errors, "evidence-missing-type", "evidence item is missing type", { edgeId: edge.id, index });
+    if (!item?.file && !item?.ref) push(errors, "evidence-missing-location", "evidence item must include file or ref", { edgeId: edge.id, index });
+    if (!item?.reason) push(errors, "evidence-missing-reason", "evidence item is missing reason", { edgeId: edge.id, index });
+    if (Number(edge.confidence) >= 0.8 && ["naming", "text", "import"].includes(item?.type)) {
+      push(warnings, "heuristic-high-confidence", "high-confidence edge is backed only by heuristic evidence", { edgeId: edge.id, index, type: item.type });
+    }
+  }
+}
+
 function detectContainsCycles(edges) {
   const adjacency = new Map();
   for (const edge of edges.filter(item => item.type === EdgeTypes.CONTAINS)) {
@@ -116,6 +132,8 @@ export function validateGraph(graph = {}) {
     if (edge.type === EdgeTypes.CONTAINS) {
       symbolContainsCount.set(edge.to, (symbolContainsCount.get(edge.to) || 0) + 1);
     }
+
+    validateEvidenceShape(edge, errors, warnings);
   }
   for (const edgeId of duplicateEdgeIds) {
     push(errors, "duplicate-edge-id", "duplicate edge id", { edgeId });

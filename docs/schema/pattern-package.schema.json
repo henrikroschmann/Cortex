@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Pattern Package",
+  "type": "object",
+  "required": ["patternId", "name", "sourceService", "sourceEvidence", "roles", "verificationPlan", "forbiddenShortcuts"],
+  "properties": {
+    "patternId": { "type": "string" },
+    "name": { "type": "string" },
+    "sourceService": { "type": "string" },
+    "sourceEvidence": { "type": "array" },
+    "roles": { "type": "object" },
+    "requiredConventions": { "type": "array", "items": { "type": "string" } },
+    "replicationInstructions": { "type": "array", "items": { "type": "string" } },
+    "verificationPlan": { "type": "array", "items": { "type": "string" } },
+    "forbiddenShortcuts": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": true
+}

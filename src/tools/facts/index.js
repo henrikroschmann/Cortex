@@ -19,6 +19,7 @@ function addFact(store, file, kind, name, confidence, detector, reason, metadata
             reason,
             detector,
             confidence,
+            line: metadata.line ?? metadata.location?.startLine ?? null,
         },
         ...metadata,
     };
@@ -52,6 +53,9 @@ for (const [file, tsSig] of Object.entries(signatures.typescript || {})) {
     const components = tsSig.components || [];
     const hooks = tsSig.hooks || [];
     const detections = tsSig.detections || {};
+    const routes = tsSig.routes || [];
+    const events = tsSig.events || {};
+    const config = tsSig.config || {};
 
     if (detections.nodeEntrypoint) {
         addFact(result, file, "entrypoint", basename(file), 0.9, "js-entrypoint", "File bootstrap pattern or listen/createServer usage detected.");
@@ -62,6 +66,13 @@ for (const [file, tsSig] of Object.entries(signatures.typescript || {})) {
     if (detections.expressRouter) {
         addFact(result, file, "route-handler", basename(file), 0.82, "express-router", "Express router or middleware usage detected.");
     }
+    routes.forEach(route => {
+        addFact(result, file, "api-endpoint", `${route.method || "ANY"} ${route.path}`, 0.9, "ts-express-route", "Express-style route call detected.", {
+            route,
+            line: route.line,
+            typed: true,
+        });
+    });
     if (detections.reactComponentFile) {
         addFact(result, file, "ui-surface", basename(file), 0.8, "react-surface", "JSX or React component patterns detected.");
     }
@@ -116,12 +127,48 @@ for (const [file, tsSig] of Object.entries(signatures.typescript || {})) {
         .forEach(entry => {
             addFact(result, file, "external-integration", entry.source, 0.55, "package-import", "External package import detected.");
         });
+
+    (events.publishes || []).forEach(item => {
+        addFact(result, file, "event-publisher", item.name, 0.78, "ts-event-publish-call", "Publish-like invocation detected.", {
+            event: item,
+            line: item.line,
+            typed: true,
+        });
+    });
+    (events.subscribes || []).forEach(item => {
+        addFact(result, file, "event-subscriber", item.name, 0.78, "ts-event-subscribe-call", "Subscribe-like invocation detected.", {
+            event: item,
+            line: item.line,
+            typed: true,
+        });
+    });
+    (config.configKeys || []).forEach(item => {
+        addFact(result, file, "config-key", item.key, 0.82, "ts-process-env", "process.env configuration key detected.", {
+            config: item,
+            line: item.line,
+            typed: true,
+        });
+    });
+    (config.featureFlags || []).forEach(item => {
+        addFact(result, file, "feature-flag", item.key, 0.76, "ts-feature-flag-call", "Feature flag style invocation detected.", {
+            featureFlag: item,
+            line: item.line,
+            typed: true,
+        });
+    });
 }
 
 for (const [file, csharpSig] of Object.entries(signatures.csharp || {})) {
     const types = csharpSig.types || [];
 
     types.forEach(typeDecl => {
+        (typeDecl.routes || []).forEach(route => {
+            addFact(result, file, "api-endpoint", `${route.method || "ANY"} ${route.path || typeDecl.name}`, 0.92, "csharp-aspnet-route", "ASP.NET route attribute detected.", {
+                route: { ...route, controller: typeDecl.name },
+                line: route.line,
+                typed: true,
+            });
+        });
         if (hasNameMatch(typeDecl.name, ["controller"])) {
             addFact(result, file, "entrypoint", typeDecl.name, 0.91, "csharp-controller", "Controller type indicates HTTP entrypoint.");
         }
@@ -134,6 +181,41 @@ for (const [file, csharpSig] of Object.entries(signatures.csharp || {})) {
         if (hasNameMatch(typeDecl.name, ["middleware"])) {
             addFact(result, file, "request-handler", typeDecl.name, 0.78, "csharp-middleware", "Middleware type indicates pipeline behavior.");
         }
+        (typeDecl.events?.publishes || []).forEach(item => {
+            addFact(result, file, "event-publisher", item.name, 0.8, "csharp-event-publish-call", "Publish-like invocation detected.", {
+                event: item,
+                line: item.line,
+                typed: true,
+            });
+        });
+        (typeDecl.events?.subscribes || []).forEach(item => {
+            addFact(result, file, "event-subscriber", item.name, 0.8, "csharp-event-subscribe-call", "Subscribe-like invocation detected.", {
+                event: item,
+                line: item.line,
+                typed: true,
+            });
+        });
+        (typeDecl.config?.configKeys || []).forEach(item => {
+            addFact(result, file, "config-key", item.key, 0.82, "csharp-configuration-call", "Configuration key access detected.", {
+                config: item,
+                line: item.line,
+                typed: true,
+            });
+        });
+        (typeDecl.config?.featureFlags || []).forEach(item => {
+            addFact(result, file, "feature-flag", item.key, 0.76, "csharp-feature-flag-call", "Feature flag style configuration access detected.", {
+                featureFlag: item,
+                line: item.line,
+                typed: true,
+            });
+        });
+        (typeDecl.dataEntities || []).forEach(item => {
+            addFact(result, file, "data-entity", item.entity, 0.86, "csharp-dbset", "DbSet property detected.", {
+                dataEntity: item,
+                line: item.line,
+                typed: true,
+            });
+        });
     });
 }
 

@@ -65,6 +65,11 @@ cortex memory list --memory <repoPath>/.cortex/memory
 - `architecture-delta.md`
 - `service-pattern-replication.md` summarizing findings, assumptions, and recommended next actions.
 
+## Structured Output Contract
+- Expected schemas: `docs/schema/pattern-package.schema.json` followed by `docs/schema/service-blueprint.schema.json`.
+- Preferred commands: `cortex pattern extract --source-service <serviceName> --out <repoPath>/.cortex/patterns/<serviceName>.json`, then `cortex service blueprint --name <newServiceName> --from-pattern <patternFile> --out <repoPath>/.cortex/blueprints/<newServiceName>.json`.
+- Failure mode: stop at blueprint status `plan_only`; do not scaffold code when source pattern evidence is missing or low-confidence.
+
 ## LLM Guidance
 - Treat Cortex graph artifacts, context packs, traces, proposals, and tests as evidence; label unsupported conclusions as assumptions.
 - Prefer graph and context output over broad repository reads, and do not claim relationships that are not visible in code, generated artifacts, tests, schemas, or approved memory.

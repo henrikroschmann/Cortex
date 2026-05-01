@@ -152,6 +152,105 @@ function collectCalls(file) {
     })).slice(0, 50);
 }
 
+function lineForNode(node) {
+    return node.getSourceFile().getLineAndColumnAtPos(node.getStart()).line;
+}
+
+function literalText(node) {
+    if (!node) return null;
+    if (Node.isStringLiteral(node) || Node.isNoSubstitutionTemplateLiteral(node)) return node.getLiteralText();
+    return null;
+}
+
+function collectExpressRoutes(file) {
+    const routes = [];
+    const methods = new Set(["get", "post", "put", "patch", "delete", "all", "use"]);
+
+    for (const call of file.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+        const expression = call.getExpression();
+        if (!Node.isPropertyAccessExpression(expression)) continue;
+
+        const method = expression.getName().toLowerCase();
+        if (!methods.has(method)) continue;
+
+        const receiver = expression.getExpression().getText();
+        if (!/^(app|router|server|api|routes)$/.test(receiver) && !receiver.endsWith("Router")) continue;
+
+        const path = literalText(call.getArguments()[0]);
+        if (!path) continue;
+
+        routes.push({
+            method: method === "use" ? "middleware" : method.toUpperCase(),
+            path,
+            receiver,
+            line: lineForNode(call),
+        });
+    }
+
+    return routes;
+}
+
+function collectEventSignals(file) {
+    const publishes = [];
+    const subscribes = [];
+
+    for (const call of file.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+        const expression = call.getExpression();
+        const expressionText = expression.getText();
+        const firstArg = literalText(call.getArguments()[0]);
+        const line = lineForNode(call);
+
+        if (/\b(publish|emit|dispatch|send)\b/i.test(expressionText)) {
+            publishes.push({
+                name: firstArg || expressionText,
+                invocation: expressionText,
+                line,
+            });
+        }
+
+        if (/\b(subscribe|consume|on|handle)\b/i.test(expressionText) && firstArg) {
+            subscribes.push({
+                name: firstArg,
+                invocation: expressionText,
+                line,
+            });
+        }
+    }
+
+    return {
+        publishes: unique(publishes.map(item => JSON.stringify(item))).map(item => JSON.parse(item)).slice(0, 25),
+        subscribes: unique(subscribes.map(item => JSON.stringify(item))).map(item => JSON.parse(item)).slice(0, 25),
+    };
+}
+
+function collectConfigSignals(file) {
+    const configKeys = [];
+    const featureFlags = [];
+
+    for (const access of file.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)) {
+        const text = access.getText();
+        const match = text.match(/^process\.env\.([A-Za-z_][A-Za-z0-9_]*)$/);
+        if (match) {
+            configKeys.push({ key: match[1], line: lineForNode(access) });
+        }
+    }
+
+    for (const call of file.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+        const expressionText = call.getExpression().getText();
+        const firstArg = literalText(call.getArguments()[0]);
+        if (!firstArg) continue;
+
+        if (/feature|flag/i.test(expressionText) || /feature|flag/i.test(firstArg)) {
+            featureFlags.push({ key: firstArg, invocation: expressionText, line: lineForNode(call) });
+        }
+    }
+
+    return {
+        configKeys: unique(configKeys.map(item => JSON.stringify(item))).map(item => JSON.parse(item)).slice(0, 25),
+        featureFlags: unique(featureFlags.map(item => JSON.stringify(item))).map(item => JSON.parse(item)).slice(0, 25),
+    };
+}
+
 function detectFrameworks(imports, calls) {
     const sources = new Set(imports.map(entry => entry.source));
     return {
@@ -237,6 +336,9 @@ for (const file of project.getSourceFiles()) {
     const hooks = unique(functions.filter(fn => /^use[A-Z]/.test(fn.name || "")).map(fn => fn.name));
     const classes = collectClasses(file, exportedNames);
     const calls = collectCalls(file);
+    const routes = collectExpressRoutes(file);
+    const events = collectEventSignals(file);
+    const config = collectConfigSignals(file);
     const detections = detectFileSignals(rel, file, imports, calls, functions, classes);
 
     if (
@@ -246,6 +348,11 @@ for (const file of project.getSourceFiles()) {
         || components.length
         || hooks.length
         || classes.length
+        || routes.length
+        || events.publishes.length
+        || events.subscribes.length
+        || config.configKeys.length
+        || config.featureFlags.length
         || Object.values(detections).some(Boolean)
     ) {
         result[rel] = {
@@ -258,6 +365,9 @@ for (const file of project.getSourceFiles()) {
             hooks,
             classes,
             calls,
+            routes,
+            events,
+            config,
             detections,
         };
     }

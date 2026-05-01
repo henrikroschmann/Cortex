@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Service Blueprint",
+  "type": "object",
+  "required": ["blueprintId", "name", "sourcePattern", "scaffoldPlan", "requiredTests", "verificationPlan", "guardrails", "status"],
+  "properties": {
+    "blueprintId": { "type": "string" },
+    "name": { "type": "string" },
+    "sourcePattern": { "type": "string" },
+    "scaffoldPlan": { "type": "array" },
+    "filesToCreate": { "type": "array", "items": { "type": "string" } },
+    "filesToModify": { "type": "array", "items": { "type": "string" } },
+    "interfacesToImplement": { "type": "array", "items": { "type": "string" } },
+    "eventsToPublish": { "type": "array", "items": { "type": "string" } },
+    "eventsToSubscribe": { "type": "array", "items": { "type": "string" } },
+    "dataEntities": { "type": "array", "items": { "type": "string" } },
+    "configurationKeys": { "type": "array", "items": { "type": "string" } },
+    "featureFlags": { "type": "array", "items": { "type": "string" } },
+    "observability": { "type": "array" },
+    "tests": { "type": "array" },
+    "adrNfrChecks": { "type": "array", "items": { "type": "string" } },
+    "manualReviewRequired": { "type": "array", "items": { "type": "string" } },
+    "sectionConfidence": { "type": "object" },
+    "contractsAffected": { "type": "array", "items": { "type": "string" } },
+    "requiredTests": { "type": "array", "items": { "type": "string" } },
+    "verificationPlan": { "type": "array", "items": { "type": "string" } },
+    "guardrails": { "type": "array", "items": { "type": "string" } },
+    "status": { "type": "string", "enum": ["plan_only", "ready_for_scaffold", "blocked"] }
+  },
+  "additionalProperties": true
+}

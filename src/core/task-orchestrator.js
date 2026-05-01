@@ -13,12 +13,13 @@ import __default from "./skill-matcher.js";
 const {
     SKILLS_DIR, findBestSkill, listSkillDirs, listSkills, parseFrontmatter, readSkill,
 } = __default;
-import { DEFAULT_TASK_MODE, REVIEW_TIERS, TASK_MODES, getTierArtifacts, normalizeMode, selectTier } from "./task-routing.js";
+import { DEFAULT_TASK_MODE, REVIEW_TIERS, TASK_MODES, classifyTaskIntent, getTierArtifacts, normalizeMode, selectTier } from "./task-routing.js";
 
 async function buildTaskEnvelope({ task, repoPath = ".", mode = DEFAULT_TASK_MODE }, options = {}) {
     const selectedMode = normalizeMode(mode);
     const repoState = await ensureAnalyzedRepo(repoPath, options);
-    const tier = selectTier(task);
+    const classification = classifyTaskIntent(task);
+    const tier = classification.tier;
     const { tierData, artifacts } = getTierArtifacts(repoState.manifest, tier);
     const suggestedSkill = findBestSkill(task, options);
 
@@ -28,6 +29,10 @@ async function buildTaskEnvelope({ task, repoPath = ".", mode = DEFAULT_TASK_MOD
         repoPath: repoState.repoPath,
         fresh: repoState.fresh,
         analyzed: repoState.analyzed,
+        classification,
+        intent: classification.intent,
+        targets: classification.targets,
+        requiredCapabilities: classification.requiredCapabilities,
         tier,
         estimatedTokens: tierData?.estimatedTokens ?? 0,
         artifacts,

@@ -61,6 +61,12 @@ cortex memory accept <proposalId> --proposals <repoPath>/.cortex/proposals --mem
 - `proposal skeleton when changes are needed`
 - `feature-development-guide.md` summarizing findings, assumptions, and recommended next actions.
 
+## Structured Output Contract
+- Expected schema: `docs/schema/feature-plan.schema.json`.
+- Preferred command: `cortex feature plan "<task>" --target <symbolId> --graph <repoPath>/.cortex/graph --out <repoPath>/.cortex/feature-plan.json`.
+- Required evidence: graph nodes/edges, impact trace entries, or explicitly labeled assumptions for every affected file, contract, event, and verification item.
+- Failure mode: if affected contracts or tests cannot be inferred, mark them as `unknown` in the plan instead of omitting them.
+
 ## LLM Guidance
 - Treat Cortex graph artifacts, context packs, traces, proposals, and tests as evidence; label unsupported conclusions as assumptions.
 - Prefer graph and context output over broad repository reads, and do not claim relationships that are not visible in code, generated artifacts, tests, schemas, or approved memory.

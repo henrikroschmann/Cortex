@@ -48,6 +48,7 @@ test("cortex analyze smoke test writes core artifacts and valid graph", { skip: 
     "repo_architecture.md",
     "graph/nodes.json",
     "graph/edges.json",
+    "graph/facts.json",
     "graph/indexes.json",
     "graph/manifest.json",
   ];

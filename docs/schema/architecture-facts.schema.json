@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Architecture Facts",
+  "type": "object",
+  "required": ["version", "generatedAtUtc", "facts"],
+  "properties": {
+    "version": { "type": "string" },
+    "generatedAtUtc": { "type": "string" },
+    "facts": {
+      "type": "array",
+      "items": { "$ref": "./architecture-fact.schema.json" }
+    }
+  },
+  "additionalProperties": true
+}

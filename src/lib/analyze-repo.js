@@ -6,6 +6,7 @@ const { existsSync, mkdtemp, ensureDir, readJson, writeJson } = fsExtra;
 import { tmpdir } from "os";
 import { join, resolve, dirname } from "path";
 import simpleGit from "simple-git";
+import { normalizeArchitectureFacts } from "../core/architecture-facts.js";
 import { resolveCsharpTool, getRuntimeIdentifier } from "../core/csharp-analyzer-runtime.js";
 import { generateGraph } from "../core/graph/generate-graph.js";
 
@@ -91,6 +92,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       graphNodes: join(out, "graph", "nodes.json"),
       graphEdges: join(out, "graph", "edges.json"),
       graphIndexes: join(out, "graph", "indexes.json"),
+      graphFacts: join(out, "graph", "facts.json"),
       graphManifest: join(out, "graph", "manifest.json"),
     };
     const resume = !hasFile(artifactPaths.manifest)
@@ -233,10 +235,12 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       const signatures = await readJson(artifactPaths.mergedAst);
       const facts = await readJson(artifactPaths.facts);
       const relations = await readJson(artifactPaths.relations);
-      const graph = generateGraph({ repoRoot: resolvedRepo, signatures, facts, relations });
+      const architectureFacts = normalizeArchitectureFacts({ facts, relations });
+      const graph = generateGraph({ repoRoot: resolvedRepo, signatures, facts, relations, architectureFacts });
       const graphDir = join(out, "graph");
 
       await ensureDir(graphDir);
+      await writeJson(artifactPaths.graphFacts, architectureFacts, { spaces: 2 });
       await writeJson(artifactPaths.graphNodes, graph.nodes, { spaces: 2 });
       await writeJson(artifactPaths.graphEdges, graph.edges, { spaces: 2 });
       await writeJson(artifactPaths.graphIndexes, graph.indexes, { spaces: 2 });

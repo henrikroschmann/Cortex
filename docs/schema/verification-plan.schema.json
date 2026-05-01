@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Verification Plan",
+  "type": "object",
+  "required": ["commands", "acceptanceCriteria"],
+  "properties": {
+    "commands": { "type": "array", "items": { "type": "string" } },
+    "acceptanceCriteria": { "type": "array", "items": { "type": "string" } },
+    "riskChecks": { "type": "array", "items": { "type": "string" } },
+    "evidence": { "type": "array" }
+  },
+  "additionalProperties": true
+}

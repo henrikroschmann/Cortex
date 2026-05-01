@@ -6,7 +6,7 @@ Run it once against a repo and any compatible AI agent gains structured repo con
 
 ## Current Boundary
 
-Cortex v0.1.1 includes the preview runtime surface for package/API integrity, analyzer smoke mode, tighter capability decisions, proposal lifecycle directory output, and human-approved memory preview commands.
+Cortex v0.1.1 includes the preview runtime surface for package/API integrity, analyzer smoke mode, tighter capability decisions, proposal lifecycle directory output, human-approved memory preview commands, architecture facts v2, detector-backed compliance preview, feature planning preview, and service blueprint preview.
 
 It is not yet a complete capability-oriented agent runtime. Full tool invocation enforcement, patch mutation enforcement, generated tool activation, and production MCP server integration remain target architecture.
 
@@ -30,6 +30,7 @@ The analysis pipeline writes these artifacts:
 | `repo_relations.json` | Import and lightweight dependency relations | 2k-15k |
 | `repo_index.json` | Semantic index: file -> tag list | 2k-12k |
 | `repo_architecture.md` | Grounded, concise architecture summary | 300-1k |
+| `graph/facts.json` | Normalized architecture facts v2 used by graph, compliance, feature planning, and blueprints | 2k-25k |
 | `manifest.json` | Git commit, artifact paths, sizes, context tiers | ~200 |
 
 Agents consume these artifacts in tiers:
@@ -113,6 +114,34 @@ cortex skills list
 cortex skills route "map service relationships" --repo . --mode plan
 cortex skills get service-relationship-mapping --task "map service relationships" --repo . --mode plan
 ```
+
+Report current runtime capabilities:
+
+```bash
+cortex capabilities
+```
+
+Run preview ADR/NFR compliance and feature planning:
+
+```bash
+cortex compliance check --repo . --adr docs/decisions
+cortex feature plan "add reminder notifications" --target <graph-symbol-id>
+```
+
+Extract a pattern and create a plan-only service blueprint:
+
+```bash
+cortex pattern extract --source-service WorkItemService --out .cortex/patterns/work-item-service.json
+cortex service blueprint --name ReminderService --from-pattern .cortex/patterns/work-item-service.json
+```
+
+## Runtime Capability Status
+
+| Status | Capabilities |
+|---|---|
+| Implemented | repository analysis, graph impact analysis, capability-gated context packs |
+| Preview | architecture facts v2, proposal lifecycle artifacts, human-approved memory, detector-backed compliance, feature planning, pattern extraction, service blueprints |
+| Target architecture | production MCP runtime, autonomous patch enforcement, full shell/tool enforcement, generated tool lifecycle |
 
 ## Example Workflow
 

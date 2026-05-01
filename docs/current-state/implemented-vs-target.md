@@ -15,6 +15,7 @@ Runtime source of truth: package `@cortex/cortex` v0.1.1, `src/cli.mjs`, `src/in
 | Facts, entrypoints, relations, semantic index, architecture summary | `src/tools/facts`, `src/tools/entrypoints`, `src/tools/relations`, `src/tools/semantic-index`, `src/tools/architecture` |
 | Resource graph generation, loading, indexes, validation | `src/core/graph`, `test/graph-validation.test.js`, `test/graph-indexes.test.js` |
 | Trace-impact traversal | `src/tools/trace-impact/index.js`, `test/trace-impact.test.js` |
+| Runtime capability report | `cortex capabilities`, `src/core/capabilities-report.js` |
 | Heuristic context tier selection | `src/core/task-routing.js`, `src/tools/context-select` |
 | Capability token validation and deny-by-default authorizer | `src/core/capability-authorizer.js`, `test/capability-context.test.js` |
 | Capability-gated context packs | `src/core/context-pack.js`, `cortex context`, `test/capability-context.test.js` |
@@ -33,6 +34,10 @@ Runtime source of truth: package `@cortex/cortex` v0.1.1, `src/cli.mjs`, `src/in
 | Scoped memory in context packs | Approved memory can be included when scoped and authorized. Review/invalidation workflow is minimal. |
 | Policy and verification | Policy context and verification plans/results schemas exist, plus helper modules. There is no production policy engine enforcing every operation. |
 | Multi-language analysis | C# and JS/TS paths exist. Extraction quality depends on language/tool support and repository shape. |
+| Architecture facts v2 | `.cortex/graph/facts.json` normalizes architectural claims. It is now consumed by graph/compliance/feature/blueprint previews, but extractor coverage is still expanding. |
+| Detector-backed compliance | `cortex compliance check` supports detector metadata and a first detector registry. Markdown-only contracts still produce manual-review `unknown` results. |
+| Feature planning | `cortex feature plan` emits feature-plan artifacts from graph/facts/patterns/compliance, but does not apply code changes. |
+| Service blueprints | `cortex service blueprint` emits plan-only implementation sections and confidence; it does not scaffold code. |
 
 ## Planned / Target Architecture
 
@@ -45,6 +50,7 @@ Runtime source of truth: package `@cortex/cortex` v0.1.1, `src/cli.mjs`, `src/in
 - Spec-first generated tool lifecycle with sandboxing, tests, approval, activation, and rollback.
 - Capability enforcement for every context read, tool invocation, shell command, mutation, generated tool, and memory write.
 - Evaluation harness and golden-task regression suite.
+- Runtime incident ingestion for logs, traces, metrics, payloads, and deployment metadata.
 
 ## Known Gaps
 

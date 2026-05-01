@@ -152,6 +152,80 @@ test("runtime artifacts validate against documented schemas", () => {
 
   for (const node of graph.nodes) assertValid("graph-node.schema.json", node);
   for (const edge of graph.edges) assertValid("graph-edge.schema.json", edge);
+  assertValid("architecture-fact.schema.json", {
+    id: "fact:event.publish:1",
+    type: "event.publish",
+    subject: "symbol:a",
+    object: "DeviceUpdated",
+    file: "src/a.ts",
+    line: 3,
+    span: null,
+    extractor: "test",
+    confidence: 0.9,
+    evidenceText: "publish DeviceUpdated",
+    reason: "test evidence",
+  });
+  assertValid("architecture-facts.schema.json", {
+    version: "architecture-facts-v2",
+    generatedAtUtc: "2026-05-01T00:00:00.000Z",
+    facts: [],
+  });
+  assertValid("detector-result.schema.json", {
+    detector: "event-publisher-requires-outbox",
+    status: "unknown",
+    evidence: [],
+    confidence: 0.2,
+    reason: "No event publisher facts were found.",
+  });
+  assertValid("feature-plan.schema.json", {
+    feature: "Add reminder flow",
+    filesToModify: ["src/reminders.ts"],
+    contractsTouched: [],
+    verificationPlan: ["npm test"],
+  });
+  assertValid("compliance-report.schema.json", {
+    generatedAtUtc: "2026-05-01T00:00:00.000Z",
+    repo: root,
+    status: "unknown",
+    contracts: [],
+    summary: { total: 0, pass: 0, fail: 0, unknown: 0 },
+  });
+  assertValid("pattern-package.schema.json", {
+    patternId: "pattern:work-item.v1",
+    name: "Work item",
+    sourceService: "WorkItemService",
+    sourceEvidence: [],
+    roles: {},
+    verificationPlan: ["npm test"],
+    forbiddenShortcuts: [],
+  });
+  assertValid("service-blueprint.schema.json", {
+    blueprintId: "service:reminder.v1",
+    name: "ReminderService",
+    sourcePattern: "pattern:work-item.v1",
+    scaffoldPlan: [],
+    filesToCreate: [],
+    filesToModify: [],
+    interfacesToImplement: [],
+    eventsToPublish: [],
+    eventsToSubscribe: [],
+    dataEntities: [],
+    configurationKeys: [],
+    featureFlags: [],
+    observability: [],
+    tests: [],
+    adrNfrChecks: [],
+    manualReviewRequired: [],
+    sectionConfidence: {},
+    requiredTests: ["npm test"],
+    verificationPlan: ["npm test"],
+    guardrails: [],
+    status: "plan_only",
+  });
+  assertValid("verification-plan.schema.json", {
+    commands: ["npm test"],
+    acceptanceCriteria: ["tests pass"],
+  });
   assertValid("graph-indexes.schema.json", graph.indexes);
   assertValid("graph-manifest.schema.json", manifest);
 

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Architecture Compliance Report",
+  "type": "object",
+  "required": ["generatedAtUtc", "repo", "status", "contracts", "summary"],
+  "properties": {
+    "generatedAtUtc": { "type": "string" },
+    "repo": { "type": "string" },
+    "status": { "type": "string", "enum": ["pass", "violations_found", "unknown"] },
+    "contract_discovery": { "type": "array" },
+    "detector_results": { "type": "array" },
+    "manual_review_required": { "type": "array" },
+    "contracts": { "type": "array" },
+    "summary": { "type": "object" }
+  },
+  "additionalProperties": true
+}

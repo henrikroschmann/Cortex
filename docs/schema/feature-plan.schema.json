@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Feature Plan",
+  "type": "object",
+  "required": ["feature", "filesToModify", "contractsTouched", "verificationPlan"],
+  "properties": {
+    "feature": { "type": "string" },
+    "target": { "type": "string" },
+    "affectedGraph": { "type": "object" },
+    "referencePatterns": { "type": "array", "items": { "type": "string" } },
+    "filesToModify": { "type": "array", "items": { "type": "string" } },
+    "contractsTouched": { "type": "array", "items": { "type": "string" } },
+    "eventsIntroduced": { "type": "array", "items": { "type": "string" } },
+    "nfrRisks": { "type": "array", "items": { "type": "string" } },
+    "verificationPlan": { "type": "array", "items": { "type": "string" } },
+    "docsToUpdate": { "type": "array", "items": { "type": "string" } },
+    "openQuestions": { "type": "array", "items": { "type": "string" } },
+    "evidence": { "type": "array", "items": { "$ref": "./evidence.schema.json" } }
+  },
+  "additionalProperties": true
+}

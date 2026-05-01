@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import { execaSync } from "execa";
+import { normalizeArchitectureFacts } from "../architecture-facts.js";
 import { buildIndexes } from "./build-indexes.js";
 import { confidenceFromEvidence, EdgeTypes, GRAPH_VERSION, NodeTypes } from "./schema.js";
 
@@ -13,6 +14,10 @@ function hash(value) {
 
 function fileNodeId(file) {
   return `file:${idPart(file)}`;
+}
+
+function factNodeId(prefix, file, name) {
+  return `${prefix}:${idPart(file)}:${hash(name).slice(0, 12)}`;
 }
 
 function isRepoSourceFile(file) {
@@ -58,9 +63,15 @@ function semanticRoleForFacts(facts = []) {
     "route-handler": "request-handler",
     "request-handler": "request-handler",
     "message-consumer": "event-subscriber",
+    "event-subscriber": "event-subscriber",
     "message-publisher": "event-publisher",
+    "event-publisher": "event-publisher",
     service: "service",
     "data-access": "data-access",
+    "api-endpoint": "api-endpoint",
+    "data-entity": "data-entity",
+    "config-key": "config-key",
+    "feature-flag": "feature-flag",
     "ui-surface": "ui-surface",
     "ui-component": "ui-component",
     "react-hook": "react-hook",
@@ -77,6 +88,29 @@ function semanticRoleForFacts(facts = []) {
 
 function evidence(type, file, reason, confidence) {
   return [{ type, file, reason, weight: confidence }];
+}
+
+function evidenceFromFact(fact, type = "fact") {
+  return [{
+    type,
+    file: fact.file,
+    line: fact.line ?? fact.provenance?.line ?? fact.location?.startLine ?? null,
+    reason: fact.provenance?.reason || `Fact ${fact.kind} detected.`,
+    extractor: fact.provenance?.detector || fact.detector || "facts",
+    weight: fact.confidence ?? fact.provenance?.confidence ?? 0.5,
+  }];
+}
+
+function evidenceFromArchitectureFact(fact, type = "fact") {
+  return [{
+    type,
+    file: fact.file,
+    line: fact.line ?? null,
+    reason: fact.reason,
+    extractor: fact.extractor,
+    weight: fact.confidence,
+    ref: fact.id,
+  }];
 }
 
 function makeEdge(id, type, from, to, evidenceItems, attributes = {}, flags = {}) {
@@ -104,10 +138,13 @@ function currentCommit(repoRoot) {
   }
 }
 
-export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts = {}, relations = {} } = {}) {
+export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts = {}, relations = {}, architectureFacts } = {}) {
   const nodes = new Map();
   const edges = new Map();
   const factsByFile = facts.byFile || {};
+  const normalizedArchitectureFacts = architectureFacts?.facts
+    ? architectureFacts
+    : normalizeArchitectureFacts({ facts, relations });
   const csharpTypeFiles = new Map();
   const csharpTypeMemberNameCounts = new Map();
   const files = new Set([
@@ -188,6 +225,108 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
     for (const name of tsSig.components || []) addSymbol(name, "component");
     for (const name of tsSig.hooks || []) addSymbol(name, "hook");
     for (const classDecl of tsSig.classes || []) addSymbol(classDecl.name, "class", classDecl);
+  }
+
+  for (const fact of normalizedArchitectureFacts.facts || []) {
+    const fileId = fact.subject?.startsWith("file:") ? fact.subject : fileNodeId(fact.file);
+    const file = fact.file;
+    if (!nodes.has(fileId)) continue;
+
+      if (fact.type === "api.endpoint") {
+        const nodeId = factNodeId("endpoint", file, fact.object);
+        addUnique(nodes, {
+          id: nodeId,
+          type: NodeTypes.API_ENDPOINT,
+          name: fact.object,
+          file,
+          version: currentCommit(repoRoot),
+          location: { file, startLine: fact.line ?? undefined },
+          hashes: { signature: hash(`${file}:${fact.object}`), body: hash(JSON.stringify(fact.attributes || fact)) },
+          attributes: { route: fact.attributes?.route || {}, architectureFactId: fact.id },
+          semantic: { role: "api-endpoint", confidence: fact.confidence, tags: [fact.type] },
+        });
+        addUnique(edges, makeEdge(`edge:contains:${fileId}:${nodeId}`, EdgeTypes.CONTAINS, fileId, nodeId, evidenceFromArchitectureFact(fact, "route")));
+      }
+
+      if (fact.type === "event.publish" || fact.type === "event.subscribe") {
+        const eventId = `event:${idPart(fact.object)}`;
+        addUnique(nodes, {
+          id: eventId,
+          type: NodeTypes.EVENT,
+          name: fact.object,
+          version: currentCommit(repoRoot),
+          attributes: { architectureFactId: fact.id },
+          semantic: { role: "event", confidence: fact.confidence, tags: [fact.type] },
+        });
+        addUnique(edges, makeEdge(
+          `edge:${fact.type}:${fileId}:${eventId}:${hash(`${file}:${fact.object}`).slice(0, 12)}`,
+          fact.type === "event.publish" ? EdgeTypes.PUBLISHES : EdgeTypes.SUBSCRIBES,
+          fileId,
+          eventId,
+          evidenceFromArchitectureFact(fact, "event"),
+          { invocation: fact.attributes?.event?.invocation || null, architectureFactId: fact.id },
+          { async: true, crossBoundary: false }
+        ));
+      }
+
+      if (fact.type === "data.entity") {
+        const entityId = `data:${idPart(fact.object)}`;
+        addUnique(nodes, {
+          id: entityId,
+          type: NodeTypes.DATA_ENTITY,
+          name: fact.object,
+          file,
+          version: currentCommit(repoRoot),
+          location: { file, startLine: fact.line ?? undefined },
+          attributes: { entity: fact.attributes?.dataEntity || {}, architectureFactId: fact.id },
+          semantic: { role: "data-entity", confidence: fact.confidence, tags: [fact.type] },
+        });
+        addUnique(edges, makeEdge(`edge:owns:${fileId}:${entityId}`, EdgeTypes.OWNS, fileId, entityId, evidenceFromArchitectureFact(fact, "data")));
+      }
+
+      if (fact.type === "config.key" || fact.type === "feature.flag") {
+        const nodeType = fact.type === "feature.flag" ? NodeTypes.FEATURE_FLAG : NodeTypes.CONFIG_KEY;
+        const prefix = fact.type === "feature.flag" ? "flag" : "config";
+        const nodeId = `${prefix}:${idPart(fact.object)}`;
+        addUnique(nodes, {
+          id: nodeId,
+          type: nodeType,
+          name: fact.object,
+          file,
+          version: currentCommit(repoRoot),
+          location: { file, startLine: fact.line ?? undefined },
+          attributes: { ...(fact.attributes?.featureFlag || fact.attributes?.config || {}), architectureFactId: fact.id },
+          semantic: { role: fact.type === "feature.flag" ? "feature-flag" : "config-key", confidence: fact.confidence, tags: [fact.type] },
+        });
+        addUnique(edges, makeEdge(
+          `edge:${fact.type}:${fileId}:${nodeId}:${hash(`${file}:${fact.object}`).slice(0, 12)}`,
+          fact.type === "feature.flag" ? EdgeTypes.GUARDED_BY : EdgeTypes.DEPENDS_ON_EXTERNAL,
+          fileId,
+          nodeId,
+          evidenceFromArchitectureFact(fact, "config")
+        ));
+      }
+
+      if (fact.type === "external.dependency") {
+        const externalId = `external:${idPart(fact.object)}`;
+        addUnique(nodes, {
+          id: externalId,
+          type: NodeTypes.EXTERNAL_DEPENDENCY,
+          name: fact.object,
+          version: currentCommit(repoRoot),
+          attributes: { package: fact.object, architectureFactId: fact.id },
+          semantic: { role: "external-dependency", confidence: fact.confidence, tags: [fact.type] },
+        });
+        addUnique(edges, makeEdge(
+          `edge:external:${fileId}:${externalId}`,
+          EdgeTypes.DEPENDS_ON_EXTERNAL,
+          fileId,
+          externalId,
+          evidenceFromArchitectureFact(fact, "import"),
+          { sourceType: "architecture-fact", architectureFactId: fact.id },
+          { crossBoundary: true }
+        ));
+      }
   }
 
   for (const [file, csharpSig] of Object.entries(signatures.csharp || {}).sort(([a], [b]) => a.localeCompare(b))) {
@@ -279,17 +418,24 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
   }
 
   for (const relation of relations.relations || []) {
-    if (!relation.from || !relation.to || relation.type === "imports-external") continue;
+    if (!relation.from || !relation.to) continue;
     const from = fileNodeId(relation.from);
-    const to = fileNodeId(relation.to);
-    if (!nodes.has(from) || !nodes.has(to)) continue;
+    if (!nodes.has(from)) continue;
 
     const evidenceItems = [{
       type: relation.type?.startsWith("imports") ? "import" : "fact",
       file: relation.provenance?.file || relation.from,
       reason: relation.provenance?.reason || `Relation ${relation.type} detected.`,
+      extractor: relation.provenance?.detector || "relations",
       weight: relation.confidence ?? relation.provenance?.confidence ?? 0.5,
     }];
+
+    if (relation.type === "imports-external") {
+      continue;
+    }
+
+    const to = fileNodeId(relation.to);
+    if (!nodes.has(to)) continue;
 
     addUnique(edges, makeEdge(
       `edge:imports:${from}:${to}`,

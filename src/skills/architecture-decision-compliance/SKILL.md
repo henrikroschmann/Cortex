@@ -64,6 +64,11 @@ cortex memory list --memory <repoPath>/.cortex/memory
 - `proposal skeleton when changes are needed`
 - `architecture-decision-compliance.md` summarizing findings, assumptions, and recommended next actions.
 
+## Structured Output Contract
+- Expected schema: `docs/schema/compliance-report.schema.json`.
+- Preferred command: `cortex compliance check --adr <repoPath>/docs/decisions --repo <repoPath>`.
+- Required evidence: each result must be `pass`, `fail`, or `unknown`; use `unknown` when extracted graph evidence is insufficient to prove compliance.
+
 ## LLM Guidance
 - Treat Cortex graph artifacts, context packs, traces, proposals, and tests as evidence; label unsupported conclusions as assumptions.
 - Prefer graph and context output over broad repository reads, and do not claim relationships that are not visible in code, generated artifacts, tests, schemas, or approved memory.

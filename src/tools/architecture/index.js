@@ -54,7 +54,7 @@ const externalLines = relations.relations
 const lowConfidenceFacts = (facts.facts || []).filter(fact => fact.confidence < 0.7).slice(0, 4);
 const md = `# System Overview
 
-Auto-generated repository architecture summary grounded in extracted facts and relations.
+Initial architecture hypothesis generated from static analysis. Treat low-confidence items as leads until verified against source, tests, runtime traces, or team-owned architecture documents.
 
 # Entry Points
 

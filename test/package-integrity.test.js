@@ -5,8 +5,11 @@ import { spawnSync } from "node:child_process";
 import pkg from "../package.json" with { type: "json" };
 
 function run(command, args) {
-  return spawnSync(command, args, {
+  const useShell = process.platform === "win32" && command === "npm";
+  const executable = useShell ? "npm" : command;
+  return spawnSync(executable, args, {
     encoding: "utf8",
+    shell: useShell,
     env: {
       ...process.env,
       npm_config_cache: "/tmp/cortex-npm-cache",

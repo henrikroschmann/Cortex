@@ -42,6 +42,7 @@ const artifactPaths = {
     graphNodes:        join(outDir, "graph", "nodes.json"),
     graphEdges:        join(outDir, "graph", "edges.json"),
     graphIndexes:      join(outDir, "graph", "indexes.json"),
+    graphFacts:        join(outDir, "graph", "facts.json"),
     graphManifest:     join(outDir, "graph", "manifest.json"),
     repomixCompressed: join(outDir, "repo-compressed.xml"),
     repomixFull:       join(outDir, "repo-full.xml"),
@@ -58,7 +59,7 @@ const contextTiers = {
 
 const artifacts = {};
 for (const [key, filePath] of Object.entries(artifactPaths)) {
-    artifacts[key] = { path: filePath, ...estimateTokens(filePath) };
+    artifacts[key] = { path: filePath.replaceAll("\\", "/"), ...estimateTokens(filePath) };
 }
 
 function tierTokenTotal(tierKeys) {

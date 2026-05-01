@@ -65,6 +65,11 @@ cortex memory list --memory <repoPath>/.cortex/memory
 - `risk-summary.md`
 - `service-relationship-mapping.md` summarizing findings, assumptions, and recommended next actions.
 
+## Structured Output Contract
+- Expected graph evidence: `api-endpoint`, `http-calls`, `event`, `publishes`, `subscribes`, `data-entity`, and `depends-on-external` nodes or edges when present.
+- Required behavior: relationship maps must separate typed extractor evidence from lower-confidence import/name evidence.
+- Failure mode: report `unknown relationship` when no typed edge or trace path supports a claimed service dependency.
+
 ## LLM Guidance
 - Treat Cortex graph artifacts, context packs, traces, proposals, and tests as evidence; label unsupported conclusions as assumptions.
 - Prefer graph and context output over broad repository reads, and do not claim relationships that are not visible in code, generated artifacts, tests, schemas, or approved memory.

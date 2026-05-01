@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Architecture Fact",
+  "type": "object",
+  "required": ["id", "type", "subject", "object", "file", "extractor", "confidence", "evidenceText", "reason"],
+  "properties": {
+    "id": { "type": "string" },
+    "type": { "type": "string" },
+    "subject": { "type": "string" },
+    "object": { "type": "string" },
+    "file": { "type": "string" },
+    "line": { "type": ["number", "null"] },
+    "span": { "type": ["object", "null"] },
+    "extractor": { "type": "string" },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "evidenceText": { "type": "string" },
+    "reason": { "type": "string" },
+    "attributes": { "type": "object" }
+  },
+  "additionalProperties": true
+}

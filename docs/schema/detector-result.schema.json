@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Compliance Detector Result",
+  "type": "object",
+  "required": ["detector", "status", "evidence", "confidence", "reason"],
+  "properties": {
+    "detector": { "type": "string" },
+    "status": { "type": "string", "enum": ["pass", "fail", "unknown"] },
+    "evidence": { "type": "array" },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "reason": { "type": "string" },
+    "recommendedAction": { "type": "string" }
+  },
+  "additionalProperties": true
+}

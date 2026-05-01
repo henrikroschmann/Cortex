@@ -4,7 +4,7 @@ Current package baseline:
 
 - Package: `@cortex/cortex`
 - Current version: `0.1.1`
-- Current runtime surface: analyzer, graph, trace-impact, capability-gated context packs, evidence-first proposal lifecycle artifacts, skill routing, and human-approved memory preview commands.
+- Current runtime surface: analyzer, graph, normalized architecture facts, trace-impact, capability-gated context packs, evidence-first proposal lifecycle artifacts, skill routing, detector-backed compliance preview, feature planning preview, service blueprint preview, and human-approved memory preview commands.
 
 ## Completed Historical Milestones
 
@@ -30,6 +30,18 @@ Expected scope:
 - verification result artifact,
 - proposal status update,
 - failure evidence and review notes.
+
+### v0.1.x - Architecture Intelligence Preview
+
+Goal: make Cortex planning outputs depend on normalized architecture facts and detector-backed evidence.
+
+Expected scope:
+
+- normalized architecture facts v2 under `.cortex/graph/facts.json`,
+- detector-backed ADR/NFR compliance preview,
+- first-class `cortex feature plan`,
+- plan-only service blueprint v2,
+- runtime capability reporting.
 
 ### v0.2.x — Patch Scope Enforcement
 

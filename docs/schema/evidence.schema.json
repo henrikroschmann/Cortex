@@ -14,6 +14,20 @@
     "ref": {
       "type": "string"
     },
+    "file": {
+      "type": ["string", "null"]
+    },
+    "line": {
+      "type": ["number", "null"]
+    },
+    "extractor": {
+      "type": "string"
+    },
+    "weight": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
     "reason": {
       "type": "string"
     },

@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Text.Json;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -17,11 +18,129 @@ static string InvocationName(InvocationExpressionSyntax invocation)
         IdentifierNameSyntax identifier => identifier.Identifier.Text,
         MemberAccessExpressionSyntax memberAccess => memberAccess.Name.Identifier.Text,
         GenericNameSyntax generic => generic.Identifier.Text,
-        _ => invocation.Expression.ToString()
+        _ => invocation.Expression.ToString(),
     };
 }
 
-rootCommand.SetHandler((repo, output) =>
+static int LineFor(SyntaxTree tree, SyntaxNode node)
+{
+    return tree.GetLineSpan(node.Span).StartLinePosition.Line + 1;
+}
+
+static IEnumerable<object> RouteAttributes(
+    SyntaxTree tree,
+    TypeDeclarationSyntax type,
+    MethodDeclarationSyntax? method = null
+)
+{
+    var attributes = (method == null ? type.AttributeLists : method.AttributeLists).SelectMany(
+        list => list.Attributes
+    );
+
+    foreach (var attribute in attributes)
+    {
+        var name = attribute.Name.ToString();
+        if (!name.Contains("Route") && !name.StartsWith("Http", StringComparison.OrdinalIgnoreCase))
+            continue;
+
+        var path = attribute
+            .ArgumentList?.Arguments.Select(arg => arg.Expression)
+            .OfType<LiteralExpressionSyntax>()
+            .Select(literal => literal.Token.ValueText)
+            .FirstOrDefault();
+
+        var methodName = name.Replace("Attribute", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("Http", "", StringComparison.OrdinalIgnoreCase);
+
+        yield return new
+        {
+            method = string.IsNullOrWhiteSpace(methodName) || methodName == "Route"
+                ? "ANY"
+                : methodName.ToUpperInvariant(),
+            path = path ?? "",
+            target = method?.Identifier.Text ?? type.Identifier.Text,
+            line = LineFor(tree, attribute),
+        };
+    }
+}
+
+static IEnumerable<object> EventSignals(SyntaxTree tree, TypeDeclarationSyntax type, string kind)
+{
+    var names =
+        kind == "publish"
+            ? new[] { "Publish", "PublishAsync", "Emit", "Dispatch", "Send" }
+            : new[] { "Subscribe", "SubscribeAsync", "Consume", "Handle" };
+
+    foreach (var invocation in type.DescendantNodes().OfType<InvocationExpressionSyntax>())
+    {
+        var invocationName = InvocationName(invocation);
+        if (
+            !names.Any(name =>
+                string.Equals(name, invocationName, StringComparison.OrdinalIgnoreCase)
+            )
+        )
+            continue;
+
+        var firstArg = invocation.ArgumentList.Arguments.FirstOrDefault()?.Expression.ToString();
+        yield return new
+        {
+            name = firstArg ?? invocationName,
+            invocation = invocation.Expression.ToString(),
+            line = LineFor(tree, invocation),
+        };
+    }
+}
+
+static IEnumerable<object> ConfigSignals(SyntaxTree tree, TypeDeclarationSyntax type)
+{
+    foreach (var invocation in type.DescendantNodes().OfType<InvocationExpressionSyntax>())
+    {
+        var invocationText = invocation.Expression.ToString();
+        if (
+            !invocationText.Contains("Configuration", StringComparison.OrdinalIgnoreCase)
+            && !invocationText.Contains("GetValue", StringComparison.OrdinalIgnoreCase)
+            && !invocationText.Contains("GetSection", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            continue;
+        }
+
+        var key = invocation
+            .ArgumentList.Arguments.Select(arg => arg.Expression)
+            .OfType<LiteralExpressionSyntax>()
+            .Select(literal => literal.Token.ValueText)
+            .FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(key))
+            continue;
+
+        yield return new
+        {
+            key,
+            invocation = invocationText,
+            line = LineFor(tree, invocation),
+        };
+    }
+}
+
+static IEnumerable<object> DbSetSignals(SyntaxTree tree, TypeDeclarationSyntax type)
+{
+    foreach (var property in type.Members.OfType<PropertyDeclarationSyntax>())
+    {
+        var propertyType = property.Type.ToString();
+        if (!propertyType.StartsWith("DbSet<", StringComparison.OrdinalIgnoreCase))
+            continue;
+
+        yield return new
+        {
+            entity = propertyType.Replace("DbSet<", "").TrimEnd('>'),
+            property = property.Identifier.Text,
+            line = LineFor(tree, property),
+        };
+    }
+}
+
+rootCommand.SetHandler(
+    (repo, output) =>
     {
         var files = Directory
             .GetFiles(repo.FullName, "*.cs", SearchOption.AllDirectories)
@@ -65,14 +184,38 @@ rootCommand.SetHandler((repo, output) =>
                             $"{c.Identifier.Text}({string.Join(", ", c.ParameterList.Parameters.Select(p => $"{p.Type} {p.Identifier.Text}"))})"
                         )
                         .ToArray(),
-                    invocations = t
-                        .DescendantNodes()
+                    invocations = t.DescendantNodes()
                         .OfType<InvocationExpressionSyntax>()
                         .Select(InvocationName)
                         .Where(name => !string.IsNullOrWhiteSpace(name))
                         .Distinct()
                         .OrderBy(name => name)
                         .ToArray(),
+                    routes = RouteAttributes(tree, t)
+                        .Concat(
+                            t.Members.OfType<MethodDeclarationSyntax>()
+                                .SelectMany(m => RouteAttributes(tree, t, m))
+                        )
+                        .ToArray(),
+                    events = new
+                    {
+                        publishes = EventSignals(tree, t, "publish").ToArray(),
+                        subscribes = EventSignals(tree, t, "subscribe").ToArray(),
+                    },
+                    config = new
+                    {
+                        configKeys = ConfigSignals(tree, t).ToArray(),
+                        featureFlags = ConfigSignals(tree, t)
+                            .Where(item =>
+                                item.ToString()
+                                    ?.Contains("Feature", StringComparison.OrdinalIgnoreCase)
+                                    == true
+                                || item.ToString()
+                                    ?.Contains("Flag", StringComparison.OrdinalIgnoreCase) == true
+                            )
+                            .ToArray(),
+                    },
+                    dataEntities = DbSetSignals(tree, t).ToArray(),
                 })
                 .ToArray();
 
