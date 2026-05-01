@@ -1,9 +1,9 @@
 ---
-name: Runtime Ownership Map
+name: runtime-ownership-map
 description: This playbook demonstrates how to map who owns runtime behavior using graph, ownership metadata, and commit history.
 ---
 
-# Runtime Ownership Map
+# runtime-ownership-map
 
 Condensed Cortex skill converted from `docs/playbooks/cortex-runtime-ownership-map.md`. Use this as LLM-invoked runtime guidance; keep the source playbook as the long-form worked example.
 
