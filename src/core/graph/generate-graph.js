@@ -27,8 +27,14 @@ function csharpTypeId(namespaceName, typeName) {
   return `csharp:${[namespaceName, typeName].filter(Boolean).join(".")}`;
 }
 
-function csharpMemberId(namespaceName, typeName, memberName) {
-  return `csharp:${[namespaceName, typeName, memberName].filter(Boolean).join(".")}`;
+function csharpDeclarationTypeId(namespaceName, typeName, file, ambiguousTypeIds) {
+  const baseId = csharpTypeId(namespaceName, typeName);
+  return ambiguousTypeIds.has(baseId) ? `${baseId}@${idPart(file)}` : baseId;
+}
+
+function csharpMemberId(typeId, memberName, signature, overloadedMemberKeys) {
+  const baseId = `${typeId}.${idPart(memberName)}`;
+  return overloadedMemberKeys.has(`${typeId}.${memberName}`) ? `${baseId}#${hash(signature).slice(0, 12)}` : baseId;
 }
 
 function memberName(signature) {
@@ -102,6 +108,8 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
   const nodes = new Map();
   const edges = new Map();
   const factsByFile = facts.byFile || {};
+  const csharpTypeFiles = new Map();
+  const csharpTypeMemberNameCounts = new Map();
   const files = new Set([
     ...Object.keys(signatures.typescript || {}).filter(isRepoSourceFile),
     ...Object.keys(signatures.csharp || {}).filter(isRepoSourceFile),
@@ -112,6 +120,30 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
     if (relation.from && isRepoSourceFile(relation.from)) files.add(relation.from);
     if (relation.to && relation.type !== "imports-external" && isRepoSourceFile(relation.to)) files.add(relation.to);
   }
+
+  for (const [file, csharpSig] of Object.entries(signatures.csharp || {})) {
+    const namespaceName = csharpSig.namespace || "";
+    for (const typeDecl of csharpSig.types || []) {
+      const baseTypeId = csharpTypeId(namespaceName, typeDecl.name);
+      if (!csharpTypeFiles.has(baseTypeId)) csharpTypeFiles.set(baseTypeId, new Set());
+      csharpTypeFiles.get(baseTypeId).add(file);
+
+      const memberCounts = new Map();
+      for (const signature of typeDecl.members || []) {
+        const name = memberName(signature);
+        memberCounts.set(name, (memberCounts.get(name) || 0) + 1);
+      }
+      for (const [name, count] of memberCounts) {
+        if (count <= 1) continue;
+        csharpTypeMemberNameCounts.set(`${file}:${baseTypeId}:${name}`, count);
+      }
+    }
+  }
+  const ambiguousCsharpTypeIds = new Set(
+    [...csharpTypeFiles.entries()]
+      .filter(([, filesForType]) => filesForType.size > 1)
+      .map(([typeId]) => typeId)
+  );
 
   for (const file of [...files].sort()) {
     addUnique(nodes, {
@@ -162,9 +194,11 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
     const fileId = fileNodeId(file);
     const namespaceName = csharpSig.namespace || "";
     const semantic = semanticRoleForFacts(factsByFile[file] || []);
+    const localMethodIdsByName = new Map();
 
     for (const typeDecl of csharpSig.types || []) {
-      const typeId = csharpTypeId(namespaceName, typeDecl.name);
+      const baseTypeId = csharpTypeId(namespaceName, typeDecl.name);
+      const typeId = csharpDeclarationTypeId(namespaceName, typeDecl.name, file, ambiguousCsharpTypeIds);
       addUnique(nodes, {
         id: typeId,
         type: NodeTypes.SYMBOL,
@@ -176,7 +210,12 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
         version: currentCommit(repoRoot),
         location: { file },
         hashes: { signature: hash(`${file}:${typeDecl.name}`), body: hash(`${file}:${typeDecl.name}`) },
-        attributes: { members: typeDecl.members || [], constructors: typeDecl.constructors || [] },
+        attributes: {
+          canonicalId: baseTypeId,
+          members: typeDecl.members || [],
+          constructors: typeDecl.constructors || [],
+          invocations: typeDecl.invocations || [],
+        },
         semantic,
       });
       addUnique(edges, makeEdge(
@@ -189,7 +228,12 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
 
       for (const signature of typeDecl.members || []) {
         const name = memberName(signature);
-        const memberId = csharpMemberId(namespaceName, typeDecl.name, name);
+        const overloadedMemberKeys = csharpTypeMemberNameCounts.has(`${file}:${baseTypeId}:${name}`)
+          ? new Set([`${typeId}.${name}`])
+          : new Set();
+        const memberId = csharpMemberId(typeId, name, signature, overloadedMemberKeys);
+        if (!localMethodIdsByName.has(name)) localMethodIdsByName.set(name, []);
+        localMethodIdsByName.get(name).push(memberId);
         addUnique(nodes, {
           id: memberId,
           type: NodeTypes.SYMBOL,
@@ -211,6 +255,19 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
           memberId,
           evidence("ast", file, "Public member belongs to file from C# extractor.", 1)
         ));
+      }
+
+      for (const invocation of typeDecl.invocations || []) {
+        for (const targetId of localMethodIdsByName.get(invocation) || []) {
+          if (targetId === typeId) continue;
+          addUnique(edges, makeEdge(
+            `edge:calls:${typeId}:${targetId}:${hash(`${file}:${typeDecl.name}:${invocation}`).slice(0, 12)}`,
+            EdgeTypes.CALLS,
+            typeId,
+            targetId,
+            evidence("ast", file, `C# invocation "${invocation}" matched a public method declaration.`, 0.55)
+          ));
+        }
       }
     }
   }

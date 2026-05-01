@@ -32,7 +32,7 @@ function isManifestFresh(manifestPath, repoPath, options = {}) {
 function defaultRunAnalysis(repoPath, brainDir) {
     const result = spawnSync(
         process.execPath,
-        [CLI_PATH, "analyze", repoPath, "--out", brainDir],
+        [CLI_PATH, "analyze", repoPath, "--out", brainDir, "--no-install", "--skip-repomix"],
         { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
     );
 

@@ -10,6 +10,17 @@ var rootCommand = new RootCommand("Extract C# signatures");
 rootCommand.AddOption(repoOption);
 rootCommand.AddOption(outOption);
 
+static string InvocationName(InvocationExpressionSyntax invocation)
+{
+    return invocation.Expression switch
+    {
+        IdentifierNameSyntax identifier => identifier.Identifier.Text,
+        MemberAccessExpressionSyntax memberAccess => memberAccess.Name.Identifier.Text,
+        GenericNameSyntax generic => generic.Identifier.Text,
+        _ => invocation.Expression.ToString()
+    };
+}
+
 rootCommand.SetHandler((repo, output) =>
     {
         var files = Directory
@@ -53,6 +64,14 @@ rootCommand.SetHandler((repo, output) =>
                         .Select(c =>
                             $"{c.Identifier.Text}({string.Join(", ", c.ParameterList.Parameters.Select(p => $"{p.Type} {p.Identifier.Text}"))})"
                         )
+                        .ToArray(),
+                    invocations = t
+                        .DescendantNodes()
+                        .OfType<InvocationExpressionSyntax>()
+                        .Select(InvocationName)
+                        .Where(name => !string.IsNullOrWhiteSpace(name))
+                        .Distinct()
+                        .OrderBy(name => name)
                         .ToArray(),
                 })
                 .ToArray();

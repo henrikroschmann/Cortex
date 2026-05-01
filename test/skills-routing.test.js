@@ -147,3 +147,26 @@ test("skills CLI lists, routes, and returns skill context", { skip: !fs.existsSy
   assert.equal(skillContext.taskEnvelope.suggestedSkill.id, "bug-investigation");
   assert.ok(Array.isArray(skillContext.selectedArtifacts));
 });
+
+test("skills route auto-analyzes stale repositories without requiring repomix", { skip: !fs.existsSync("node_modules/commander") }, () => {
+  const repo = mkdtempSync(join(tmpdir(), "cortex-skills-route-stale-"));
+  fs.mkdirSync(join(repo, "src"), { recursive: true });
+  fs.writeFileSync(join(repo, "src", "service.js"), "export function handle() { return 1; }\n");
+
+  const routeResult = run("node", [
+    "cli/index.js",
+    "skills",
+    "route",
+    "identify dead code",
+    "--repo",
+    repo,
+    "--mode",
+    "plan",
+  ]);
+
+  assert.equal(routeResult.status, 0, routeResult.stderr || routeResult.stdout);
+  const route = JSON.parse(routeResult.stdout);
+  assert.equal(route.analyzed, true);
+  assert.equal(fs.existsSync(join(repo, ".cortex", "repo-full.xml")), true);
+  assert.equal(fs.readFileSync(join(repo, ".cortex", "repo-full.xml"), "utf8").includes("cortex-repomix-skipped"), true);
+});
