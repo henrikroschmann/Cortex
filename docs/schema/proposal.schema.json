@@ -6,50 +6,78 @@
     "proposal_id",
     "type",
     "summary",
+    "target",
     "scope",
+    "risk",
     "evidence",
-    "verification_plan"
+    "assumptions",
+    "verification_plan",
+    "trace_impact",
+    "policy_context",
+    "graph_dir",
+    "generated_at"
   ],
   "properties": {
     "proposal_id": {
       "type": "string"
     },
     "type": {
-      "type": "string"
+      "type": "string",
+      "enum": ["evidence_first_proposal", "insufficient_evidence", "policy_blocked"]
     },
     "summary": {
       "type": "string"
     },
+    "target": {
+      "type": "string"
+    },
     "scope": {
       "type": "array",
-      "items": {
-        "type": "string"
-      }
+      "items": { "type": "string" }
     },
     "risk": {
       "type": "string",
-      "enum": [
-        "low",
-        "medium",
-        "high",
-        "critical"
-      ]
+      "enum": ["low", "medium", "high", "critical"]
     },
     "evidence": {
-      "type": "array"
+      "type": "array",
+      "items": { "$ref": "evidence.schema.json" }
     },
     "assumptions": {
       "type": "array"
     },
     "verification_plan": {
       "type": "array",
-      "items": {
-        "type": "string"
-      }
+      "items": { "type": "string" }
     },
-    "proposed_memory_update": {
-      "type": "object"
+    "trace_impact": {
+      "$ref": "trace-impact.schema.json"
+    },
+    "policy_context": {
+      "type": "object",
+      "required": ["capability_token", "actor", "human_approval_required", "constraints", "authorization"],
+      "properties": {
+        "capability_token": { "type": ["string", "null"] },
+        "actor": { "type": ["string", "null"] },
+        "human_approval_required": { "type": "boolean" },
+        "constraints": { "type": "object" },
+        "authorization": {
+          "type": "array",
+          "items": { "$ref": "authorization-decision.schema.json" }
+        }
+      },
+      "additionalProperties": true
+    },
+    "graph_dir": {
+      "type": "string"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "proposal_dir": {
+      "type": "string"
     }
   },
-  "additionalProperties": true
+  "additionalProperties": false
 }

@@ -1,17 +1,17 @@
-# Cortex Documentation Set — v0.0.6 Aligned
+# Cortex Documentation Set — v0.1.1 Aligned
 
 This package is an updated Cortex documentation set aligned with the current repository state:
 
 - Package: `@cortex/cortex`
-- Version: `0.0.6`
+- Version: `0.1.1`
 - Runtime target: Node.js `>=18.0.0`
-- Current product surface: repository analyzer, artifact generator, resource graph, trace-impact tooling, context tier selection, capability-gated context packs, evidence-first proposal skeletons, and helper modules.
-- Planning horizon: staged documentation and runtime roadmap through `v0.1.1`.
+- Current workspace surface: repository analyzer, artifact generator, resource graph, trace-impact tooling, context tier selection, capability-gated context packs, evidence-first proposal lifecycle artifacts, and human-approved memory preview commands.
+- Current release surface: the v0.0.7 through v0.1.1 preview features are implemented in the package metadata version.
 - Target direction: capability-oriented control plane for human-approved AI-assisted software engineering.
 
 ## Important boundary
 
-As of v0.0.6, Cortex is **not yet** a complete enforced capability runtime.
+As of the current workspace, Cortex is **not yet** a complete enforced capability runtime.
 
 Implemented today:
 
@@ -27,15 +27,21 @@ Implemented today:
 - deny-by-default context read authorization
 - capability-gated context pack generation
 - context authorization audit log
+- stable capability denial codes
+- proposal operation authorization for `trace_impact` and `propose_patch`
 - evidence-first proposal skeleton generation
+- proposal lifecycle directory output
+- pending human approval stubs
+- proposed memory update artifacts
+- human-approved memory accept/reject/list commands
+- scoped approved-memory inclusion in context packs
 - policy and verification helper modules
-- schemas and design docs
+- schemas and design docs aligned to runtime artifacts
 
 Target architecture:
 
-- end-to-end proposal lifecycle
 - enforced tool invocation checks
-- human-approved memory
+- patch mutation enforcement
 - tool generation lifecycle
 - MCP server integration
 - evaluation harness
@@ -55,9 +61,9 @@ Target architecture:
 
 ## Roadmap baseline
 
-`roadmap/version-roadmap.md` is the canonical staged plan after v0.0.6.
+`roadmap/version-roadmap.md` is the canonical staged plan. It marks the v0.0.7 through v0.1.1 scope as implemented in v0.1.1.
 
-The next planned releases are:
+The implemented preview sequence is:
 
 - `v0.0.7 — Package/API Integrity Release`
 - `v0.0.8 — Analyze Pipeline Smoke Release`

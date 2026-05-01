@@ -112,14 +112,23 @@ Operations are engineering actions:
 }
 ```
 
-## First implementation target
+## Current runtime checkpoint
 
-Implement capability-gated context generation before enforcing all tool use.
+The current workspace implements capability-gated context generation and proposal operation authorization before enforcing all tool use.
 
-First runtime checkpoint:
+Context pack builder asks:
 
 ```txt
-Context pack builder asks:
 Can actor read this graph node or artifact?
 If no, exclude it and record the reason.
+```
+
+Artifact references in context packs are marked `available_if_authorized`; the runtime does not hydrate those artifact paths automatically.
+
+Proposal generation asks:
+
+```txt
+Can actor trace_impact on this target?
+Can actor propose_patch for this target/file scope?
+If no, return a policy_blocked proposal with denial evidence.
 ```

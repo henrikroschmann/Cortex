@@ -1,0 +1,214 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { buildContextPack } from "../src/core/context-pack.js";
+import { acceptMemory, rejectMemory, listMemory } from "../src/core/approved-memory.js";
+import { buildIndexes } from "../src/core/graph/build-indexes.js";
+import { createProposalSkeleton } from "../src/core/proposal.js";
+import { traceImpact } from "../src/tools/trace-impact/index.js";
+
+const schemaDir = resolve("docs/schema");
+const schemaCache = new Map();
+
+function readJson(path) {
+  return JSON.parse(fs.readFileSync(path, "utf8"));
+}
+
+function writeJson(path, value) {
+  fs.mkdirSync(dirname(path), { recursive: true });
+  fs.writeFileSync(path, JSON.stringify(value, null, 2));
+}
+
+function loadSchema(name) {
+  if (!schemaCache.has(name)) {
+    schemaCache.set(name, readJson(join(schemaDir, name)));
+  }
+  return schemaCache.get(name);
+}
+
+function typeOf(value) {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return typeof value;
+}
+
+function validateType(schemaType, value) {
+  const actual = typeOf(value);
+  const allowed = Array.isArray(schemaType) ? schemaType : [schemaType];
+  if (allowed.includes("number") && actual === "number" && Number.isFinite(value)) return true;
+  return allowed.includes(actual);
+}
+
+function validate(schema, value, path = "$") {
+  if (schema.$ref) {
+    return validate(loadSchema(schema.$ref), value, path);
+  }
+
+  const errors = [];
+
+  if (schema.type && !validateType(schema.type, value)) {
+    return [`${path} expected ${JSON.stringify(schema.type)} but got ${typeOf(value)}`];
+  }
+
+  if (schema.enum && !schema.enum.some(item => Object.is(item, value))) {
+    errors.push(`${path} expected one of ${JSON.stringify(schema.enum)} but got ${JSON.stringify(value)}`);
+  }
+
+  if (typeOf(value) === "object") {
+    for (const required of schema.required || []) {
+      if (!Object.prototype.hasOwnProperty.call(value, required)) {
+        errors.push(`${path}.${required} is required`);
+      }
+    }
+
+    const properties = schema.properties || {};
+    for (const [key, nested] of Object.entries(properties)) {
+      if (Object.prototype.hasOwnProperty.call(value, key)) {
+        errors.push(...validate(nested, value[key], `${path}.${key}`));
+      }
+    }
+
+    if (schema.additionalProperties === false) {
+      for (const key of Object.keys(value)) {
+        if (!Object.prototype.hasOwnProperty.call(properties, key)) {
+          errors.push(`${path}.${key} is not allowed`);
+        }
+      }
+    }
+  }
+
+  if (Array.isArray(value) && schema.items) {
+    value.forEach((item, index) => {
+      errors.push(...validate(schema.items, item, `${path}[${index}]`));
+    });
+  }
+
+  return errors;
+}
+
+function assertValid(schemaName, value) {
+  const errors = validate(loadSchema(schemaName), value);
+  assert.deepEqual(errors, [], `${schemaName} errors:\n${errors.join("\n")}`);
+}
+
+function makeGraphDir(root) {
+  const graphDir = join(root, ".cortex", "graph");
+  fs.mkdirSync(graphDir, { recursive: true });
+  const nodes = [
+    { id: "file:src/a.ts", type: "file", file: "src/a.ts", location: { file: "src/a.ts" } },
+    { id: "file:src/b.ts", type: "file", file: "src/b.ts", location: { file: "src/b.ts" } },
+    { id: "symbol:a", type: "symbol", name: "a", file: "src/a.ts", location: { file: "src/a.ts" }, semantic: { role: "service" } },
+    { id: "symbol:b", type: "symbol", name: "b", file: "src/b.ts", location: { file: "src/b.ts" }, semantic: { role: "service" } },
+  ];
+  const edges = [
+    { id: "edge:contains:a", type: "contains", from: "file:src/a.ts", to: "symbol:a", attributes: {}, confidence: 1, evidence: [], flags: { async: false, crossBoundary: false } },
+    { id: "edge:contains:b", type: "contains", from: "file:src/b.ts", to: "symbol:b", attributes: {}, confidence: 1, evidence: [], flags: { async: false, crossBoundary: false } },
+    { id: "edge:calls", type: "calls", from: "symbol:a", to: "symbol:b", attributes: {}, confidence: 0.9, evidence: [], flags: { async: false, crossBoundary: false } },
+  ];
+  const indexes = buildIndexes(nodes, edges);
+  const manifest = {
+    version: "graph-v1",
+    commit: "unknown",
+    generatedAtUtc: "2026-05-01T00:00:00.000Z",
+    dirty: false,
+    dirtyNodes: [],
+  };
+
+  writeJson(join(graphDir, "nodes.json"), nodes);
+  writeJson(join(graphDir, "edges.json"), edges);
+  writeJson(join(graphDir, "indexes.json"), indexes);
+  writeJson(join(graphDir, "manifest.json"), manifest);
+  return { graphDir, graph: { nodes, edges, indexes, lifecycle: manifest }, manifest };
+}
+
+function writeCapability(path) {
+  writeJson(path, {
+    token_id: "cap_test",
+    actor: "agent:cortex-planner",
+    issued_by: "human:test",
+    issued_at: "2026-05-01T00:00:00.000Z",
+    expires_at: "2099-01-01T00:00:00.000Z",
+    grants: [
+      { operation: "read", resources: ["**", "memory:*"] },
+      { operation: "trace_impact", resources: ["**"] },
+      { operation: "propose_patch", resources: ["**"] },
+    ],
+    constraints: { network: "deny", shell: "deny", denied_paths: [] },
+    verification_required: ["npm test"],
+    human_approval_required: true,
+  });
+}
+
+test("runtime artifacts validate against documented schemas", () => {
+  const root = mkdtempSync(join(tmpdir(), "cortex-schema-contracts-"));
+  const { graphDir, graph, manifest } = makeGraphDir(root);
+  const capPath = join(root, "cap.json");
+  const proposalsDir = join(root, ".cortex", "proposals");
+  const memoryDir = join(root, ".cortex", "memory");
+  writeCapability(capPath);
+
+  for (const node of graph.nodes) assertValid("graph-node.schema.json", node);
+  for (const edge of graph.edges) assertValid("graph-edge.schema.json", edge);
+  assertValid("graph-indexes.schema.json", graph.indexes);
+  assertValid("graph-manifest.schema.json", manifest);
+
+  const trace = traceImpact(graph, "symbol:a", { direction: "both" });
+  assertValid("trace-impact.schema.json", trace);
+
+  const context = buildContextPack({
+    task: "change a safely",
+    graphDir,
+    capabilityPath: capPath,
+  });
+  assertValid("context-pack.schema.json", context);
+  for (const entry of context.audit) assertValid("authorization-audit-entry.schema.json", entry);
+
+  const proposal = createProposalSkeleton({
+    task: "change a safely",
+    target: "symbol:a",
+    graphDir,
+    capabilityPath: capPath,
+    outDir: proposalsDir,
+  });
+  assertValid("proposal.schema.json", proposal);
+
+  const proposalDir = join(proposalsDir, proposal.proposal_id);
+  assertValid("proposal-request.schema.json", readJson(join(proposalDir, "request.json")));
+  assertValid("context-pack.schema.json", readJson(join(proposalDir, "context-pack.json")));
+  assertValid("proposal-evidence.schema.json", readJson(join(proposalDir, "evidence.json")));
+  assertValid("proposal-verification.schema.json", readJson(join(proposalDir, "verification.json")));
+  assertValid("approval.schema.json", readJson(join(proposalDir, "approval.json")));
+  assertValid("memory-update-proposed.schema.json", readJson(join(proposalDir, "memory-update.proposed.json")));
+
+  const approvalPath = join(proposalDir, "approval.json");
+  writeJson(approvalPath, {
+    proposal_id: proposal.proposal_id,
+    status: "approved",
+    decision: "approved",
+    decision_id: "approval_test",
+    decided_by: "human:test",
+    decided_at: "2026-05-01T00:00:00.000Z",
+    notes: "approved for schema contract test",
+  });
+  assertValid("approval.schema.json", readJson(approvalPath));
+
+  acceptMemory({ proposalId: proposal.proposal_id, proposalsDir, memoryDir });
+  const listed = listMemory({ memoryDir });
+  assert.equal(listed.accepted.length, 1);
+  assertValid("memory-entry.schema.json", listed.accepted[0]);
+
+  const rejectedProposal = createProposalSkeleton({
+    task: "change b safely",
+    target: "symbol:b",
+    graphDir,
+    capabilityPath: capPath,
+    outDir: proposalsDir,
+  });
+  rejectMemory({ proposalId: rejectedProposal.proposal_id, proposalsDir, memoryDir });
+  const afterReject = listMemory({ memoryDir });
+  assert.equal(afterReject.rejected.length, 1);
+  assertValid("rejected-memory-record.schema.json", afterReject.rejected[0]);
+});

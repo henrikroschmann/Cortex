@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Graph Edge",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "from",
+    "to",
+    "attributes",
+    "confidence",
+    "evidence",
+    "flags"
+  ],
+  "properties": {
+    "id": { "type": "string" },
+    "type": { "type": "string" },
+    "from": { "type": "string" },
+    "to": { "type": "string" },
+    "attributes": { "type": "object" },
+    "confidence": { "type": "number" },
+    "evidence": { "type": "array" },
+    "flags": { "type": "object" }
+  },
+  "additionalProperties": true
+}

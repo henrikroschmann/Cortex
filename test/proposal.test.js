@@ -40,18 +40,28 @@ function makeGraphDir() {
   return { root, graphDir };
 }
 
-test("proposal skeleton includes graph and trace-impact evidence for known target", () => {
-  const { root, graphDir } = makeGraphDir();
-  const capPath = join(root, "cap.json");
-  writeJson(capPath, {
+function writeCap(path, overrides = {}) {
+  writeJson(path, {
     token_id: "cap_test",
     actor: "agent:cortex-planner",
     issued_by: "human:test",
     issued_at: "2026-05-01T00:00:00.000Z",
     expires_at: "2099-01-01T00:00:00.000Z",
-    grants: [{ operation: "read", resources: ["**"] }],
+    grants: [
+      { operation: "read", resources: ["**"] },
+      { operation: "trace_impact", resources: ["**"] },
+      { operation: "propose_patch", resources: ["**"] },
+    ],
     verification_required: ["npm test"],
+    constraints: { network: "deny", shell: "deny" },
+    ...overrides,
   });
+}
+
+test("proposal skeleton includes graph and trace-impact evidence for known target", () => {
+  const { root, graphDir } = makeGraphDir();
+  const capPath = join(root, "cap.json");
+  writeCap(capPath);
 
   const proposal = createProposalSkeleton({
     task: "change a safely",
@@ -66,17 +76,72 @@ test("proposal skeleton includes graph and trace-impact evidence for known targe
   assert.ok(proposal.scope.includes("src/a.ts"));
   assert.ok(proposal.scope.includes("symbol:b"));
   assert.deepEqual(proposal.verification_plan, ["npm test"]);
+  assert.ok(proposal.policy_context.authorization.every(item => item.allowed));
+  assert.equal(proposal.policy_context.constraints.network, "deny");
 });
 
 test("proposal skeleton marks unknown targets as insufficient evidence", () => {
-  const { graphDir } = makeGraphDir();
+  const { root, graphDir } = makeGraphDir();
+  const capPath = join(root, "cap.json");
+  writeCap(capPath);
   const proposal = createProposalSkeleton({
     task: "change missing safely",
     target: "symbol:missing",
     graphDir,
+    capabilityPath: capPath,
   });
 
   assert.equal(proposal.type, "insufficient_evidence");
   assert.ok(proposal.trace_impact.errors.includes("symbol not found"));
   assert.ok(proposal.assumptions.some(item => item.risk === "high"));
+});
+
+test("proposal skeleton is policy-blocked without required proposal grants", () => {
+  const { root, graphDir } = makeGraphDir();
+  const capPath = join(root, "cap.json");
+  writeCap(capPath, { grants: [{ operation: "read", resources: ["**"] }] });
+
+  const proposal = createProposalSkeleton({
+    task: "change a safely",
+    target: "symbol:a",
+    graphDir,
+    capabilityPath: capPath,
+  });
+
+  assert.equal(proposal.type, "policy_blocked");
+  assert.ok(proposal.evidence.some(item => item.type === "authorization_denial"));
+  assert.ok(proposal.policy_context.authorization.some(item => item.code === "resource_outside_capability"));
+});
+
+test("proposal directory output writes reviewable lifecycle artifacts", () => {
+  const { root, graphDir } = makeGraphDir();
+  const capPath = join(root, "cap.json");
+  const outDir = join(root, ".cortex", "proposals");
+  writeCap(capPath);
+
+  const proposal = createProposalSkeleton({
+    task: "change a safely",
+    target: "symbol:a",
+    graphDir,
+    capabilityPath: capPath,
+    outDir,
+  });
+
+  const proposalDir = join(outDir, proposal.proposal_id);
+  for (const file of [
+    "request.json",
+    "context-pack.json",
+    "evidence.json",
+    "verification.json",
+    "approval.json",
+    "memory-update.proposed.json",
+  ]) {
+    assert.equal(fs.existsSync(join(proposalDir, file)), true, `${file} should exist`);
+  }
+
+  const approval = JSON.parse(fs.readFileSync(join(proposalDir, "approval.json"), "utf8"));
+  assert.equal(approval.status, "pending");
+
+  const memoryUpdate = JSON.parse(fs.readFileSync(join(proposalDir, "memory-update.proposed.json"), "utf8"));
+  assert.equal(memoryUpdate.durable, false);
 });

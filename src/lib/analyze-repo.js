@@ -13,6 +13,17 @@ import { fileURLToPath } from "url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, "..");
 
+async function writeSkippedRepomixArtifact(filePath, repoPath, kind) {
+  await fsExtra.writeFile(filePath, [
+    "<cortex-repomix-skipped>",
+    `  <kind>${kind}</kind>`,
+    `  <repo>${repoPath}</repo>`,
+    "  <reason>RepoMix generation skipped for test or offline analysis mode.</reason>",
+    "</cortex-repomix-skipped>",
+    "",
+  ].join("\n"));
+}
+
 async function resolveRepoPath(repoPath) {
   if (/^https?:\/\//i.test(repoPath) || repoPath.endsWith(".git")) {
     const tmpDir = await mkdtemp(join(tmpdir(), "cortex-"));
@@ -54,6 +65,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
   const log = options.log || (() => { });
   const stdio = options.stdio || "inherit";
   const run = createRunner(stdio);
+  const skipRepomix = options.skipRepomix === true;
 
   await ensureDir(out);
 
@@ -79,28 +91,35 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
     const resume = !hasFile(artifactPaths.manifest)
       && Object.values(artifactPaths).some(filePath => filePath !== artifactPaths.manifest && hasFile(filePath));
 
-    await runGeneratedStep("RepoMix full", artifactPaths.repomixFull, async () => {
-      await run("npx", [
-        "repomix",
-        resolvedRepo,
-        "--config",
-        repomixConfig,
-        "--output",
-        artifactPaths.repomixFull
-      ]);
-    }, { log, resume });
+    if (skipRepomix) {
+      log("-> RepoMix full skipped (--skip-repomix)");
+      await writeSkippedRepomixArtifact(artifactPaths.repomixFull, resolvedRepo, "full");
+      log("-> RepoMix compressed skipped (--skip-repomix)");
+      await writeSkippedRepomixArtifact(artifactPaths.repomixCompressed, resolvedRepo, "compressed");
+    } else {
+      await runGeneratedStep("RepoMix full", artifactPaths.repomixFull, async () => {
+        await run("npx", [
+          "repomix",
+          resolvedRepo,
+          "--config",
+          repomixConfig,
+          "--output",
+          artifactPaths.repomixFull
+        ]);
+      }, { log, resume });
 
-    await runGeneratedStep("RepoMix compressed", artifactPaths.repomixCompressed, async () => {
-      await run("npx", [
-        "repomix",
-        resolvedRepo,
-        "--config",
-        repomixConfig,
-        "--compress",
-        "--output",
-        artifactPaths.repomixCompressed
-      ]);
-    }, { log, resume });
+      await runGeneratedStep("RepoMix compressed", artifactPaths.repomixCompressed, async () => {
+        await run("npx", [
+          "repomix",
+          resolvedRepo,
+          "--config",
+          repomixConfig,
+          "--compress",
+          "--output",
+          artifactPaths.repomixCompressed
+        ]);
+      }, { log, resume });
+    }
 
     const hasCsharp = (await import("glob")).glob.sync("**/*.cs", {
       cwd: resolvedRepo,

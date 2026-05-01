@@ -6,8 +6,11 @@
     "context_pack_id",
     "task",
     "actor",
+    "capability_token",
+    "tier",
     "included",
-    "excluded"
+    "excluded",
+    "audit"
   ],
   "properties": {
     "context_pack_id": {
@@ -20,17 +23,111 @@
       "type": "string"
     },
     "capability_token": {
-      "type": "string"
-    },
-    "included": {
-      "type": "object"
-    },
-    "excluded": {
-      "type": "object"
+      "type": ["string", "null"]
     },
     "tier": {
       "type": "string"
+    },
+    "included": {
+      "type": "object",
+      "required": [
+        "files",
+        "symbols",
+        "graph_nodes",
+        "graph_edges",
+        "artifacts",
+        "tests",
+        "rules",
+        "memory"
+      ],
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "symbols": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "file", "role"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "file": { "type": ["string", "null"] },
+              "role": { "type": "string" }
+            },
+            "additionalProperties": true
+          }
+        },
+        "graph_nodes": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "graph_edges": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "access"],
+            "properties": {
+              "path": { "type": "string" },
+              "access": {
+                "type": "string",
+                "enum": ["available_if_authorized"]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "tests": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "rules": {
+          "type": "array"
+        },
+        "memory": {
+          "type": "array",
+          "items": { "$ref": "memory-entry.schema.json" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "excluded": {
+      "type": "object",
+      "required": [
+        "denied_by_policy",
+        "outside_capability",
+        "irrelevant",
+        "memory"
+      ],
+      "properties": {
+        "denied_by_policy": {
+          "type": "array",
+          "items": { "$ref": "authorization-denial.schema.json" }
+        },
+        "outside_capability": {
+          "type": "array",
+          "items": { "$ref": "authorization-denial.schema.json" }
+        },
+        "irrelevant": {
+          "type": "array",
+          "items": { "$ref": "authorization-denial.schema.json" }
+        },
+        "memory": {
+          "type": "array",
+          "items": { "$ref": "authorization-denial.schema.json" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "audit": {
+      "type": "array",
+      "items": { "$ref": "authorization-audit-entry.schema.json" }
     }
   },
-  "additionalProperties": true
+  "additionalProperties": false
 }

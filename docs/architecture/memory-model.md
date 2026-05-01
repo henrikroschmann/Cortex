@@ -2,7 +2,9 @@
 
 ## Current state
 
-Human-approved durable memory is target architecture. It is not yet a complete integrated runtime feature in v0.0.6.
+Human-approved durable memory is implemented as a preview surface in the current workspace.
+
+The preview can accept or reject memory proposals from proposal directories and include scoped approved memory in context packs. It is not yet a complete production memory system.
 
 ## Purpose
 
@@ -25,11 +27,11 @@ Valid durable memory sources:
 {
   "id": "mem_2026_00042",
   "type": "accepted_pattern",
-  "scope": "src/DeviceService/**",
+  "scope": ["src/DeviceService/**"],
   "claim": "Device command handlers should be idempotent and safe to retry.",
   "source_proposal": "prop_2026_00018",
   "human_decision": "approval_2026_00018",
-  "verification": "verify_2026_00018",
+  "verification": ["dotnet test"],
   "confidence": "high",
   "created_at": "2026-05-01T12:45:00Z",
   "review_after": "2026-08-01",
@@ -40,11 +42,9 @@ Valid durable memory sources:
 }
 ```
 
-## First implementation target
+## Implemented preview
 
-Do not implement full memory first.
-
-Implement proposal decision records:
+Proposal directories contain decision and proposed-memory records:
 
 ```txt
 .cortex/proposals/<id>/approval.json
@@ -55,6 +55,8 @@ Then add a command:
 
 ```bash
 cortex memory accept <proposal-id>
+cortex memory reject <proposal-id>
+cortex memory list
 ```
 
 Only after approval should memory become durable.

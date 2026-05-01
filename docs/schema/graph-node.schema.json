@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Graph Node",
+  "type": "object",
+  "required": [
+    "id",
+    "type"
+  ],
+  "properties": {
+    "id": { "type": "string" },
+    "type": { "type": "string" },
+    "symbolKind": { "type": "string" },
+    "language": { "type": "string" },
+    "name": { "type": "string" },
+    "container": { "type": "string" },
+    "file": { "type": "string" },
+    "version": { "type": "string" },
+    "location": { "type": "object" },
+    "hashes": { "type": "object" },
+    "attributes": { "type": "object" },
+    "semantic": { "type": "object" }
+  },
+  "additionalProperties": true
+}

@@ -2,13 +2,13 @@
 
 Portable repo analyzer that produces a standard `.cortex/` folder for any repository.
 
-Run it once against a repo and any compatible AI agent gains structured repo context. `cortex` does not embed an LLM runtime. It provides analyzer artifacts, graph impact utilities, capability-gated context packs, and evidence-first proposal skeletons.
+Run it once against a repo and any compatible AI agent gains structured repo context. `cortex` does not embed an LLM runtime. It provides analyzer artifacts, graph impact utilities, capability-gated context packs, evidence-first proposal lifecycle artifacts, and human-approved memory preview commands.
 
 ## Current Boundary
 
-Cortex v0.0.6 is an analyzer, graph generator, trace-impact foundation, capability-gated context pack builder, and evidence-first proposal skeleton generator.
+Cortex v0.1.1 includes the preview runtime surface for package/API integrity, analyzer smoke mode, tighter capability decisions, proposal lifecycle directory output, and human-approved memory preview commands.
 
-It is not yet a complete capability-oriented agent runtime. Full tool invocation enforcement, patch enforcement, human-approved durable memory, generated tool activation, and production MCP server integration remain target architecture.
+It is not yet a complete capability-oriented agent runtime. Full tool invocation enforcement, patch mutation enforcement, generated tool activation, and production MCP server integration remain target architecture.
 
 ## How It Works
 
@@ -61,6 +61,12 @@ Analyze a local repo:
 cortex analyze /path/to/repo --out /path/to/repo/.cortex
 ```
 
+Analyze without RepoMix pack generation, useful for smoke tests and offline CI:
+
+```bash
+cortex analyze fixtures/simple-ts --out /tmp/cortex-smoke --no-install --skip-repomix
+```
+
 Analyze a remote repo:
 
 ```bash
@@ -80,6 +86,24 @@ Create an evidence-first proposal skeleton:
 
 ```bash
 cortex propose "add tracing to service" --target <graph-symbol-id>
+```
+
+Create reviewable proposal lifecycle artifacts:
+
+```bash
+cortex propose "add tracing to service" \
+  --target <graph-symbol-id> \
+  --graph .cortex/graph \
+  --capability cap.json \
+  --out-dir .cortex/proposals
+```
+
+Accept or reject proposed durable memory after a human updates the proposal approval file:
+
+```bash
+cortex memory accept <proposal-id> --proposals .cortex/proposals --memory .cortex/memory
+cortex memory reject <proposal-id> --proposals .cortex/proposals --memory .cortex/memory
+cortex memory list --memory .cortex/memory
 ```
 
 Trace impact from a known graph symbol:
@@ -110,7 +134,7 @@ npm test
 
 ## MCP Server
 
-Production MCP server integration is target architecture and is not declared as a package binary in v0.0.6. The current runtime surface is the `cortex` CLI plus exported library modules.
+Production MCP server integration is target architecture and is not declared as a package binary in v0.1.1. The current runtime surface is the `cortex` CLI plus ESM library exports.
 
 ## C# extractor publish modes
 

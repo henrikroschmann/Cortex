@@ -27,10 +27,33 @@ test("CLI help starts successfully when dependencies are installed", { skip: !fs
   assert.match(result.stdout, /Portable repo intelligence generator/);
   assert.match(result.stdout, /context/);
   assert.match(result.stdout, /propose/);
+  assert.match(result.stdout, /memory/);
 });
 
 test("npm pack dry-run succeeds", () => {
   const result = run("npm", ["pack", "--dry-run"]);
 
   assert.equal(result.status, 0, result.stderr);
+});
+
+test("root package import exposes library APIs without running CLI", { skip: !fs.existsSync("node_modules/execa") }, () => {
+  const result = run("node", [
+    "--input-type=module",
+    "-e",
+    "const m = await import('@cortex/cortex'); console.log([typeof m.analyzeRepo, typeof m.buildContextPack, typeof m.createProposalSkeleton].join(','));",
+  ]);
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), "function,function,function");
+});
+
+test("core and tools package exports are importable", { skip: !fs.existsSync("node_modules/execa") }, () => {
+  const result = run("node", [
+    "--input-type=module",
+    "-e",
+    "const core = await import('@cortex/cortex/core'); const tools = await import('@cortex/cortex/tools'); console.log([typeof core.buildContextPack, typeof core.createProposalSkeleton, typeof tools.traceImpact].join(','));",
+  ]);
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), "function,function,function");
 });

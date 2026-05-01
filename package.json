@@ -1,16 +1,13 @@
 {
   "name": "@cortex/cortex",
-  "version": "0.0.6",
+  "version": "0.1.1",
   "type": "module",
   "private": false,
   "engines": {
     "node": ">=18.0.0"
   },
   "exports": {
-    ".": {
-      "import": "./src/index.mjs",
-      "require": "./src/index.js"
-    },
+    ".": "./src/index.mjs",
     "./lib": "./src/lib/analyze-repo.js",
     "./core": "./src/core/index.js",
     "./tools": "./src/tools/index.js"
@@ -31,7 +28,7 @@
     "analyze": "node cli/index.js analyze .",
     "ci": "node cli/index.js analyze . --out .cortex",
     "test": "node --test",
-    "trace-impact": "node src/index.mjs trace-impact",
+    "trace-impact": "node cli/index.js trace-impact",
     "smoke:pack": "npm pack --dry-run"
   },
   "dependencies": {

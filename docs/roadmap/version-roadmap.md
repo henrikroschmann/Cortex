@@ -5,8 +5,8 @@ This roadmap is reconciled with `docs/Cortex Current Version Deep Analysis.md`.
 Current package baseline:
 
 - Package: `@cortex/cortex`
-- Current version: `0.0.6`
-- Current surface: analyzer, graph, trace-impact, capability-gated context packs, and evidence-first proposal skeletons.
+- Current version: `0.1.1`
+- Current release surface: analyzer, graph, trace-impact, capability-gated context packs, evidence-first proposal lifecycle artifacts, and human-approved memory preview commands.
 
 ## v0.0.4 — Analyzer Integrity Release
 
@@ -68,6 +68,8 @@ cortex propose "<task>" --target <symbol>
 
 ## v0.0.7 — Package/API Integrity Release
 
+Status: implemented.
+
 Goal: fix package/API trust issues before more feature work.
 
 Scope:
@@ -89,6 +91,8 @@ npm pack --dry-run works
 ```
 
 ## v0.0.8 — Analyze Pipeline Smoke Release
+
+Status: implemented.
 
 Goal: prove the main analyzer command works end-to-end against fixtures.
 
@@ -118,6 +122,8 @@ graph validation passes
 
 ## v0.0.9 — Capability Enforcement Tightening
 
+Status: implemented as a preview.
+
 Goal: close the gaps between capability-gated context and broader capability semantics.
 
 Scope:
@@ -133,6 +139,8 @@ Important boundary:
 This release tightens enforcement, but it still should not be marketed as a complete autonomous agent runtime.
 
 ## v0.1.0 — Proposal Lifecycle Preview
+
+Status: implemented as a preview.
 
 Goal: promote proposal skeletons into reviewable proposal directories.
 
@@ -159,6 +167,8 @@ Key artifact shape:
 ```
 
 ## v0.1.1 — Human-Approved Memory Preview
+
+Status: implemented as a preview.
 
 Goal: introduce the first durable memory flow without allowing unapproved model claims to persist.
 

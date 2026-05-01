@@ -21,7 +21,7 @@ cortex analyze <repoPath> -o <outputDir>
 ## API Usage
 
 ```javascript
-import { analyzeRepo } from "@cortex/cortex/lib/analyze-repo.js";
+import { analyzeRepo, buildContextPack, createProposalSkeleton } from "@cortex/cortex";
 
 await analyzeRepo("/path/to/repo", "./output", {
   stdio: "inherit",
@@ -33,7 +33,8 @@ await analyzeRepo("/path/to/repo", "./output", {
 
 | Path | Description |
 |------|-------------|
-| `./src/index.mjs` | CLI entry point |
+| `./src/index.mjs` | ESM library entry point |
+| `./src/cli.mjs` | CLI entry point |
 | `./src/lib/analyze-repo.js` | Main analysis engine |
 | `./src/core/` | Core business logic (orchestration, routing, verification) |
 | `./src/tools/` | Analyzer tools (AST, context, facts, relations) |

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Graph Indexes",
+  "type": "object",
+  "required": [
+    "nodesById",
+    "outgoingByNode",
+    "incomingByNode"
+  ],
+  "properties": {
+    "nodesById": { "type": "object" },
+    "outgoingByNode": { "type": "object" },
+    "incomingByNode": { "type": "object" },
+    "dirtyNodes": { "type": "array" }
+  },
+  "additionalProperties": true
+}

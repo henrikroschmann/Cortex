@@ -1,6 +1,7 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createCapabilityAuthorizer, loadCapabilityToken } from "./capability-authorizer.js";
+import { findScopedMemoryEntries } from "./approved-memory.js";
 import { readGraphDir } from "./graph/read-graph-dir.js";
 import { selectTier } from "./task-routing.js";
 
@@ -74,7 +75,7 @@ function artifactRefs(graphDir) {
     "graph/edges.json",
     "graph/indexes.json",
     "graph/manifest.json",
-  ].map(path => ({ path: `${root}/${path}` }));
+  ].map(path => ({ path: `${root}/${path}`, access: "available_if_authorized" }));
 }
 
 function writeAuditLog(auditPath, entries) {
@@ -92,6 +93,7 @@ export function buildContextPack({
   out,
   actor,
   auditLog,
+  memoryDir,
   clock = Date,
 } = {}) {
   const graph = readGraphDir(graphDir);
@@ -100,6 +102,7 @@ export function buildContextPack({
   const authorizer = createCapabilityAuthorizer({ clock });
   const audit = [];
   const includedNodes = [];
+  const contextPackId = `ctx_${new Date(clock.now ? clock.now() : Date.now()).toISOString().replace(/[-:.]/g, "").slice(0, 15)}`;
   const excluded = {
     denied_by_policy: [],
     outside_capability: [],
@@ -115,7 +118,9 @@ export function buildContextPack({
       resource: decision.resource,
       node_id: node.id,
       allowed: decision.allowed,
+      code: decision.code,
       reason: decision.reason,
+      context_pack_id: contextPackId,
     };
     audit.push(auditEntry);
 
@@ -125,6 +130,7 @@ export function buildContextPack({
       excluded[excludedBucket(decision.reason)].push({
         resource: decision.resource,
         node_id: node.id,
+        code: decision.code,
         reason: decision.reason,
       });
     }
@@ -139,9 +145,17 @@ export function buildContextPack({
     file: nodeFile(node),
     role: node.semantic?.role || "unknown",
   }));
+  const memory = findScopedMemoryEntries({
+    memoryDir,
+    files,
+    symbols,
+    authorizer,
+    token,
+    actor: effectiveActor,
+  });
 
   const pack = {
-    context_pack_id: `ctx_${new Date(clock.now ? clock.now() : Date.now()).toISOString().replace(/[-:.]/g, "").slice(0, 15)}`,
+    context_pack_id: contextPackId,
     task: String(task || ""),
     actor: effectiveActor,
     capability_token: token?.token_id || null,
@@ -154,9 +168,12 @@ export function buildContextPack({
       artifacts: artifactRefs(graphDir),
       tests: files.filter(file => /(^|[./\\])test|spec/i.test(file)),
       rules: [],
-      memory: [],
+      memory: memory.included,
     },
-    excluded,
+    excluded: {
+      ...excluded,
+      memory: memory.excluded,
+    },
     audit,
   };
 

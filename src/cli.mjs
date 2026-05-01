@@ -1,0 +1,294 @@
+#!/usr/bin/env node
+
+import { Command } from "commander";
+import { resolve } from "path";
+import pkgJson from "../package.json" with { type: "json" };
+const { version } = pkgJson;
+import { analyzeRepo } from "./lib/analyze-repo.js";
+import { ensureRepomix } from "./core/tool-installer.js";
+import { selectTier, getTierArtifacts } from "./core/task-routing.js";
+import { loadGraph } from "./core/graph/load-graph.js";
+import { buildContextPack } from "./core/context-pack.js";
+import { createProposalSkeleton } from "./core/proposal.js";
+import { acceptMemory, listMemory, rejectMemory } from "./core/approved-memory.js";
+import { traceImpact } from "./tools/trace-impact/index.js";
+import fsExtra from "fs-extra";
+const { existsSync, readJsonSync, writeFileSync } = fsExtra;
+
+function generateMarkdown(result, repoPath) {
+  const lines = [
+    `# Context Tier Extraction`,
+    ``,
+    `**Repository:** ${repoPath}`,
+    `**Task:** ${result.task}`,
+    `**Selected Tier:** ${result.selectedTier}`,
+    `**Estimated Tokens:** ${result.estimatedTokens.toLocaleString()}`,
+    ``,
+    `## Tier Definition`,
+    ``,
+    result.tierDefinition?.description || "No description available.",
+    ``,
+    `## Artifacts`,
+    ``,
+    `| Artifact | Estimated Tokens |`,
+    `|----------|------------------|`,
+  ];
+
+  for (const artifact of result.artifacts) {
+    lines.push(`| ${artifact.key} | ${artifact.estimatedTokens.toLocaleString()} |`);
+  }
+
+  lines.push("");
+  lines.push("## Usage Guidance");
+  lines.push("");
+
+  const tier = result.selectedTier;
+  if (tier === "tier-1-orient") {
+    lines.push("Use this tier for **orientation** tasks: understanding what exists, finding files, exploring structure.");
+  } else if (tier === "tier-2-navigate") {
+    lines.push("Use this tier for **navigation** tasks: locating specific code, understanding relationships, tracing flows.");
+  } else if (tier === "tier-3-implement") {
+    lines.push("Use this tier for **implementation** tasks: adding features, fixing bugs, refactoring.");
+  } else if (tier === "tier-4-review") {
+    lines.push("Use this tier for **review** tasks: code review, auditing, validation.");
+  } else if (tier === "tier-5-full") {
+    lines.push("Use this tier for **full analysis** tasks: debugging, impact analysis, cross-cutting concerns.");
+  }
+
+  return lines.join("\n");
+}
+
+export function createProgram() {
+  const program = new Command();
+
+  program
+    .name("cortex")
+    .description("Portable repo intelligence generator")
+    .version(version);
+
+  program
+    .command("analyze <repoPath>")
+    .option("-o, --out <dir>", "output directory", ".cortex")
+    .option("-t, --tier <task>", "task description to extract context tier")
+    .option("-f, --format <format>", "output format: json, markdown, or both", "both")
+    .option("--no-install", "skip auto-installing missing tools")
+    .option("--skip-repomix", "skip RepoMix pack generation and write placeholder pack artifacts")
+    .action(async (repoPath, options) => {
+      const out = resolve(options.out);
+      const resolvedRepo = resolve(repoPath);
+
+      try {
+        if (!options.noInstall && !options.skipRepomix) {
+          await ensureRepomix({ log: msg => process.stderr.write(msg + "\n") });
+        }
+
+        await analyzeRepo(resolvedRepo, out, {
+          stdio: "inherit",
+          skipRepomix: options.skipRepomix === true,
+          log: message => {
+            process.stdout.write(`${message}\n`);
+          }
+        });
+
+        if (options.tier) {
+          const manifestPath = resolve(out, "manifest.json");
+
+          if (!existsSync(manifestPath)) {
+            process.stderr.write(`ERROR: manifest.json not found at ${manifestPath}\n`);
+            process.exit(1);
+          }
+
+          const manifest = readJsonSync(manifestPath);
+          const tier = selectTier(options.tier);
+          const { tierData, artifacts } = getTierArtifacts(manifest, tier);
+          const totalTokens = artifacts.reduce((sum, a) => sum + a.estimatedTokens, 0);
+
+          const result = {
+            task: options.tier,
+            selectedTier: tier,
+            estimatedTokens: totalTokens,
+            artifacts,
+            tierDefinition: tierData,
+          };
+
+          const format = options.format || "both";
+
+          if (format === "json" || format === "both") {
+            process.stdout.write("\n--- TIER EXTRACTION (JSON) ---\n");
+            process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+          }
+
+          if (format === "markdown" || format === "both") {
+            const markdown = generateMarkdown(result, repoPath);
+            process.stdout.write("\n--- TIER EXTRACTION (MARKDOWN) ---\n");
+            process.stdout.write(`${markdown}\n`);
+
+            const mdPath = resolve(out, "tier-extraction.md");
+            writeFileSync(mdPath, markdown);
+            process.stdout.write(`\n[Markdown saved to: ${mdPath}]\n`);
+          }
+
+          process.stdout.write("\n--- TIER SUMMARY ---\n");
+          process.stdout.write(`Task: ${options.tier}\n`);
+          process.stdout.write(`Selected Tier: ${tier}\n`);
+          process.stdout.write(`Estimated Tokens: ${totalTokens.toLocaleString()}\n`);
+          process.stdout.write(`Artifacts: ${artifacts.length}\n`);
+          for (const artifact of artifacts) {
+            process.stdout.write(`  - ${artifact.key}: ${artifact.estimatedTokens.toLocaleString()} tokens\n`);
+          }
+        }
+
+        process.stdout.write("done\n");
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  program
+    .command("trace-impact <symbol>")
+    .option("--graph <dir>", "graph directory", ".cortex/graph")
+    .option("--max-depth <n>", "maximum traversal depth", value => Number.parseInt(value, 10), 4)
+    .option("--min-confidence <n>", "minimum path confidence", value => Number.parseFloat(value), 0.1)
+    .option("--direction <mode>", "traversal direction: forward, reverse, or both", "forward")
+    .option("--strict", "refuse stale or dirty graph data", false)
+    .action((symbol, options) => {
+      try {
+        const graph = loadGraph(options.graph);
+        const result = traceImpact(graph, symbol, {
+          maxDepth: options.maxDepth,
+          minConfidence: options.minConfidence,
+          direction: options.direction,
+          strict: options.strict,
+        });
+
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+        if (result.errors.length > 0) {
+          process.exit(1);
+        }
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  program
+    .command("context <task>")
+    .description("Build a capability-gated context pack")
+    .option("--graph <dir>", "graph directory", ".cortex/graph")
+    .option("--capability <file>", "capability token JSON file")
+    .option("--out <file>", "context pack output file", ".cortex/context/ctx.json")
+    .option("--actor <actor>", "actor id; defaults to token actor")
+    .option("--audit-log <file>", "authorization audit log path")
+    .option("--memory <dir>", "approved memory directory")
+    .action((task, options) => {
+      try {
+        const pack = buildContextPack({
+          task,
+          graphDir: options.graph,
+          capabilityPath: options.capability,
+          out: options.out,
+          actor: options.actor,
+          auditLog: options.auditLog,
+          memoryDir: options.memory,
+        });
+
+        process.stdout.write(`${JSON.stringify(pack, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  program
+    .command("propose <task>")
+    .description("Create an evidence-first proposal skeleton")
+    .requiredOption("--target <symbol>", "target graph symbol id")
+    .option("--graph <dir>", "graph directory", ".cortex/graph")
+    .option("--capability <file>", "capability token JSON file")
+    .option("--out <file>", "proposal output file")
+    .option("--out-dir <dir>", "proposal directory root")
+    .option("--actor <actor>", "actor id; defaults to token actor")
+    .option("--max-depth <n>", "maximum trace-impact traversal depth", value => Number.parseInt(value, 10), 4)
+    .option("--min-confidence <n>", "minimum path confidence", value => Number.parseFloat(value), 0.1)
+    .option("--direction <mode>", "trace-impact traversal direction: forward, reverse, or both", "both")
+    .action((task, options) => {
+      try {
+        const proposal = createProposalSkeleton({
+          task,
+          target: options.target,
+          graphDir: options.graph,
+          capabilityPath: options.capability,
+          out: options.out,
+          outDir: options.outDir,
+          actor: options.actor,
+          maxDepth: options.maxDepth,
+          minConfidence: options.minConfidence,
+          direction: options.direction,
+        });
+
+        process.stdout.write(`${JSON.stringify(proposal, null, 2)}\n`);
+        if (proposal.type === "insufficient_evidence" || proposal.type === "policy_blocked") {
+          process.exitCode = 1;
+        }
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  const memory = program
+    .command("memory")
+    .description("Manage human-approved Cortex memory");
+
+  memory
+    .command("accept <proposalId>")
+    .option("--proposals <dir>", "proposal directory root", ".cortex/proposals")
+    .option("--memory <dir>", "approved memory directory", ".cortex/memory")
+    .action((proposalId, options) => {
+      try {
+        const result = acceptMemory({ proposalId, proposalsDir: options.proposals, memoryDir: options.memory });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  memory
+    .command("reject <proposalId>")
+    .option("--proposals <dir>", "proposal directory root", ".cortex/proposals")
+    .option("--memory <dir>", "approved memory directory", ".cortex/memory")
+    .action((proposalId, options) => {
+      try {
+        const result = rejectMemory({ proposalId, proposalsDir: options.proposals, memoryDir: options.memory });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  memory
+    .command("list")
+    .option("--memory <dir>", "approved memory directory", ".cortex/memory")
+    .action((options) => {
+      try {
+        const result = listMemory({ memoryDir: options.memory });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  return program;
+}
+
+export function runCli(argv = process.argv) {
+  createProgram().parse(argv);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  runCli();
+}

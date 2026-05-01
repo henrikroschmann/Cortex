@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Proposal Evidence Artifact",
+  "type": "object",
+  "required": [
+    "proposal_id",
+    "type",
+    "evidence",
+    "assumptions",
+    "trace_impact",
+    "denied_resources"
+  ],
+  "properties": {
+    "proposal_id": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": ["evidence_first_proposal", "insufficient_evidence", "policy_blocked"]
+    },
+    "evidence": {
+      "type": "array",
+      "items": { "$ref": "evidence.schema.json" }
+    },
+    "assumptions": {
+      "type": "array"
+    },
+    "trace_impact": {
+      "$ref": "trace-impact.schema.json"
+    },
+    "denied_resources": {
+      "type": "array",
+      "items": { "$ref": "authorization-decision.schema.json" }
+    }
+  },
+  "additionalProperties": false
+}

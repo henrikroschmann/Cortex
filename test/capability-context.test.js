@@ -44,7 +44,7 @@ function token(overrides = {}) {
     issued_by: "human:test",
     issued_at: "2026-05-01T00:00:00.000Z",
     expires_at: "2099-01-01T00:00:00.000Z",
-    grants: [{ operation: "read", resources: ["file:src/**", "symbol:*"] }],
+    grants: [{ operation: "read", resources: ["file:src/**", "symbol:*", "memory:*"] }],
     constraints: { denied_paths: ["**/secret.ts"] },
     verification_required: ["npm test"],
     human_approval_required: true,
@@ -69,6 +69,7 @@ test("context pack denies expired capability tokens", () => {
 
   assert.equal(pack.included.graph_nodes.length, 0);
   assert.ok(pack.excluded.outside_capability.every(item => item.reason === "capability token expired"));
+  assert.ok(pack.excluded.outside_capability.every(item => item.code === "capability_token_expired"));
 });
 
 test("context pack includes allowed resources and records denied paths in audit log", () => {
@@ -86,4 +87,7 @@ test("context pack includes allowed resources and records denied paths in audit 
   assert.equal(fs.existsSync(join(root, ".cortex", "context", "authorization-audit.jsonl")), true);
   assert.ok(pack.audit.some(entry => entry.allowed === true));
   assert.ok(pack.audit.some(entry => entry.allowed === false));
+  assert.ok(pack.audit.every(entry => entry.context_pack_id === pack.context_pack_id));
+  assert.ok(pack.audit.every(entry => entry.code));
+  assert.ok(pack.included.artifacts.every(entry => entry.access === "available_if_authorized"));
 });

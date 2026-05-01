@@ -86,27 +86,27 @@ export function loadCapabilityToken(filePath) {
 
 export function validateCapabilityToken(token, clock = Date) {
   if (!token || typeof token !== "object") {
-    return { valid: false, reason: "missing capability token" };
+    return { valid: false, code: "missing_capability_token", reason: "missing capability token" };
   }
 
   for (const field of ["token_id", "actor", "issued_by", "issued_at", "expires_at", "grants"]) {
     if (token[field] === undefined || token[field] === null) {
-      return { valid: false, reason: `capability token missing ${field}` };
+      return { valid: false, code: "capability_token_missing_field", reason: `capability token missing ${field}` };
     }
   }
 
   if (!Array.isArray(token.grants)) {
-    return { valid: false, reason: "capability token grants must be an array" };
+    return { valid: false, code: "capability_token_invalid_grants", reason: "capability token grants must be an array" };
   }
 
   const expiresAt = parseTime(token.expires_at);
-  if (!expiresAt) return { valid: false, reason: "capability token expires_at is invalid" };
-  if (expiresAt <= nowMs(clock)) return { valid: false, reason: "capability token expired" };
+  if (!expiresAt) return { valid: false, code: "capability_token_invalid_expiry", reason: "capability token expires_at is invalid" };
+  if (expiresAt <= nowMs(clock)) return { valid: false, code: "capability_token_expired", reason: "capability token expired" };
 
   const issuedAt = parseTime(token.issued_at);
-  if (!issuedAt) return { valid: false, reason: "capability token issued_at is invalid" };
+  if (!issuedAt) return { valid: false, code: "capability_token_invalid_issued_at", reason: "capability token issued_at is invalid" };
 
-  return { valid: true, reason: "valid capability token" };
+  return { valid: true, code: "capability_token_valid", reason: "valid capability token" };
 }
 
 export function createCapabilityAuthorizer({ clock = Date } = {}) {
@@ -114,17 +114,17 @@ export function createCapabilityAuthorizer({ clock = Date } = {}) {
     authorize({ actor, operation, resource, token, invocation = {} } = {}) {
       const tokenValidation = validateCapabilityToken(token, clock);
       if (!tokenValidation.valid) {
-        return { allowed: false, reason: tokenValidation.reason };
+        return { allowed: false, code: tokenValidation.code, reason: tokenValidation.reason };
       }
 
       if (actor && token.actor !== actor) {
-        return { allowed: false, reason: "capability token actor mismatch" };
+        return { allowed: false, code: "capability_token_actor_mismatch", reason: "capability token actor mismatch" };
       }
 
       const candidates = resourceCandidates(resource, invocation);
       for (const deniedPattern of deniedPathPatterns(token)) {
         if (matchesPattern(deniedPattern, candidates)) {
-          return { allowed: false, reason: "resource denied by policy" };
+          return { allowed: false, code: "resource_denied_by_policy", reason: "resource denied by policy" };
         }
       }
 
@@ -135,10 +135,10 @@ export function createCapabilityAuthorizer({ clock = Date } = {}) {
       ));
 
       if (!grant) {
-        return { allowed: false, reason: "resource outside capability" };
+        return { allowed: false, code: "resource_outside_capability", reason: "resource outside capability" };
       }
 
-      return { allowed: true, reason: "authorized by capability token" };
+      return { allowed: true, code: "authorized_by_capability_token", reason: "authorized by capability token" };
     },
   };
 }

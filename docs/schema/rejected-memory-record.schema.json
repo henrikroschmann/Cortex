@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Rejected Memory Record",
+  "type": "object",
+  "required": [
+    "proposal_id",
+    "rejected_at",
+    "decision",
+    "reason",
+    "source_request"
+  ],
+  "properties": {
+    "proposal_id": {
+      "type": "string"
+    },
+    "rejected_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "decision": {
+      "type": ["string", "null"]
+    },
+    "reason": {
+      "type": "string"
+    },
+    "source_request": {
+      "$ref": "proposal-request.schema.json"
+    }
+  },
+  "additionalProperties": false
+}

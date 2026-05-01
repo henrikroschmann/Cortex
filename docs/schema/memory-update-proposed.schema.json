@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Proposed Memory Update",
+  "type": "object",
+  "required": [
+    "proposal_id",
+    "status",
+    "durable",
+    "entries"
+  ],
+  "properties": {
+    "proposal_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["proposed"]
+    },
+    "durable": {
+      "type": "boolean",
+      "enum": [false]
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "scope", "claim", "source_proposal"],
+        "properties": {
+          "id": { "type": "string" },
+          "type": { "type": "string" },
+          "scope": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "claim": { "type": "string" },
+          "source_proposal": { "type": "string" },
+          "verification": {
+            "type": ["string", "array", "null"],
+            "items": { "type": "string" }
+          },
+          "confidence": {
+            "type": "string",
+            "enum": ["low", "medium", "high"]
+          },
+          "review_after": {
+            "type": ["string", "null"]
+          },
+          "invalidates_when": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

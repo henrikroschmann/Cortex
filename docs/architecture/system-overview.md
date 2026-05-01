@@ -61,7 +61,7 @@ flowchart LR
 
 Implemented:
 
-- left side of the diagram through graph, trace-impact, context tiers, capability-gated context packs, evidence-first proposal skeletons, and helper modules.
+- left side of the diagram through graph, trace-impact, context tiers, capability-gated context packs, evidence-first proposal lifecycle artifacts, approved-memory preview commands, and helper modules.
 
 Target:
 

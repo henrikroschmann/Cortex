@@ -19,7 +19,8 @@
       "type": "string"
     },
     "scope": {
-      "type": "string"
+      "type": "array",
+      "items": { "type": "string" }
     },
     "claim": {
       "type": "string"
@@ -31,29 +32,27 @@
       "type": "string"
     },
     "verification": {
-      "type": "string"
+      "type": ["string", "array", "null"],
+      "items": { "type": "string" }
     },
     "confidence": {
       "type": "string",
-      "enum": [
-        "low",
-        "medium",
-        "high"
-      ]
+      "enum": ["low", "medium", "high"]
     },
     "created_at": {
       "type": "string",
       "format": "date-time"
     },
     "review_after": {
+      "type": ["string", "null"]
+    },
+    "review_state": {
       "type": "string",
-      "format": "date"
+      "enum": ["not_scheduled", "invalid_review_after", "review_due", "current"]
     },
     "invalidates_when": {
       "type": "array",
-      "items": {
-        "type": "string"
-      }
+      "items": { "type": "string" }
     }
   },
   "additionalProperties": false

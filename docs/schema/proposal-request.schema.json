@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Proposal Request Artifact",
+  "type": "object",
+  "required": [
+    "proposal_id",
+    "task",
+    "target",
+    "actor",
+    "capability_token",
+    "generated_at"
+  ],
+  "properties": {
+    "proposal_id": {
+      "type": "string"
+    },
+    "task": {
+      "type": "string"
+    },
+    "target": {
+      "type": "string"
+    },
+    "actor": {
+      "type": ["string", "null"]
+    },
+    "capability_token": {
+      "type": ["string", "null"]
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": false
+}

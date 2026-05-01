@@ -1,5 +1,50 @@
 # Changelog
 
+## 2026-05-01 — v0.1.1 package metadata release
+
+### Changed
+
+- Bumped package metadata from `0.0.6` to `0.1.1`.
+- Updated package lock metadata to `0.1.1`.
+- Updated current boundary documentation from workspace-preview wording to v0.1.1 release wording.
+- Fixed the `trace-impact` npm script to call the CLI entrypoint after the package root became import-safe.
+
+## 2026-05-01 — v0.1.1 preview runtime implementation
+
+### Implemented
+
+- Split CLI execution from package root imports:
+  - `src/cli.mjs` owns Commander setup and parsing.
+  - `src/index.mjs` is now an import-safe ESM library entrypoint.
+- Made root package exports ESM-only until a real CJS build exists.
+- Added package import tests for root, `./core`, and `./tools` exports.
+- Added analyzer smoke mode:
+  - `cortex analyze <repo> --no-install --skip-repomix`
+  - writes placeholder RepoMix artifacts for offline/test runs.
+- Added a TypeScript fixture and full analyze smoke test that validates core artifacts, graph artifacts, manifest tiers, and graph validity.
+- Added stable capability authorization codes while preserving readable denial reasons.
+- Added proposal authorization checks for `trace_impact` and `propose_patch`.
+- Marked context artifact references as `available_if_authorized`.
+- Added audit correlation ids to context authorization entries.
+- Added proposal lifecycle directory output with:
+  - `request.json`
+  - `context-pack.json`
+  - `evidence.json`
+  - `verification.json`
+  - `approval.json`
+  - `memory-update.proposed.json`
+- Added human-approved memory preview APIs and CLI commands:
+  - `cortex memory accept <proposal-id>`
+  - `cortex memory reject <proposal-id>`
+  - `cortex memory list`
+- Added scoped approved-memory inclusion in context packs.
+
+### Boundary
+
+Package version is now `0.1.1`.
+
+This implements the planned v0.0.7 through v0.1.1 preview surface, but Cortex is still not a complete autonomous agent runtime. Patch mutation enforcement, generated tool activation, production MCP integration, and full tool invocation enforcement remain target architecture.
+
 ## 2026-05-01 — v0.1.1 roadmap planning alignment
 
 ### Changed
@@ -18,7 +63,7 @@
 
 Cortex remains at package version `0.0.6`.
 
-The roadmap through `v0.1.1` is planning documentation. It does not claim that package/API integrity fixes, analyze pipeline smoke coverage, tightened capability enforcement, full proposal lifecycle, or human-approved durable memory are complete.
+This entry is superseded by the v0.1.1 preview runtime implementation entry above.
 
 ## 2026-05-01 — v0.0.6 capability context and proposal foundation
 

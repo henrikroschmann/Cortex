@@ -1,35 +1,41 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Cortex Approval Decision",
+  "title": "Cortex Approval Artifact",
   "type": "object",
   "required": [
-    "approval_id",
     "proposal_id",
+    "status",
     "decision",
     "decided_by",
     "decided_at"
   ],
   "properties": {
     "approval_id": {
-      "type": "string"
+      "type": ["string", "null"]
+    },
+    "decision_id": {
+      "type": ["string", "null"]
     },
     "proposal_id": {
       "type": "string"
     },
-    "decision": {
+    "status": {
       "type": "string",
-      "enum": [
-        "approved",
-        "rejected",
-        "needs_changes"
-      ]
+      "enum": ["pending", "approved", "rejected", "needs_changes"]
+    },
+    "decision": {
+      "type": ["string", "null"],
+      "enum": ["approved", "rejected", "needs_changes", null]
     },
     "decided_by": {
-      "type": "string"
+      "type": ["string", "null"]
     },
     "decided_at": {
-      "type": "string",
+      "type": ["string", "null"],
       "format": "date-time"
+    },
+    "notes": {
+      "type": "string"
     },
     "reason": {
       "type": "string"

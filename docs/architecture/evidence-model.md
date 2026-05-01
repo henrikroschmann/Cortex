@@ -61,6 +61,6 @@ When evidence is weak, Cortex must state that.
 }
 ```
 
-## First implementation target
+## Implemented preview
 
-Add a `--json` trace-impact output if not already present, then allow proposals to embed trace-impact results as evidence.
+Trace-impact already returns JSON from the CLI and runtime API. Proposal generation embeds trace-impact output as evidence and writes proposal evidence files when `--out-dir` is used.

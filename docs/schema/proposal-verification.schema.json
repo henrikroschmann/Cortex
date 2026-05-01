@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Proposal Verification Artifact",
+  "type": "object",
+  "required": [
+    "proposal_id",
+    "plan",
+    "constraints",
+    "status"
+  ],
+  "properties": {
+    "proposal_id": {
+      "type": "string"
+    },
+    "plan": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "constraints": {
+      "type": "object"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["not_run", "pass", "fail", "partial", "skipped"]
+    }
+  },
+  "additionalProperties": false
+}

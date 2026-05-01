@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Graph Manifest",
+  "type": "object",
+  "required": [
+    "version",
+    "commit",
+    "generatedAtUtc",
+    "dirty",
+    "dirtyNodes"
+  ],
+  "properties": {
+    "version": { "type": "string" },
+    "commit": { "type": "string" },
+    "generatedAtUtc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "dirty": { "type": "boolean" },
+    "dirtyNodes": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "additionalProperties": true
+}
