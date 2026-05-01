@@ -24,8 +24,13 @@ async function writeSkippedRepomixArtifact(filePath, repoPath, kind) {
   ].join("\n"));
 }
 
+function isRemoteRepo(repoPath) {
+  return /^(?:git\+)?(?:https?|ssh|git|file):\/\//i.test(repoPath)
+    || /^git@[^:]+:/i.test(repoPath);
+}
+
 async function resolveRepoPath(repoPath) {
-  if (/^https?:\/\//i.test(repoPath) || repoPath.endsWith(".git")) {
+  if (isRemoteRepo(repoPath)) {
     const tmpDir = await mkdtemp(join(tmpdir(), "cortex-"));
     await simpleGit().clone(repoPath, tmpDir, ["--depth", "1"]);
     return tmpDir;

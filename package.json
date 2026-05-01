@@ -17,6 +17,7 @@
   },
   "files": [
     "cli",
+    "examples",
     "src",
     "!src/tools/ast-csharp/obj",
     "!src/tools/ast-csharp/bin",

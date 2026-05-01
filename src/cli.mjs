@@ -75,14 +75,13 @@ export function createProgram() {
     .option("--skip-repomix", "skip RepoMix pack generation and write placeholder pack artifacts")
     .action(async (repoPath, options) => {
       const out = resolve(options.out);
-      const resolvedRepo = resolve(repoPath);
 
       try {
         if (!options.noInstall && !options.skipRepomix) {
           await ensureRepomix({ log: msg => process.stderr.write(msg + "\n") });
         }
 
-        await analyzeRepo(resolvedRepo, out, {
+        await analyzeRepo(repoPath, out, {
           stdio: "inherit",
           skipRepomix: options.skipRepomix === true,
           log: message => {

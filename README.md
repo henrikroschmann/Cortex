@@ -106,6 +106,13 @@ cortex memory reject <proposal-id> --proposals .cortex/proposals --memory .corte
 cortex memory list --memory .cortex/memory
 ```
 
+## Example Workflow
+
+Use the task service example to run the full v0.1.1 preview workflow end to end:
+
+- Example project: [examples/task-service](examples/task-service)
+- Playbook: [docs/playbooks/cortex-v0.1.1-preview.md](docs/playbooks/cortex-v0.1.1-preview.md)
+
 Trace impact from a known graph symbol:
 
 ```bash
