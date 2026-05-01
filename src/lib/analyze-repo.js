@@ -26,6 +26,8 @@ async function writeSkippedRepomixArtifact(filePath, repoPath, kind) {
 }
 
 function isRemoteRepo(repoPath) {
+  // Match actual remote protocols (http, https, ssh, git) and file:// URLs
+  // file:// URLs should be cloned to avoid polluting the original path
   return /^(?:git\+)?(?:https?|ssh|git|file):\/\//i.test(repoPath)
     || /^git@[^:]+:/i.test(repoPath);
 }
@@ -33,8 +35,21 @@ function isRemoteRepo(repoPath) {
 async function resolveRepoPath(repoPath) {
   if (isRemoteRepo(repoPath)) {
     const tmpDir = await mkdtemp(join(tmpdir(), "cortex-"));
-    await simpleGit().clone(repoPath, tmpDir, ["--depth", "1"]);
-    return tmpDir;
+    try {
+      // Use --depth 1 for shallow clone, but allow fallback for file:// URLs
+      await simpleGit().clone(repoPath, tmpDir, ["--depth", "1"]);
+      return tmpDir;
+    } catch (cloneError) {
+      // If clone fails (e.g., shallow clone not supported for file:// URLs),
+      // fall back to full clone without depth limit
+      try {
+        await simpleGit().clone(repoPath, tmpDir);
+        return tmpDir;
+      } catch (fullCloneError) {
+        // If all cloning fails, return original path as fallback
+        return repoPath;
+      }
+    }
   }
 
   return resolve(repoPath);
