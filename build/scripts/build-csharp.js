@@ -11,9 +11,16 @@ const RID_MAP = {
 };
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const rid = RID_MAP[process.platform]?.[process.arch];
+
+// Use provided RID or detect from current platform
+let rid = process.argv[2];
+if (!rid) {
+  rid = RID_MAP[process.platform]?.[process.arch];
+}
+
 if (!rid) {
   console.error(`Unsupported platform/architecture: ${process.platform}/${process.arch}`);
+  console.error("Please provide a target RID as an argument (e.g. win-x64, linux-x64, osx-x64)");
   process.exit(1);
 }
 

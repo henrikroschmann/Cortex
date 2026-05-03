@@ -1,8 +1,15 @@
 {
-  "name": "@cortex/cortex",
-  "version": "0.1.2",
+  "name": "@henrikroschmann/cortex",
+  "version": "0.1.3",
   "type": "module",
   "private": false,
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/henrikroschmann/Cortex.git"
+  },
   "engines": {
     "node": ">=18.0.0"
   },

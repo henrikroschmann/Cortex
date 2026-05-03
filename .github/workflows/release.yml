@@ -48,22 +48,15 @@ jobs:
         run: npm ci
 
       - name: Build C# tool
-        run: npm run build
+        run: node build/scripts/build-csharp.js ${{ matrix.rid }}
 
       - name: Prepare Release Artifacts
         shell: bash
         run: |
-          # Create a clean distribution directory
           mkdir -p dist-release/cortex
-          
-          # Copy core files
           cp -r cli src package.json package-lock.json README.md dist-release/cortex/
-          
-          # Install production dependencies only
           cd dist-release/cortex
           npm ci --omit=dev
-          
-          # Create launcher scripts
           if [ "${{ matrix.os }}" = "windows-latest" ]; then
             echo '@ECHO OFF' > cortex.cmd
             echo 'node "%~dp0\cli\index.js" %*' >> cortex.cmd
@@ -93,10 +86,46 @@ EOF
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            cortex-${{ github.ref_name }}-${{ matrix.suffix }}.tar.gz
-            cortex-${{ github.ref_name }}-${{ matrix.suffix }}.zip
+            cortex-${{ github.ref_name }}-${{ matrix.suffix }}.*
           generate_release_notes: true
           draft: false
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish-npm:
+    name: Publish to GitHub Packages
+    needs: build-and-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@henrikroschmann'
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build All RIDs for npm package
+        run: |
+          node build/scripts/build-csharp.js linux-x64
+          node build/scripts/build-csharp.js win-x64
+          node build/scripts/build-csharp.js osx-x64
+
+      - name: Build and Publish
+        run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
