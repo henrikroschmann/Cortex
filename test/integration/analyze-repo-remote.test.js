@@ -9,14 +9,18 @@ import { pathToFileURL } from "node:url";
 import { resolveRepoPath } from "../../src/lib/analyze-repo.js";
 
 function run(command, args, options = {}) {
-  return spawnSync(command, args, {
+  const result = spawnSync(command, args, {
     encoding: "utf8",
     ...options,
   });
+  if (result.status !== 0) {
+    throw new Error(`Command failed: ${command} ${args.join(" ")}\n${result.stderr}`);
+  }
+  return result;
 }
 
 test("resolveRepoPath supports remote repository URLs", async () => {
-  const gitVersion = run("git", ["--version"]);
+  const gitVersion = spawnSync("git", ["--version"]);
   if (gitVersion.status !== 0) {
     test.skip("git is required for this test");
     return;
@@ -24,6 +28,8 @@ test("resolveRepoPath supports remote repository URLs", async () => {
 
   const repoRoot = mkdtempSync(join(tmpdir(), "cortex-remote-repo-"));
   run("git", ["init", repoRoot]);
+  run("git", ["-C", repoRoot, "config", "user.email", "test@example.com"]);
+  run("git", ["-C", repoRoot, "config", "user.name", "Test User"]);
   writeFileSync(join(repoRoot, "README.md"), "# Cortex remote repo test\n");
   run("git", ["-C", repoRoot, "add", "README.md"]);
   run("git", ["-C", repoRoot, "commit", "-m", "Initial commit"]);
