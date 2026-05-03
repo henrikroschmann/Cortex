@@ -68,12 +68,12 @@ test("package file allowlist excludes non-runtime docs", () => {
 });
 
 test("root package import exposes library APIs without running CLI", { skip: !fs.existsSync("node_modules/execa") }, async () => {
-  const root = await import("@cortex/cortex");
+  const root = await import("@henrikroschmann/cortex");
   assert.equal([typeof root.analyzeRepo, typeof root.buildContextPack, typeof root.createProposalSkeleton].join(","), "function,function,function");
 });
 
 test("core and tools package exports are importable", { skip: !fs.existsSync("node_modules/execa") }, async () => {
-  const core = await import("@cortex/cortex/core");
-  const tools = await import("@cortex/cortex/tools");
+  const core = await import("@henrikroschmann/cortex/core");
+  const tools = await import("@henrikroschmann/cortex/tools");
   assert.equal([typeof core.buildContextPack, typeof core.createProposalSkeleton, typeof core.buildTaskEnvelope, typeof core.listSkills, typeof tools.traceImpact].join(","), "function,function,function,function,function");
 });

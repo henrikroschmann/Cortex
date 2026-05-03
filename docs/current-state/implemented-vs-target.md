@@ -1,6 +1,6 @@
 # Implemented vs Target Architecture
 
-Runtime source of truth: package `@cortex/cortex` v0.1.1, `src/cli.mjs`, `src/index.mjs`, `src/core`, `src/tools`, and tests under `test/`.
+Runtime source of truth: package `@henrikroschmann/cortex` v0.1.1, `src/cli.mjs`, `src/index.mjs`, `src/core`, `src/tools`, and tests under `test/`.
 
 ## Implemented
 

@@ -2,7 +2,7 @@
 
 ## Summary
 
-As of `@cortex/cortex` v0.1.1, Cortex is a portable repository intelligence generator with a preview capability, proposal, skill-routing, and human-approved memory surface.
+As of `@henrikroschmann/cortex` v0.1.1, Cortex is a portable repository intelligence generator with a preview capability, proposal, skill-routing, and human-approved memory surface.
 
 It implements the repository intelligence foundation:
 
@@ -20,15 +20,15 @@ It should not be described as a complete capability-oriented control plane, auto
 
 ## Package Metadata
 
-- Package name: `@cortex/cortex`
+- Package name: `@henrikroschmann/cortex`
 - Package version: `0.1.1`
 - Runtime target: Node.js `>=18.0.0`
 - CLI binary: `cortex`
 - Package exports:
-  - `@cortex/cortex`
-  - `@cortex/cortex/lib`
-  - `@cortex/cortex/core`
-  - `@cortex/cortex/tools`
+  - `@henrikroschmann/cortex`
+  - `@henrikroschmann/cortex/lib`
+  - `@henrikroschmann/cortex/core`
+  - `@henrikroschmann/cortex/tools`
 
 ## Current CLI Commands
 

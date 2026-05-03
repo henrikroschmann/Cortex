@@ -75,7 +75,7 @@ Or, if installed via NPM:
   "mcpServers": {
     "cortex": {
       "command": "npx",
-      "args": ["-y", "@cortex/cortex", "mcp"]
+      "args": ["-y", "@henrikroschmann/cortex", "mcp"]
     }
   }
 }

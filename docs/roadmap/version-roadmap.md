@@ -2,7 +2,7 @@
 
 Current package baseline:
 
-- Package: `@cortex/cortex`
+- Package: `@henrikroschmann/cortex`
 - Current version: `0.1.1`
 - Current runtime surface: analyzer, graph, normalized architecture facts, trace-impact, capability-gated context packs, evidence-first proposal lifecycle artifacts, skill routing, detector-backed compliance preview, feature planning preview, service blueprint preview, and human-approved memory preview commands.
 

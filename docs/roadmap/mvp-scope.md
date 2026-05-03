@@ -2,7 +2,7 @@
 
 ## Current Baseline
 
-As of `@cortex/cortex` v0.1.1, the MVP repository intelligence foundation exists:
+As of `@henrikroschmann/cortex` v0.1.1, the MVP repository intelligence foundation exists:
 
 - analyzer CLI,
 - artifact generation,

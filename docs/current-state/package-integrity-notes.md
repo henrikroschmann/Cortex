@@ -6,7 +6,7 @@ Implemented for the current package surface; additional supply-chain hardening i
 
 ## Current Runtime Evidence
 
-- Package name and version are declared in `package.json`: `@cortex/cortex` v0.1.1.
+- Package name and version are declared in `package.json`: `@henrikroschmann/cortex` v0.1.1.
 - CLI binary is declared as `cortex -> cli/index.js`.
 - Package exports are declared for:
   - `.`
@@ -18,7 +18,7 @@ Implemented for the current package surface; additional supply-chain hardening i
   - CLI help starts when dependencies are installed,
   - `npm pack --dry-run` succeeds,
   - root package import exposes library APIs without running the CLI,
-  - `@cortex/cortex/core` and `@cortex/cortex/tools` are importable.
+  - `@henrikroschmann/cortex/core` and `@henrikroschmann/cortex/tools` are importable.
 
 ## Current Boundary
 

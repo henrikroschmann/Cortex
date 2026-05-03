@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Re-aligned documentation with the current `@cortex/cortex` v0.1.1 runtime boundary.
+- Re-aligned documentation with the current `@henrikroschmann/cortex` v0.1.1 runtime boundary.
 - Rewrote current-state docs around implemented, partially implemented, and planned capabilities.
 - Rebuilt architecture docs to describe the staged system from repository analyzer through target tool generation.
 - Updated ADR statuses for capability control plane, human-approved memory, evidence-first proposals, and spec-first tool generation.
@@ -122,7 +122,7 @@ It is not yet a complete capability-oriented agent runtime.
 - Reframed Cortex from a purely conceptual control plane into a staged system:
   - current: portable repository intelligence generator,
   - target: capability-oriented control plane.
-- Added explicit runtime boundary for `@cortex/cortex` v0.0.3.
+- Added explicit runtime boundary for `@henrikroschmann/cortex` v0.0.3.
 - Added implemented-vs-target architecture mapping.
 - Added package integrity notes for missing/possibly mismatched package paths.
 - Updated roadmap to start with analyzer/package hardening before capability runtime work.

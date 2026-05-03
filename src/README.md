@@ -1,11 +1,11 @@
-# @cortex/cortex
+# @henrikroschmann/cortex
 
 Portable repo intelligence generator for AI-assisted development.
 
 ## Installation
 
 ```bash
-npm install -g @cortex/cortex
+npm install -g @henrikroschmann/cortex
 ```
 
 ## CLI Usage
@@ -21,7 +21,7 @@ cortex analyze <repoPath> -o <outputDir>
 ## API Usage
 
 ```javascript
-import { analyzeRepo, buildContextPack, createProposalSkeleton } from "@cortex/cortex";
+import { analyzeRepo, buildContextPack, createProposalSkeleton } from "@henrikroschmann/cortex";
 
 await analyzeRepo("/path/to/repo", "./output", {
   stdio: "inherit",

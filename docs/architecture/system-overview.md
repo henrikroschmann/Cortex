@@ -6,7 +6,7 @@ Partially implemented.
 
 ## Current Runtime Flow
 
-As of `@cortex/cortex` v0.1.1, the implemented runtime flow is:
+As of `@henrikroschmann/cortex` v0.1.1, the implemented runtime flow is:
 
 ```txt
 repository analyzer
