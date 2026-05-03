@@ -1,4 +1,12 @@
 import { createHash } from "crypto";
+import {
+  csharpMemberId,
+  csharpTypeId,
+  endpointNodeId,
+  eventNodeId,
+  fileNodeId,
+  tsSymbolId,
+} from "./graph/identity.js";
 
 function hash(value) {
   return createHash("sha256").update(String(value || "")).digest("hex").slice(0, 12);
@@ -20,6 +28,7 @@ function evidenceTextForFact(fact) {
     || fact.config?.key
     || fact.featureFlag?.key
     || fact.dataEntity?.property
+    || fact.evidenceText
     || fact.name
     || "";
 }
@@ -52,18 +61,44 @@ function objectForFact(fact, type) {
   return fact.name;
 }
 
+function runtimeObjectForFact(fact, type, object) {
+  if (type === "api.endpoint") return endpointNodeId(fact.route?.method, fact.route?.path || object);
+  if (type === "event.publish" || type === "event.subscribe") return eventNodeId(object);
+  return String(object || "unknown");
+}
+
+function subjectForFact(fact, type) {
+  if (fact.subjectSymbolId) return fact.subjectSymbolId;
+  if (fact.subject) return fact.subject;
+
+  const target = fact.route?.target || fact.event?.sourceMember || fact.sourceMember;
+  if (fact.language === "typescript" && (fact.route?.handler || target)) {
+    return tsSymbolId(fact.file, fact.route?.handler || target);
+  }
+
+  if (fact.language === "csharp" && fact.namespace && fact.typeName) {
+    const typeId = csharpTypeId(fact.namespace, fact.typeName);
+    if (target && target !== fact.typeName) return csharpMemberId(typeId, target);
+    return typeId;
+  }
+
+  return fileNodeId(fact.file);
+}
+
 function normalizeLegacyFact(fact) {
   const type = factTypeForLegacyKind(fact.kind);
   if (!type) return null;
 
   const object = objectForFact(fact, type);
+  const subject = subjectForFact(fact, type);
   const line = fact.line ?? fact.provenance?.line ?? fact.location?.startLine ?? null;
   const extractor = fact.provenance?.detector || fact.detector || "facts";
   return {
     id: `fact:${type}:${hash(`${fact.file}:${object}:${extractor}:${line ?? ""}`)}`,
     type,
-    subject: `file:${idPart(fact.file)}`,
+    subject,
     object: String(object || "unknown"),
+    displayName: String(object || "unknown"),
     file: fact.file,
     line,
     span: fact.span || null,
@@ -73,11 +108,22 @@ function normalizeLegacyFact(fact) {
     reason: fact.provenance?.reason || `Legacy fact "${fact.kind}" normalized into architecture fact.`,
     attributes: {
       legacyKind: fact.kind,
+      runtimeObject: String(object || "unknown"),
+      runtimeEntityId: runtimeObjectForFact(fact, type, object),
+      subjectKind: subject.startsWith("file:") ? "file" : "symbol",
       route: fact.route || null,
       event: fact.event || null,
       config: fact.config || null,
       featureFlag: fact.featureFlag || null,
       dataEntity: fact.dataEntity || null,
+      auth: /auth|authorize|jwt|oauth|permission/i.test(JSON.stringify(fact)),
+      tenantId: /tenantid|tenant_id/i.test(JSON.stringify(fact)),
+      hasExpiry: /expiry|expires|cleanup|sunset|\d{4}-\d{2}-\d{2}/i.test(JSON.stringify(fact)),
+      hasTimeout: /timeout|deadline|retry/i.test(JSON.stringify(fact)),
+      hasTransaction: /transaction|unitofwork|savechanges|commit/i.test(JSON.stringify(fact)),
+      hasHandler: /handler|processor|consumer/i.test(JSON.stringify(fact)),
+      noOutbox: factTypeForLegacyKind(fact.kind) === "event.publish" && !/outbox/i.test(JSON.stringify(fact)),
+      noIdempotency: factTypeForLegacyKind(fact.kind) === "event.subscribe" && !/idempot|dedup|inbox|processed/i.test(JSON.stringify(fact)),
     },
   };
 }

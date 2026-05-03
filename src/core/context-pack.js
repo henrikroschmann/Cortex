@@ -153,6 +153,9 @@ export function buildContextPack({
     token,
     actor: effectiveActor,
   });
+  const memoryWarnings = memory.excluded
+    .filter(item => item.code === "memory_stale")
+    .map(item => ({ id: item.id, reason: item.reason }));
 
   const pack = {
     context_pack_id: contextPackId,
@@ -169,6 +172,7 @@ export function buildContextPack({
       tests: files.filter(file => /(^|[./\\])test|spec/i.test(file)),
       rules: [],
       memory: memory.included,
+      memory_warnings: memoryWarnings,
     },
     excluded: {
       ...excluded,

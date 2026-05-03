@@ -27,28 +27,30 @@ Runtime source of truth: package `@cortex/cortex` v0.1.1, `src/cli.mjs`, `src/in
 
 | Capability | Current boundary |
 |---|---|
-| Capability-oriented control plane | Context read and proposal operation checks exist. Universal tool, patch, shell, MCP, and generated tool enforcement is not implemented. |
+| Capability-oriented control plane | Context read, proposal operation, verification, memory write, and patch validation checks exist. Universal tool, shell, MCP, generated tool, and patch apply enforcement is not implemented. |
 | Evidence-first proposals | `cortex propose` creates skeletons, evidence, assumptions, trace-impact, policy context, and proposal directories. It does not create or apply patches. |
 | Proposal lifecycle | Request, context, evidence, verification-plan, approval, and memory-update files are generated. Scope approval, verification execution, plan approval, rejection, and memory acceptance are lifecycle-gated. Review-system routing and merge gates are not implemented. |
 | Human-approved memory | `memory accept/reject/list/invalidate/review` can persist JSONL records after lifecycle approval and passing verification. This is still a file-backed preview, not a hardened memory service. |
-| Scoped memory in context packs | Approved memory can be included when scoped and authorized. Review/invalidation state is surfaced, but no background scheduler exists. |
+| Scoped memory in context packs | Approved memory can be included when scoped and authorized. Invalidated and refreshed stale memory is excluded with warnings. There is no background scheduler or memory service. |
 | Policy and verification | Policy context, verification execution, verification results, and capability gates exist for context, proposal, verification, and memory write paths. There is no production policy engine enforcing every tool or patch operation. |
 | Multi-language analysis | C# and JS/TS paths exist. Extraction quality depends on language/tool support and repository shape. |
 | Architecture facts v2 | `.cortex/graph/facts.json` normalizes architectural claims. It is now consumed by graph/compliance/feature/blueprint previews, but extractor coverage is still expanding. |
-| Detector-backed compliance | `cortex compliance check` supports detector metadata and a first detector registry. Markdown-only contracts still produce manual-review `unknown` results. |
-| Feature planning | `cortex feature plan` emits feature-plan artifacts from graph/facts/patterns/compliance, but does not apply code changes. |
+| Detector-backed compliance | `cortex compliance check` routes ADR/NFR detector IDs through the v2 detector registry. Markdown-only contracts still produce manual-review `unknown` results. |
+| Feature planning | `cortex feature plan` emits feature-plan artifacts from graph/facts/patterns/compliance and unified detector results, but does not apply code changes. |
 | Service blueprints | `cortex service blueprint` emits plan-only implementation sections and confidence; it does not scaffold code. |
+| Patch validation | `cortex patch validate` checks supplied diffs against proposal scope and capability constraints. Cortex still does not generate or apply patches. |
+| Evaluation harness | `cortex eval run` executes JSON golden task suites and reports pass/fail metrics. Suite coverage is still early. |
 
 ## Planned / Target Architecture
 
 - Production MCP server runtime.
 - End-to-end autonomous execution with bounded capabilities.
-- Patch mutation enforcement before proposed diffs reach review.
+- Patch generation and application after validated proposed diffs reach review.
 - Human approval workflow integrated with review systems.
 - Production-grade durable memory with review dates and invalidation.
 - Spec-first generated tool lifecycle with sandboxing, tests, approval, activation, and rollback.
 - Capability enforcement for every context read, tool invocation, shell command, mutation, generated tool, and memory write.
-- Evaluation harness and golden-task regression suite.
+- Larger golden-task regression suite with precision/recall benchmarks.
 - Runtime incident ingestion for logs, traces, metrics, payloads, and deployment metadata.
 
 ## Known Gaps
@@ -64,4 +66,4 @@ Runtime source of truth: package `@cortex/cortex` v0.1.1, `src/cli.mjs`, `src/in
 2. Add a CLI command that reports runtime capability coverage from code.
 3. Integrate proposal lifecycle with review systems and merge gates.
 4. Extend memory review from file-backed CLI reports to scheduled lifecycle management.
-5. Decide whether to restore or permanently replace the deleted deep analysis document.
+5. Expand golden eval suites across TS, C#, compliance, feature planning, and patch validation.

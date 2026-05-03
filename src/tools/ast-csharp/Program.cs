@@ -81,11 +81,37 @@ static IEnumerable<object> EventSignals(SyntaxTree tree, TypeDeclarationSyntax t
         )
             continue;
 
-        var firstArg = invocation.ArgumentList.Arguments.FirstOrDefault()?.Expression.ToString();
+        var firstArgExpression = invocation.ArgumentList.Arguments.FirstOrDefault()?.Expression;
+        var firstArg = firstArgExpression switch
+        {
+            ObjectCreationExpressionSyntax objectCreation => objectCreation.Type.ToString(),
+            ImplicitObjectCreationExpressionSyntax => invocationName,
+            _ => firstArgExpression?.ToString(),
+        };
+        var sourceMember = invocation.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
         yield return new
         {
             name = firstArg ?? invocationName,
             invocation = invocation.Expression.ToString(),
+            sourceMember = sourceMember?.Identifier.Text,
+            line = LineFor(tree, invocation),
+        };
+    }
+}
+
+static IEnumerable<object> InvocationSignals(SyntaxTree tree, TypeDeclarationSyntax type)
+{
+    foreach (var invocation in type.DescendantNodes().OfType<InvocationExpressionSyntax>())
+    {
+        var name = InvocationName(invocation);
+        if (string.IsNullOrWhiteSpace(name))
+            continue;
+
+        var sourceMember = invocation.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
+        yield return new
+        {
+            name,
+            sourceMember = sourceMember?.Identifier.Text,
             line = LineFor(tree, invocation),
         };
     }
@@ -184,12 +210,9 @@ rootCommand.SetHandler(
                             $"{c.Identifier.Text}({string.Join(", ", c.ParameterList.Parameters.Select(p => $"{p.Type} {p.Identifier.Text}"))})"
                         )
                         .ToArray(),
-                    invocations = t.DescendantNodes()
-                        .OfType<InvocationExpressionSyntax>()
-                        .Select(InvocationName)
-                        .Where(name => !string.IsNullOrWhiteSpace(name))
-                        .Distinct()
-                        .OrderBy(name => name)
+                    invocations = InvocationSignals(tree, t)
+                        .GroupBy(item => JsonSerializer.Serialize(item))
+                        .Select(group => group.First())
                         .ToArray(),
                     routes = RouteAttributes(tree, t)
                         .Concat(

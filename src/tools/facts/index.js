@@ -1,6 +1,7 @@
 import fsExtra from "fs-extra";
 const { existsSync, readJsonSync, ensureDirSync, writeJsonSync } = fsExtra;
 import { resolve, basename, dirname } from "path";
+import { csharpMemberId, csharpTypeId, tsSymbolId } from "../../core/graph/identity.js";
 
 function getArg(name) {
     const idx = process.argv.indexOf(name);
@@ -71,6 +72,8 @@ for (const [file, tsSig] of Object.entries(signatures.typescript || {})) {
             route,
             line: route.line,
             typed: true,
+            language: "typescript",
+            subjectSymbolId: route.handler ? tsSymbolId(file, route.handler) : null,
         });
     });
     if (detections.reactComponentFile) {
@@ -133,6 +136,8 @@ for (const [file, tsSig] of Object.entries(signatures.typescript || {})) {
             event: item,
             line: item.line,
             typed: true,
+            language: "typescript",
+            subjectSymbolId: item.sourceFunction ? tsSymbolId(file, item.sourceFunction) : null,
         });
     });
     (events.subscribes || []).forEach(item => {
@@ -140,6 +145,8 @@ for (const [file, tsSig] of Object.entries(signatures.typescript || {})) {
             event: item,
             line: item.line,
             typed: true,
+            language: "typescript",
+            subjectSymbolId: item.sourceFunction ? tsSymbolId(file, item.sourceFunction) : null,
         });
     });
     (config.configKeys || []).forEach(item => {
@@ -160,13 +167,20 @@ for (const [file, tsSig] of Object.entries(signatures.typescript || {})) {
 
 for (const [file, csharpSig] of Object.entries(signatures.csharp || {})) {
     const types = csharpSig.types || [];
+    const namespaceName = csharpSig.namespace || "";
 
     types.forEach(typeDecl => {
+        const typeId = csharpTypeId(namespaceName, typeDecl.name);
         (typeDecl.routes || []).forEach(route => {
+            const target = route.target && route.target !== typeDecl.name ? route.target : null;
             addFact(result, file, "api-endpoint", `${route.method || "ANY"} ${route.path || typeDecl.name}`, 0.92, "csharp-aspnet-route", "ASP.NET route attribute detected.", {
                 route: { ...route, controller: typeDecl.name },
                 line: route.line,
                 typed: true,
+                language: "csharp",
+                namespace: namespaceName,
+                typeName: typeDecl.name,
+                subjectSymbolId: target ? csharpMemberId(typeId, target) : typeId,
             });
         });
         if (hasNameMatch(typeDecl.name, ["controller"])) {
@@ -182,17 +196,27 @@ for (const [file, csharpSig] of Object.entries(signatures.csharp || {})) {
             addFact(result, file, "request-handler", typeDecl.name, 0.78, "csharp-middleware", "Middleware type indicates pipeline behavior.");
         }
         (typeDecl.events?.publishes || []).forEach(item => {
+            const sourceMember = item.sourceMember || null;
             addFact(result, file, "event-publisher", item.name, 0.8, "csharp-event-publish-call", "Publish-like invocation detected.", {
                 event: item,
                 line: item.line,
                 typed: true,
+                language: "csharp",
+                namespace: namespaceName,
+                typeName: typeDecl.name,
+                subjectSymbolId: sourceMember ? csharpMemberId(typeId, sourceMember) : typeId,
             });
         });
         (typeDecl.events?.subscribes || []).forEach(item => {
+            const sourceMember = item.sourceMember || null;
             addFact(result, file, "event-subscriber", item.name, 0.8, "csharp-event-subscribe-call", "Subscribe-like invocation detected.", {
                 event: item,
                 line: item.line,
                 typed: true,
+                language: "csharp",
+                namespace: namespaceName,
+                typeName: typeDecl.name,
+                subjectSymbolId: sourceMember ? csharpMemberId(typeId, sourceMember) : typeId,
             });
         });
         (typeDecl.config?.configKeys || []).forEach(item => {

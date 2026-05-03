@@ -18,6 +18,7 @@ export const NodeTypes = {
 
 export const EdgeTypes = {
   CALLS: "calls",
+  HTTP_HANDLES: "http-handles",
   HTTP_CALLS: "http-calls",
   PUBLISHES: "publishes",
   SUBSCRIBES: "subscribes",
@@ -48,6 +49,7 @@ export const EvidenceWeights = {
 
 export const EdgeTypeWeights = {
   [EdgeTypes.CALLS]: 1,
+  [EdgeTypes.HTTP_HANDLES]: 1,
   [EdgeTypes.HTTP_CALLS]: 1,
   [EdgeTypes.PUBLISHES]: 0.95,
   [EdgeTypes.SUBSCRIBES]: 0.95,
@@ -64,6 +66,7 @@ export const EdgeTypeWeights = {
 
 export const ImpactEdgeTypes = new Set([
   EdgeTypes.CALLS,
+  EdgeTypes.HTTP_HANDLES,
   EdgeTypes.HTTP_CALLS,
   EdgeTypes.PUBLISHES,
   EdgeTypes.SUBSCRIBES,

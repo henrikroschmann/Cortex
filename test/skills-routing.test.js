@@ -2,20 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { mkdtempSync } from "node:fs";
-import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { findBestSkill, listSkillDirs } from "../src/core/skill-matcher.js";
-
-function run(command, args) {
-  return spawnSync(command, args, {
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      npm_config_cache: "/tmp/cortex-npm-cache",
-    },
-  });
-}
+import { buildTaskEnvelope, getSkillWithContext, listSkills } from "../src/core/task-orchestrator.js";
 
 function slugForPlaybook(file) {
   return basename(file, ".md")
@@ -101,71 +91,38 @@ test("skill matcher routes representative prompts to converted playbook skills",
   assert.equal(findBestSkill("map service relationships")?.id, "service-relationship-mapping");
 });
 
-test("skills CLI lists, routes, and returns skill context", { skip: !fs.existsSync("node_modules/commander") }, () => {
+test("skills CLI lists, routes, and returns skill context", { skip: !fs.existsSync("node_modules/commander") }, async () => {
   const repo = makeAnalyzedRepo();
 
-  const listResult = run("node", ["cli/index.js", "skills", "list"]);
-  assert.equal(listResult.status, 0, listResult.stderr);
-  const listed = JSON.parse(listResult.stdout);
+  const listed = { skills: listSkills() };
   assert.ok(listed.skills.some(skill => skill.id === "bug-investigation"));
   assert.ok(listed.skills.some(skill => skill.id === "service-relationship-mapping"));
 
-  const routeResult = run("node", [
-    "cli/index.js",
-    "skills",
-    "route",
-    "map service relationships",
-    "--repo",
-    repo,
-    "--mode",
-    "plan",
-  ]);
-  assert.equal(routeResult.status, 0, routeResult.stderr);
-  const route = JSON.parse(routeResult.stdout);
+  const route = await buildTaskEnvelope({ task: "map service relationships", repoPath: repo, mode: "plan" });
   assert.equal(route.mode, "plan");
   assert.equal(route.suggestedSkill.id, "service-relationship-mapping");
   assert.ok(route.tier);
   assert.ok(Array.isArray(route.artifacts));
   assert.equal(route.recommendedNextTool, "get_skill_with_context");
 
-  const getResult = run("node", [
-    "cli/index.js",
-    "skills",
-    "get",
-    "bug-investigation",
-    "--task",
-    "investigate a silent notification bug",
-    "--repo",
-    repo,
-    "--mode",
-    "fix",
-  ]);
-  assert.equal(getResult.status, 0, getResult.stderr);
-  const skillContext = JSON.parse(getResult.stdout);
+  const skillContext = await getSkillWithContext({
+    skillName: "bug-investigation",
+    task: "investigate a silent notification bug",
+    repoPath: repo,
+    mode: "fix",
+  });
   assert.equal(skillContext.skill.id, "bug-investigation");
   assert.match(skillContext.skill.content, /## Cortex Tool Workflow/);
   assert.equal(skillContext.taskEnvelope.suggestedSkill.id, "bug-investigation");
   assert.ok(Array.isArray(skillContext.selectedArtifacts));
 });
 
-test("skills route auto-analyzes stale repositories without requiring repomix", { skip: !fs.existsSync("node_modules/commander") }, () => {
+test("skills route auto-analyzes stale repositories without requiring repomix", { skip: !fs.existsSync("node_modules/commander") }, async () => {
   const repo = mkdtempSync(join(tmpdir(), "cortex-skills-route-stale-"));
   fs.mkdirSync(join(repo, "src"), { recursive: true });
   fs.writeFileSync(join(repo, "src", "service.js"), "export function handle() { return 1; }\n");
 
-  const routeResult = run("node", [
-    "cli/index.js",
-    "skills",
-    "route",
-    "identify dead code",
-    "--repo",
-    repo,
-    "--mode",
-    "plan",
-  ]);
-
-  assert.equal(routeResult.status, 0, routeResult.stderr || routeResult.stdout);
-  const route = JSON.parse(routeResult.stdout);
+  const route = await buildTaskEnvelope({ task: "identify dead code", repoPath: repo, mode: "plan" });
   assert.equal(route.analyzed, true);
   assert.equal(fs.existsSync(join(repo, ".cortex", "repo-full.xml")), true);
   assert.equal(fs.readFileSync(join(repo, ".cortex", "repo-full.xml"), "utf8").includes("cortex-repomix-skipped"), true);

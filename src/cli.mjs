@@ -11,14 +11,17 @@ import { buildTaskEnvelope, getSkillWithContext, listSkills } from "./core/task-
 import { loadGraph } from "./core/graph/load-graph.js";
 import { buildContextPack } from "./core/context-pack.js";
 import { createProposalSkeleton } from "./core/proposal.js";
-import { acceptMemory, findScopedMemoryEntries, invalidateMemoryEntry, listMemory, rejectMemory, reviewMemory } from "./core/approved-memory.js";
+import { acceptMemory, findScopedMemoryEntries, invalidateMemoryEntry, listMemory, refreshMemory, rejectMemory, reviewMemory } from "./core/approved-memory.js";
 import { getCapabilitiesReport } from "./core/capabilities-report.js";
 import { checkArchitectureCompliance } from "./core/compliance.js";
 import { createFeaturePlan } from "./core/feature-plan.js";
 import { createServiceBlueprint, extractPatternPackage } from "./core/patterns.js";
 import { runDetectors, evaluateDetector, DETECTOR_REGISTRY, DETECTOR_CATEGORIES } from "./core/compliance-detectors-v2.js";
+import { validatePatch } from "./core/patch-validation.js";
+import { runEvaluationSuite } from "./core/eval-harness.js";
 import { traceImpact } from "./tools/trace-impact/index.js";
 import { getProposalStatus, readProposal, runProposalVerification, updateProposalApproval } from "./core/proposal.js";
+import { startUiServer } from "./core/ui/server.js";
 import fsExtra from "fs-extra";
 const { existsSync, readJsonSync, writeFileSync } = fsExtra;
 
@@ -78,6 +81,33 @@ export function createProgram() {
     .description("Report implemented, preview, and target runtime capabilities")
     .action(() => {
       process.stdout.write(`${JSON.stringify(getCapabilitiesReport(), null, 2)}\n`);
+    });
+
+  program
+    .command("ui [repoPath]")
+    .description("Serve a local read-only dashboard for Cortex artifacts")
+    .option("--graph <dir>", "graph directory; must stay inside <repo>/.cortex")
+    .option("--host <host>", "host to bind", "127.0.0.1")
+    .option("--port <port>", "port to bind", value => Number.parseInt(value, 10), 8787)
+    .option("--no-open", "do not open the dashboard in a browser")
+    .action(async (repoPath = ".", options) => {
+      try {
+        const result = await startUiServer({
+          repoPath,
+          graphDir: options.graph,
+          host: options.host,
+          port: options.port,
+          open: options.open,
+        });
+
+        process.stdout.write(`Cortex UI: ${result.url}\n`);
+        process.stdout.write(`Repository: ${result.repoPath}\n`);
+        process.stdout.write(`Artifacts: ${result.cortexDir}\n`);
+        process.stdout.write(`Graph: ${result.graphDir}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
     });
 
   program
@@ -536,6 +566,52 @@ export function createProgram() {
       }
     });
 
+  memory
+    .command("refresh")
+    .description("Refresh memory staleness against the current graph")
+    .option("--memory <dir>", "approved memory directory", ".cortex/memory")
+    .option("--graph <dir>", "graph directory", ".cortex/graph")
+    .action((options) => {
+      try {
+        const result = refreshMemory({ memoryDir: options.memory, graphDir: options.graph });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  const patch = program
+    .command("patch")
+    .description("Validate proposed patches before generation/apply workflows exist");
+
+  patch
+    .command("validate")
+    .description("Validate a diff against proposal scope and capability constraints")
+    .requiredOption("--proposal <id>", "proposal id")
+    .requiredOption("--diff <file>", "diff or patch file")
+    .option("--proposals <dir>", "proposal directory root", ".cortex/proposals")
+    .option("--capability <file>", "capability token JSON file")
+    .option("--actor <actor>", "actor id; defaults to token actor")
+    .option("--out <file>", "validation output file")
+    .action((options) => {
+      try {
+        const result = validatePatch({
+          proposalsDir: options.proposals,
+          proposalId: options.proposal,
+          diff: options.diff,
+          capabilityPath: options.capability,
+          actor: options.actor,
+          out: options.out,
+        });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+        if (result.status === "blocked") process.exitCode = 1;
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
   const compliance = program
     .command("compliance")
     .description("Parse architecture contracts and check repository compliance");
@@ -706,6 +782,25 @@ export function createProgram() {
           out: options.out,
         });
         process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  const evalCommand = program
+    .command("eval")
+    .description("Run golden Cortex evaluation suites");
+
+  evalCommand
+    .command("run")
+    .requiredOption("--suite <dir>", "evaluation suite directory")
+    .option("--out <file>", "evaluation result output", ".cortex/eval/results.json")
+    .action((options) => {
+      try {
+        const result = runEvaluationSuite({ suiteDir: options.suite, out: options.out });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+        if (result.summary.failed > 0) process.exitCode = 1;
       } catch (err) {
         process.stderr.write(`ERROR ${err.message}\n`);
         process.exit(1);

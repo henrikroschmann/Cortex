@@ -86,3 +86,51 @@ test("generateGraph adds low-confidence C# call edges from syntactic invocations
   assert.equal(calls[0].to, "csharp:App.Service.Helper");
   assert.equal(calls[0].confidence, 0.55);
 });
+
+test("generateGraph binds C# endpoint facts to handler symbols", () => {
+  const graph = generateGraph({
+    signatures: {
+      csharp: {
+        "src/ItemsController.cs": {
+          namespace: "App.Api",
+          types: [
+            {
+              name: "ItemsController",
+              kind: "class",
+              members: ["IActionResult Complete(string id)"],
+              constructors: [],
+              invocations: [],
+            },
+          ],
+        },
+      },
+      typescript: {},
+    },
+    facts: {
+      byFile: {
+        "src/ItemsController.cs": [
+          {
+            file: "src/ItemsController.cs",
+            kind: "api-endpoint",
+            name: "POST /items/{id}/complete",
+            confidence: 0.92,
+            route: { method: "POST", path: "/items/{id}/complete", target: "Complete", line: 12 },
+            line: 12,
+            language: "csharp",
+            namespace: "App.Api",
+            typeName: "ItemsController",
+            subjectSymbolId: "csharp:App.Api.ItemsController.Complete",
+            provenance: { file: "src/ItemsController.cs", detector: "csharp-aspnet-route", reason: "route", confidence: 0.92, line: 12 },
+          },
+        ],
+      },
+    },
+    relations: { relations: [] },
+  });
+
+  assert.ok(graph.edges.some(edge =>
+    edge.type === "http-handles"
+    && edge.from === "csharp:App.Api.ItemsController.Complete"
+    && edge.to === "endpoint:POST /items/{id}/complete"
+  ));
+});

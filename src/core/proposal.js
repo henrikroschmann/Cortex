@@ -282,7 +282,7 @@ function blockedVerificationResult({ proposalId, files, reason, code = "verifica
 }
 
 function runVerificationCommand(command, repoPath, timeoutMs = 120000) {
-  const result = spawnSync(command, {
+  const result = spawnSync(command, [], {
     cwd: resolve(repoPath),
     shell: true,
     encoding: "utf8",
@@ -358,7 +358,7 @@ function runProposalVerification({ proposalsDir = ".cortex/proposals", proposalI
   }
 
   const commandResults = verification.plan.map(command => runVerificationCommand(command, repoPath, timeoutMs));
-  const failedCount = commandResults.filter(r => r.status !== 0 || r.error).length;
+  const failedCount = commandResults.filter(r => r.status !== 0 || (r.status === null && r.error)).length;
   const status = failedCount === 0 ? "pass" : "fail";
 
   const resultSummary = {

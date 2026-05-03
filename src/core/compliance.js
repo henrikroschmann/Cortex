@@ -1,6 +1,7 @@
 import fsExtra from "fs-extra";
 const { ensureDirSync, existsSync, readdirSync, readFileSync, readJsonSync, writeJsonSync } = fsExtra;
 import { basename, dirname, join, resolve } from "path";
+import { DETECTOR_REGISTRY, evaluateDetector } from "./compliance-detectors-v2.js";
 
 function slug(value) {
   return String(value || "contract")
@@ -88,74 +89,9 @@ function loadArchitectureFacts(graphDir) {
   return existsSync(factsPath) ? readJsonSync(factsPath) : { facts: [] };
 }
 
-function evidenceFromFact(fact, reason) {
-  return {
-    type: "architecture-fact",
-    ref: fact.id,
-    file: fact.file,
-    line: fact.line ?? null,
-    reason,
-    confidence: fact.confidence >= 0.8 ? "high" : fact.confidence >= 0.5 ? "medium" : "low",
-    metadata: { factType: fact.type, object: fact.object, extractor: fact.extractor },
-  };
-}
-
-function factText(fact) {
-  return JSON.stringify([fact.object, fact.evidenceText, fact.attributes, fact.reason].filter(Boolean)).toLowerCase();
-}
-
 function detectorResult(detector, status, evidence, confidence, reason, recommendedAction) {
   return { detector, status, evidence, confidence, reason, recommendedAction };
 }
-
-const DETECTORS = {
-  "event-publisher-requires-outbox": ({ facts }) => {
-    const publishers = facts.filter(fact => fact.type === "event.publish");
-    if (publishers.length === 0) {
-      return detectorResult("event-publisher-requires-outbox", "unknown", [], 0.2, "No event publisher facts were found.");
-    }
-    const outbox = facts.find(fact => /outbox/.test(factText(fact)));
-    if (outbox) {
-      return detectorResult("event-publisher-requires-outbox", "pass", [evidenceFromFact(outbox, "Outbox evidence found near event publishing.")], 0.75, "Event publishing has outbox evidence.");
-    }
-    return detectorResult(
-      "event-publisher-requires-outbox",
-      "fail",
-      publishers.map(fact => evidenceFromFact(fact, "Event publisher has no matching outbox evidence.")),
-      0.72,
-      "Event publisher facts exist without outbox evidence.",
-      "Add outbox persistence evidence or document an explicit exception."
-    );
-  },
-  "public-api-requires-auth": ({ facts }) => {
-    const endpoints = facts.filter(fact => fact.type === "api.endpoint");
-    if (endpoints.length === 0) return detectorResult("public-api-requires-auth", "unknown", [], 0.2, "No API endpoint facts were found.");
-    const auth = facts.find(fact => /auth|authorize|authenticated|jwt|oauth/.test(factText(fact)));
-    if (auth) return detectorResult("public-api-requires-auth", "pass", [evidenceFromFact(auth, "Authentication or authorization evidence found.")], 0.7, "API endpoint has auth-related evidence.");
-    return detectorResult("public-api-requires-auth", "fail", endpoints.map(fact => evidenceFromFact(fact, "Endpoint has no auth evidence.")), 0.68, "API endpoints exist without auth evidence.", "Add auth evidence or mark the endpoint as explicitly public.");
-  },
-  "feature-flag-requires-expiry": ({ facts }) => {
-    const flags = facts.filter(fact => fact.type === "feature.flag");
-    if (flags.length === 0) return detectorResult("feature-flag-requires-expiry", "unknown", [], 0.2, "No feature flag facts were found.");
-    const withExpiry = flags.filter(fact => /expiry|expires|cleanup|remove-by|sunset|\d{4}-\d{2}-\d{2}/.test(factText(fact)));
-    if (withExpiry.length === flags.length) return detectorResult("feature-flag-requires-expiry", "pass", withExpiry.map(fact => evidenceFromFact(fact, "Feature flag has expiry or cleanup evidence.")), 0.75, "Feature flags include expiry or cleanup evidence.");
-    return detectorResult("feature-flag-requires-expiry", "fail", flags.map(fact => evidenceFromFact(fact, "Feature flag requires expiry or cleanup evidence.")), 0.66, "At least one feature flag lacks expiry or cleanup evidence.", "Add expiry/cleanup metadata for each feature flag.");
-  },
-  "cross-service-http-call-requires-timeout": ({ facts }) => {
-    const external = facts.filter(fact => fact.type === "external.dependency");
-    if (external.length === 0) return detectorResult("cross-service-http-call-requires-timeout", "unknown", [], 0.2, "No external dependency facts were found.");
-    const timeout = facts.find(fact => /timeout|deadline|retry/.test(factText(fact)));
-    if (timeout) return detectorResult("cross-service-http-call-requires-timeout", "pass", [evidenceFromFact(timeout, "Timeout, deadline, or retry evidence found.")], 0.68, "External dependency has resilience configuration evidence.");
-    return detectorResult("cross-service-http-call-requires-timeout", "fail", external.map(fact => evidenceFromFact(fact, "External dependency lacks timeout evidence.")), 0.62, "External dependencies exist without timeout evidence.", "Add timeout/deadline configuration evidence for cross-service calls.");
-  },
-  "consumer-requires-idempotency": ({ facts }) => {
-    const subscribers = facts.filter(fact => fact.type === "event.subscribe");
-    if (subscribers.length === 0) return detectorResult("consumer-requires-idempotency", "unknown", [], 0.2, "No event subscriber facts were found.");
-    const idempotency = facts.find(fact => /idempot|dedupe|inbox|processed/.test(factText(fact)));
-    if (idempotency) return detectorResult("consumer-requires-idempotency", "pass", [evidenceFromFact(idempotency, "Idempotency, inbox, or dedupe evidence found.")], 0.72, "Event consumer has idempotency evidence.");
-    return detectorResult("consumer-requires-idempotency", "fail", subscribers.map(fact => evidenceFromFact(fact, "Subscriber lacks idempotency evidence.")), 0.68, "Event subscriber facts exist without idempotency evidence.", "Add idempotency/inbox/dedupe evidence for event consumers.");
-  },
-};
 
 function evidenceForRule(rule, graph) {
   const lowerRule = rule.toLowerCase();
@@ -189,13 +125,11 @@ function evidenceForRule(rule, graph) {
 }
 
 function evaluateContract(contract, graph, architectureFacts) {
-  const facts = architectureFacts.facts || [];
   const detectorResults = (contract.detectors || []).map(detector => {
-    const fn = DETECTORS[detector];
-    if (!fn) {
+    if (!DETECTOR_REGISTRY[detector]) {
       return detectorResult(detector, "unknown", [], 0.1, `Detector "${detector}" is not registered.`, "Register the detector or remove it from the contract.");
     }
-    return fn({ contract, graph, facts });
+    return evaluateDetector(detector, architectureFacts);
   });
   const ruleResults = contract.rules.map(rule => {
     const evidence = evidenceForRule(rule, graph);
@@ -297,7 +231,7 @@ export function checkArchitectureCompliance({
 }
 
 export default {
-  DETECTORS,
+  DETECTORS: DETECTOR_REGISTRY,
   checkArchitectureCompliance,
   parseArchitectureContracts,
 };

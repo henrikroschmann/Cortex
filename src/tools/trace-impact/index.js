@@ -30,6 +30,13 @@ function resultBase(symbol) {
     directImpact: [],
     indirectImpact: [],
     flows: [],
+    summaries: {
+      affectedEndpoints: [],
+      emittedEvents: [],
+      subscribers: [],
+      dataEntities: [],
+      externalCalls: [],
+    },
     requiredContext: [],
     warnings: [],
     errors: [],
@@ -83,8 +90,65 @@ function buildFlows(impacts) {
     confidence: impact.confidence,
     async: pathHasFlag(impact.path, "async"),
     crossBoundary: pathHasFlag(impact.path, "crossBoundary"),
-    path: impact.path,
+    path: impact.path.map(pathItem => ({
+      ...pathItem,
+      evidence: pathItem.evidence || [],
+    })),
   }));
+}
+
+function uniqueById(items) {
+  const seen = new Set();
+  const result = [];
+  for (const item of items) {
+    if (!item?.nodeId || seen.has(item.nodeId)) continue;
+    seen.add(item.nodeId);
+    result.push(item);
+  }
+  return result;
+}
+
+function summarizeNode(node, impact) {
+  return {
+    nodeId: node.id,
+    name: node.name || node.id,
+    file: nodeFile(node),
+    role: nodeRole(node),
+    depth: impact.depth,
+    confidence: impact.confidence,
+  };
+}
+
+function buildSummaries(graph, impacts) {
+  const endpoints = [];
+  const events = [];
+  const subscribers = [];
+  const dataEntities = [];
+  const externalCalls = [];
+
+  for (const impact of impacts) {
+    const node = graph.indexes.nodesById[impact.nodeId];
+    if (!node) continue;
+
+    if (node.type === "api-endpoint" || nodeRole(node) === "api-endpoint") endpoints.push(summarizeNode(node, impact));
+    if (node.type === "event" || nodeRole(node) === "event") events.push(summarizeNode(node, impact));
+    if (nodeRole(node) === "event-subscriber") subscribers.push(summarizeNode(node, impact));
+    if (node.type === "data-entity" || nodeRole(node) === "data-entity") dataEntities.push(summarizeNode(node, impact));
+    if (
+      node.type === "external-dependency"
+      || impact.path.some(pathItem => pathItem.type === "http-calls" || pathItem.type === "depends-on-external")
+    ) {
+      externalCalls.push(summarizeNode(node, impact));
+    }
+  }
+
+  return {
+    affectedEndpoints: uniqueById(endpoints),
+    emittedEvents: uniqueById(events),
+    subscribers: uniqueById(subscribers),
+    dataEntities: uniqueById(dataEntities),
+    externalCalls: uniqueById(externalCalls),
+  };
 }
 
 function directImpacts(impacts) {
@@ -268,6 +332,15 @@ export function traceImpact(inputGraph, startNodeId, options = {}) {
         traversal,
         confidence,
         flags: edge.flags || {},
+        evidence: (edge.evidence || []).map(item => ({
+          type: item.type || "unknown",
+          file: item.file || null,
+          line: item.line ?? null,
+          extractor: item.extractor || null,
+          reason: item.reason || "",
+          weight: item.weight ?? null,
+          ref: item.ref || null,
+        })),
       };
       const path = [...current.path, pathItem];
       const depth = current.depth + 1;
@@ -305,6 +378,7 @@ export function traceImpact(inputGraph, startNodeId, options = {}) {
   result.directImpact = directImpacts(impacts);
   result.indirectImpact = indirectImpacts(impacts);
   result.flows = buildFlows(impacts);
+  result.summaries = buildSummaries(graph, impacts);
   result.requiredContext = buildRequiredContext(graph, startNode, impacts);
 
   const risk = classifyRisk(graph, startNode, impacts);

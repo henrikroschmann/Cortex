@@ -92,6 +92,18 @@
         "memory": {
           "type": "array",
           "items": { "$ref": "memory-entry.schema.json" }
+        },
+        "memory_warnings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "reason"],
+            "properties": {
+              "id": { "type": "string" },
+              "reason": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false

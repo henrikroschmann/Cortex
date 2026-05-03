@@ -10,10 +10,6 @@
  * - confidenceRules: weighted factors for confidence scoring
  */
 
-import fsExtra from "fs-extra";
-const { existsSync, readJsonSync } = fsExtra;
-import { join, resolve } from "path";
-
 export const DETECTOR_CATEGORIES = {
   SECURITY: "security",
   RESILIENCE: "resilience",
@@ -344,7 +340,6 @@ export function evaluateDetector(detectorId, facts = { facts: [] }) {
   let totalScore = 0;
   let totalWeight = 0;
 
-  // Check if required facts are present
   const hasRequiredFacts = detector.requiresFacts.some(factType =>
     factList.some(f => f.type === factType)
   );
@@ -363,13 +358,42 @@ export function evaluateDetector(detectorId, facts = { facts: [] }) {
     };
   }
 
-  // Evaluate passesWhen conditions
   for (const condition of detector.passesWhen || []) {
     const matchingFacts = factList.filter(f => {
       if (condition.factType && f.type !== condition.factType) return false;
+      const searchText = JSON.stringify([f.object, f.evidenceText, f.attributes, f.reason].filter(Boolean)).toLowerCase();
       if (condition.match) {
-        const searchText = JSON.stringify([f.object, f.evidenceText, f.attributes]).toLowerCase();
         return condition.match.test(searchText);
+      }
+      if (condition.hasAttribute) {
+        return Boolean(f.attributes?.[condition.hasAttribute]) || searchText.includes(String(condition.hasAttribute).toLowerCase());
+      }
+      if (condition.noDataWrite) {
+        return !/write|save|insert|update|delete|dbcontext|repository/i.test(searchText);
+      }
+      if (condition.absentIn) {
+        return !String(f.file || "").toLowerCase().includes(String(condition.absentIn).toLowerCase());
+      }
+      if (condition.noUiPackage) {
+        return !/react|vue|angular|ui/i.test(searchText);
+      }
+      if (condition.noUiResponse) {
+        return !/html|view|component|page/i.test(searchText);
+      }
+      if (condition.noHttpInRepo) {
+        return !/http|fetch|axios|refit|grpc/i.test(searchText) || !/repo|repository/i.test(String(f.file || ""));
+      }
+      if (condition.delegatesToService) {
+        return /service|usecase|handler/i.test(searchText);
+      }
+      if (condition.hasTransaction) {
+        return /transaction|unitofwork|savechanges|commit/i.test(searchText);
+      }
+      if (condition.hasTimeout) {
+        return /timeout|deadline|retry/i.test(searchText);
+      }
+      if (condition.hasHandler) {
+        return /handler|subscribe|consumer|processor/i.test(searchText);
       }
       return true;
     });
@@ -396,18 +420,38 @@ export function evaluateDetector(detectorId, facts = { facts: [] }) {
     }
   }
 
-  // Evaluate failsWhen conditions
   const failConditions = detector.failsWhen || [];
   for (const condition of failConditions) {
     const matchingFacts = factList.filter(f => {
       if (condition.factType && f.type !== condition.factType) return false;
+      const searchText = JSON.stringify([f.object, f.evidenceText, f.attributes, f.reason].filter(Boolean)).toLowerCase();
       if (condition.noAttribute) {
-        return !f.attributes?.[condition.noAttribute];
+        return !f.attributes?.[condition.noAttribute] && !searchText.includes(String(condition.noAttribute).toLowerCase());
       }
       if (condition.noOutbox) {
-        return f.type === "event.publish" && !factList.some(f2 => 
-          f2.type === "config.key" && /outbox/i.test(f2.object)
+        return f.type === "event.publish" && !factList.some(f2 =>
+          /outbox/i.test(JSON.stringify([f2.object, f2.evidenceText, f2.attributes, f2.reason].filter(Boolean)))
         );
+      }
+      if (condition.noIdempotency) {
+        return f.type === "event.subscribe" && !factList.some(f2 =>
+          /idempot|dedup|inbox|processed/i.test(JSON.stringify([f2.object, f2.evidenceText, f2.attributes, f2.reason].filter(Boolean)))
+        );
+      }
+      if (condition.noTimeout) {
+        return f.type === "external.dependency" && !/timeout|deadline|retry/i.test(searchText);
+      }
+      if (condition.noHandler) {
+        return f.type === "event.subscribe" && !/handler|processor|consumer/i.test(searchText);
+      }
+      if (condition.noExpiry) {
+        return f.type === "feature.flag" && !/expiry|expires|cleanup|sunset|\d{4}-\d{2}-\d{2}/i.test(searchText);
+      }
+      if (condition.presentIn) {
+        return String(f.file || "").toLowerCase().includes(String(condition.presentIn).toLowerCase());
+      }
+      if (condition.match) {
+        return condition.match.test(searchText);
       }
       return false;
     });
@@ -434,10 +478,8 @@ export function evaluateDetector(detectorId, facts = { facts: [] }) {
     }
   }
 
-  // Calculate final confidence
   const confidence = totalWeight > 0 ? Math.max(0, Math.min(1, totalScore / totalWeight)) : 0.5;
 
-  // Determine status
   let status = "unknown";
   if (confidence >= 0.7) status = "pass";
   else if (confidence <= 0.3) status = "fail";

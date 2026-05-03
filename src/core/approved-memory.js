@@ -5,6 +5,7 @@ import { createCapabilityAuthorizer, loadCapabilityToken } from "./capability-au
 const ACCEPTED_FILE = "accepted-memory.jsonl";
 const REJECTED_FILE = "rejected-proposals.jsonl";
 const INVALIDATED_FILE = "invalidated-memory.jsonl";
+const STALE_FILE = "stale-memory.json";
 const AUDIT_FILE = "memory-audit.jsonl";
 
 function readJson(path) {
@@ -36,6 +37,12 @@ function appendAudit(memoryDir, record) {
 
 function readInvalidated(path) {
   return readJsonl(path).map(entry => entry.id);
+}
+
+function readStale(path) {
+  if (!existsSync(path)) return [];
+  const value = readJson(path);
+  return Array.isArray(value.entries) ? value.entries : [];
 }
 
 function appendInvalidationEntry({ entryId, memoryDir = ".cortex/memory", reason = "invalidated by reviewer", invalidatedBy = "human:cli" } = {}) {
@@ -263,10 +270,13 @@ export function reviewMemory({ memoryDir = ".cortex/memory", now = new Date() } 
   const root = resolve(memoryDir);
   const accepted = readJsonl(join(root, ACCEPTED_FILE));
   const invalidated = readJsonl(join(root, INVALIDATED_FILE));
+  const stale = readStale(join(root, STALE_FILE));
   const invalidatedIds = new Set(invalidated.map(entry => entry.id));
+  const staleIds = new Set(stale.map(entry => entry.id));
   const entries = accepted.map(entry => ({
     ...entry,
-    review_state: invalidatedIds.has(entry.id) ? "invalidated" : reviewState(entry, now),
+    review_state: invalidatedIds.has(entry.id) ? "invalidated" : staleIds.has(entry.id) ? "stale" : reviewState(entry, now),
+    stale_reasons: stale.find(item => item.id === entry.id)?.reasons || [],
   }));
   const summary = entries.reduce((acc, entry) => {
     acc[entry.review_state] = (acc[entry.review_state] || 0) + 1;
@@ -284,8 +294,93 @@ export function reviewMemory({ memoryDir = ".cortex/memory", now = new Date() } 
     memory_dir: root,
     entries,
     invalidated,
+    stale,
     summary,
   };
+}
+
+function loadGraphScope(graphDir) {
+  const root = resolve(graphDir);
+  const read = file => existsSync(join(root, file)) ? readJson(join(root, file)) : null;
+  const nodes = read("nodes.json") || [];
+  const manifest = read("manifest.json") || {};
+  const values = new Set();
+
+  for (const node of nodes) {
+    for (const value of [node.id, node.name, node.file, node.path, node.location?.file]) {
+      if (value) values.add(String(value));
+    }
+  }
+
+  return { values, manifest };
+}
+
+function scopesMissing(entry, graphValues) {
+  const scope = normalizeScope(entry.scope);
+  if (scope.length === 0) return false;
+  return scope.every(item => !graphValues.has(item));
+}
+
+function conflictEntries(entry, allEntries) {
+  return allEntries
+    .filter(candidate => candidate.id !== entry.id)
+    .filter(candidate => normalizeScope(candidate.scope).some(scope => normalizeScope(entry.scope).includes(scope)))
+    .filter(candidate => Date.parse(candidate.created_at || 0) > Date.parse(entry.created_at || 0))
+    .map(candidate => candidate.id);
+}
+
+export function refreshMemory({
+  memoryDir = ".cortex/memory",
+  graphDir = ".cortex/graph",
+  now = new Date(),
+} = {}) {
+  const root = resolve(memoryDir);
+  const accepted = readJsonl(join(root, ACCEPTED_FILE));
+  const invalidatedIds = new Set(readInvalidated(join(root, INVALIDATED_FILE)));
+  const { values: graphValues, manifest } = loadGraphScope(graphDir);
+  const entries = [];
+
+  for (const entry of accepted) {
+    const reasons = [];
+    if (invalidatedIds.has(entry.id)) reasons.push("memory entry has been invalidated");
+    if (reviewState(entry, now) === "review_due") reasons.push("memory entry review date is due");
+    if (scopesMissing(entry, graphValues)) reasons.push("all scoped graph symbols/files are missing");
+    if (manifest.dirty === true) reasons.push("graph manifest is dirty");
+    if (manifest.stale === true) reasons.push("graph manifest is stale");
+    const conflicts = conflictEntries(entry, accepted);
+    if (conflicts.length > 0) reasons.push(`newer memory entries share scope: ${conflicts.join(", ")}`);
+
+    if (reasons.length > 0) {
+      entries.push({
+        id: entry.id,
+        scope: normalizeScope(entry.scope),
+        reasons,
+        refreshed_at: new Date(now).toISOString(),
+      });
+    }
+  }
+
+  mkdirSync(root, { recursive: true });
+  const result = {
+    memory_dir: root,
+    graph_dir: resolve(graphDir),
+    refreshed_at: new Date(now).toISOString(),
+    entries,
+    summary: {
+      accepted: accepted.length,
+      stale: entries.length,
+    },
+  };
+  writeFileSync(join(root, STALE_FILE), JSON.stringify(result, null, 2));
+  appendAudit(memoryDir, {
+    actor: "agent:cortex-memory-refresh",
+    operation: "memory.refresh",
+    resource: `memory:${root}`,
+    allowed: true,
+    code: "memory_refreshed",
+    reason: `marked ${entries.length} stale memory entr${entries.length === 1 ? "y" : "ies"}`,
+  });
+  return result;
 }
 
 export function findScopedMemoryEntries({
@@ -301,6 +396,8 @@ export function findScopedMemoryEntries({
   const root = resolve(memoryDir);
   const entries = readJsonl(join(root, ACCEPTED_FILE));
   const invalidatedIds = new Set(readInvalidated(join(root, INVALIDATED_FILE)));
+  const staleEntries = readStale(join(root, STALE_FILE));
+  const staleIds = new Set(staleEntries.map(entry => entry.id));
   const included = [];
   const excluded = [];
 
@@ -311,6 +408,16 @@ export function findScopedMemoryEntries({
         resource: `memory:${entry.id}`,
         code: "memory_invalidated",
         reason: "Memory entry has been invalidated",
+      });
+      continue;
+    }
+
+    if (staleIds.has(entry.id)) {
+      excluded.push({
+        id: entry.id,
+        resource: `memory:${entry.id}`,
+        code: "memory_stale",
+        reason: (staleEntries.find(item => item.id === entry.id)?.reasons || ["Memory entry is stale"]).join("; "),
       });
       continue;
     }
@@ -353,5 +460,6 @@ export default {
   rejectMemory,
   listMemory,
   reviewMemory,
+  refreshMemory,
   findScopedMemoryEntries,
 };

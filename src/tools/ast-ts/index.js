@@ -162,6 +162,32 @@ function literalText(node) {
     return null;
 }
 
+function enclosingCallableName(node) {
+    const fn = node.getFirstAncestor(ancestor =>
+        Node.isFunctionDeclaration(ancestor)
+        || Node.isMethodDeclaration(ancestor)
+        || Node.isArrowFunction(ancestor)
+        || Node.isFunctionExpression(ancestor)
+    );
+    if (!fn) return null;
+    if (Node.isFunctionDeclaration(fn) || Node.isMethodDeclaration(fn)) return fn.getName?.() || null;
+
+    const variable = fn.getFirstAncestorByKind(SyntaxKind.VariableDeclaration);
+    if (variable) return variable.getName();
+
+    const property = fn.getFirstAncestorByKind(SyntaxKind.PropertyAssignment);
+    if (property) return property.getName();
+
+    return null;
+}
+
+function handlerName(node) {
+    if (!node) return null;
+    if (Node.isIdentifier(node)) return node.getText();
+    if (Node.isPropertyAccessExpression(node)) return node.getName();
+    return null;
+}
+
 function collectExpressRoutes(file) {
     const routes = [];
     const methods = new Set(["get", "post", "put", "patch", "delete", "all", "use"]);
@@ -178,11 +204,13 @@ function collectExpressRoutes(file) {
 
         const path = literalText(call.getArguments()[0]);
         if (!path) continue;
+        const handler = handlerName(call.getArguments()[1]);
 
         routes.push({
             method: method === "use" ? "middleware" : method.toUpperCase(),
             path,
             receiver,
+            handler,
             line: lineForNode(call),
         });
     }
@@ -204,6 +232,7 @@ function collectEventSignals(file) {
             publishes.push({
                 name: firstArg || expressionText,
                 invocation: expressionText,
+                sourceFunction: enclosingCallableName(call),
                 line,
             });
         }
@@ -212,6 +241,7 @@ function collectEventSignals(file) {
             subscribes.push({
                 name: firstArg,
                 invocation: expressionText,
+                sourceFunction: enclosingCallableName(call),
                 line,
             });
         }
@@ -249,6 +279,30 @@ function collectConfigSignals(file) {
         configKeys: unique(configKeys.map(item => JSON.stringify(item))).map(item => JSON.parse(item)).slice(0, 25),
         featureFlags: unique(featureFlags.map(item => JSON.stringify(item))).map(item => JSON.parse(item)).slice(0, 25),
     };
+}
+
+function collectHttpCalls(file) {
+    const httpCalls = [];
+
+    for (const call of file.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+        const expressionText = call.getExpression().getText();
+        const firstArg = literalText(call.getArguments()[0]);
+        if (!firstArg) continue;
+
+        const isFetch = expressionText === "fetch" || expressionText.endsWith(".fetch");
+        const isAxios = /^axios\.(get|post|put|patch|delete|request)$/i.test(expressionText)
+            || (/\.(get|post|put|patch|delete|request)$/i.test(expressionText) && /http|client|api|axios/i.test(expressionText));
+        if (!isFetch && !isAxios) continue;
+
+        httpCalls.push({
+            target: firstArg,
+            invocation: expressionText,
+            sourceFunction: enclosingCallableName(call),
+            line: lineForNode(call),
+        });
+    }
+
+    return unique(httpCalls.map(item => JSON.stringify(item))).map(item => JSON.parse(item)).slice(0, 25);
 }
 
 function detectFrameworks(imports, calls) {
@@ -339,6 +393,7 @@ for (const file of project.getSourceFiles()) {
     const routes = collectExpressRoutes(file);
     const events = collectEventSignals(file);
     const config = collectConfigSignals(file);
+    const httpCalls = collectHttpCalls(file);
     const detections = detectFileSignals(rel, file, imports, calls, functions, classes);
 
     if (
@@ -351,6 +406,7 @@ for (const file of project.getSourceFiles()) {
         || routes.length
         || events.publishes.length
         || events.subscribes.length
+        || httpCalls.length
         || config.configKeys.length
         || config.featureFlags.length
         || Object.values(detections).some(Boolean)
@@ -367,6 +423,7 @@ for (const file of project.getSourceFiles()) {
             calls,
             routes,
             events,
+            httpCalls,
             config,
             detections,
         };

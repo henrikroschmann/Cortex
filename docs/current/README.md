@@ -6,7 +6,7 @@ stability: stable
 
 # Current Cortex Features
 
-This folder contains documentation for production-ready, shipped features.
+This folder contains stable, shipped behavior. Preview workflows that produce useful artifacts but still require human review are documented under `docs/preview`.
 
 ## Available Commands
 
@@ -40,45 +40,14 @@ cortex trace-impact <target> [--graph <dir>]
 
 [Full documentation](./trace-impact.md)
 
-### compliance check (v1)
-
-Check repository compliance against architecture contracts.
-
-```bash
-cortex compliance check [--facts <file>] [--contracts <dir>]
-```
-
-- Validates API security requirements
-- Checks data isolation contracts
-- Verifies event handling patterns
-- Reports violations with evidence
-
-[Full documentation](./compliance-checks.md)
-
-### feature plan (v1)
-
-Generate implementation plans for features.
-
-```bash
-cortex feature plan <task> --target <service> [--graph <dir>] [--compliance <file>]
-```
-
-- Analyzes affected services
-- Identifies test gaps
-- Maps reference patterns
-- Generates rollback strategy
-
-[Full documentation](./feature-planning.md)
-
 ---
 
 ## Getting Started
 
 1. **Initialize a project:** Run `cortex analyze` on your repository
 2. **Understand your architecture:** Review the generated graph
-3. **Plan changes:** Use `cortex feature plan` for implementation planning
-4. **Check compliance:** Run `cortex compliance check` before deployment
-5. **Impact analysis:** Use `cortex trace-impact` for blast radius assessment
+3. **Impact analysis:** Use `cortex trace-impact` for blast radius assessment
+4. **Preview workflows:** Use `docs/preview` for compliance, feature planning, proposal lifecycle, memory, patch validation, and evaluation harness commands
 
 ---
 

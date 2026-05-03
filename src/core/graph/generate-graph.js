@@ -1,45 +1,25 @@
-import { createHash } from "crypto";
 import { execaSync } from "execa";
 import { normalizeArchitectureFacts } from "../architecture-facts.js";
 import { buildIndexes } from "./build-indexes.js";
 import { confidenceFromEvidence, EdgeTypes, GRAPH_VERSION, NodeTypes } from "./schema.js";
-
-function idPart(value) {
-  return String(value || "unknown").replaceAll("\\", "/").replace(/\s+/g, " ").trim();
-}
-
-function hash(value) {
-  return createHash("sha256").update(String(value || "")).digest("hex");
-}
-
-function fileNodeId(file) {
-  return `file:${idPart(file)}`;
-}
-
-function factNodeId(prefix, file, name) {
-  return `${prefix}:${idPart(file)}:${hash(name).slice(0, 12)}`;
-}
+import {
+  configNodeId,
+  csharpDeclarationTypeId,
+  csharpMemberId,
+  csharpTypeId,
+  dataEntityNodeId,
+  endpointNodeId,
+  eventNodeId,
+  externalDependencyNodeId,
+  factNodeId,
+  featureFlagNodeId,
+  fileNodeId,
+  hashId,
+  tsSymbolId,
+} from "./identity.js";
 
 function isRepoSourceFile(file) {
   return /\.(cs|js|jsx|ts|tsx|sql)$/i.test(String(file || ""));
-}
-
-function tsSymbolId(file, name) {
-  return `typescript:${idPart(file)}:${idPart(name)}`;
-}
-
-function csharpTypeId(namespaceName, typeName) {
-  return `csharp:${[namespaceName, typeName].filter(Boolean).join(".")}`;
-}
-
-function csharpDeclarationTypeId(namespaceName, typeName, file, ambiguousTypeIds) {
-  const baseId = csharpTypeId(namespaceName, typeName);
-  return ambiguousTypeIds.has(baseId) ? `${baseId}@${idPart(file)}` : baseId;
-}
-
-function csharpMemberId(typeId, memberName, signature, overloadedMemberKeys) {
-  const baseId = `${typeId}.${idPart(memberName)}`;
-  return overloadedMemberKeys.has(`${typeId}.${memberName}`) ? `${baseId}#${hash(signature).slice(0, 12)}` : baseId;
 }
 
 function memberName(signature) {
@@ -50,6 +30,10 @@ function memberName(signature) {
 function addUnique(map, item) {
   if (!item?.id || map.has(item.id)) return;
   map.set(item.id, item);
+}
+
+function hash(value) {
+  return hashId(value, 64);
 }
 
 function semanticRoleForFacts(facts = []) {
@@ -225,6 +209,28 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
     for (const name of tsSig.components || []) addSymbol(name, "component");
     for (const name of tsSig.hooks || []) addSymbol(name, "hook");
     for (const classDecl of tsSig.classes || []) addSymbol(classDecl.name, "class", classDecl);
+
+    for (const httpCall of tsSig.httpCalls || []) {
+      const targetId = externalDependencyNodeId(httpCall.target);
+      const sourceId = httpCall.sourceFunction ? tsSymbolId(file, httpCall.sourceFunction) : fileId;
+      addUnique(nodes, {
+        id: targetId,
+        type: NodeTypes.EXTERNAL_DEPENDENCY,
+        name: httpCall.target,
+        version: currentCommit(repoRoot),
+        attributes: { url: httpCall.target, invocation: httpCall.invocation },
+        semantic: { role: "external-dependency", confidence: 0.78, tags: ["http-call"] },
+      });
+      addUnique(edges, makeEdge(
+        `edge:http-calls:${sourceId}:${targetId}:${hashId(`${file}:${httpCall.target}:${httpCall.line || ""}`)}`,
+        EdgeTypes.HTTP_CALLS,
+        nodes.has(sourceId) ? sourceId : fileId,
+        targetId,
+        evidence("ast", file, `HTTP call "${httpCall.invocation}" targets "${httpCall.target}".`, 0.78),
+        { invocation: httpCall.invocation, line: httpCall.line || null },
+        { crossBoundary: true }
+      ));
+    }
   }
 
   for (const fact of normalizedArchitectureFacts.facts || []) {
@@ -233,11 +239,15 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
     if (!nodes.has(fileId)) continue;
 
       if (fact.type === "api.endpoint") {
-        const nodeId = factNodeId("endpoint", file, fact.object);
+        const route = fact.attributes?.route || {};
+        const displayName = fact.displayName || fact.attributes?.runtimeObject || fact.object;
+        const nodeId = route.method || route.path
+          ? endpointNodeId(route.method, route.path || displayName)
+          : factNodeId("endpoint", file, fact.object);
         addUnique(nodes, {
           id: nodeId,
           type: NodeTypes.API_ENDPOINT,
-          name: fact.object,
+          name: displayName,
           file,
           version: currentCommit(repoRoot),
           location: { file, startLine: fact.line ?? undefined },
@@ -246,22 +256,35 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
           semantic: { role: "api-endpoint", confidence: fact.confidence, tags: [fact.type] },
         });
         addUnique(edges, makeEdge(`edge:contains:${fileId}:${nodeId}`, EdgeTypes.CONTAINS, fileId, nodeId, evidenceFromArchitectureFact(fact, "route")));
+        if (nodes.has(fact.subject) && fact.subject !== fileId) {
+          addUnique(edges, makeEdge(
+            `edge:http-handles:${fact.subject}:${nodeId}:${hashId(fact.id)}`,
+            EdgeTypes.HTTP_HANDLES,
+            fact.subject,
+            nodeId,
+            evidenceFromArchitectureFact(fact, "route"),
+            { architectureFactId: fact.id },
+            { crossBoundary: false }
+          ));
+        }
       }
 
       if (fact.type === "event.publish" || fact.type === "event.subscribe") {
-        const eventId = `event:${idPart(fact.object)}`;
+        const displayName = fact.displayName || fact.attributes?.runtimeObject || fact.object;
+        const eventId = eventNodeId(fact.object);
+        const sourceId = nodes.has(fact.subject) ? fact.subject : fileId;
         addUnique(nodes, {
           id: eventId,
           type: NodeTypes.EVENT,
-          name: fact.object,
+          name: displayName,
           version: currentCommit(repoRoot),
           attributes: { architectureFactId: fact.id },
           semantic: { role: "event", confidence: fact.confidence, tags: [fact.type] },
         });
         addUnique(edges, makeEdge(
-          `edge:${fact.type}:${fileId}:${eventId}:${hash(`${file}:${fact.object}`).slice(0, 12)}`,
+          `edge:${fact.type}:${sourceId}:${eventId}:${hashId(`${file}:${fact.object}:${fact.id}`)}`,
           fact.type === "event.publish" ? EdgeTypes.PUBLISHES : EdgeTypes.SUBSCRIBES,
-          fileId,
+          sourceId,
           eventId,
           evidenceFromArchitectureFact(fact, "event"),
           { invocation: fact.attributes?.event?.invocation || null, architectureFactId: fact.id },
@@ -270,11 +293,12 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
       }
 
       if (fact.type === "data.entity") {
-        const entityId = `data:${idPart(fact.object)}`;
+        const displayName = fact.displayName || fact.attributes?.runtimeObject || fact.object;
+        const entityId = dataEntityNodeId(fact.object);
         addUnique(nodes, {
           id: entityId,
           type: NodeTypes.DATA_ENTITY,
-          name: fact.object,
+          name: displayName,
           file,
           version: currentCommit(repoRoot),
           location: { file, startLine: fact.line ?? undefined },
@@ -285,13 +309,13 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
       }
 
       if (fact.type === "config.key" || fact.type === "feature.flag") {
+        const displayName = fact.displayName || fact.attributes?.runtimeObject || fact.object;
         const nodeType = fact.type === "feature.flag" ? NodeTypes.FEATURE_FLAG : NodeTypes.CONFIG_KEY;
-        const prefix = fact.type === "feature.flag" ? "flag" : "config";
-        const nodeId = `${prefix}:${idPart(fact.object)}`;
+        const nodeId = fact.type === "feature.flag" ? featureFlagNodeId(fact.object) : configNodeId(fact.object);
         addUnique(nodes, {
           id: nodeId,
           type: nodeType,
-          name: fact.object,
+          name: displayName,
           file,
           version: currentCommit(repoRoot),
           location: { file, startLine: fact.line ?? undefined },
@@ -308,11 +332,12 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
       }
 
       if (fact.type === "external.dependency") {
-        const externalId = `external:${idPart(fact.object)}`;
+        const displayName = fact.displayName || fact.attributes?.runtimeObject || fact.object;
+        const externalId = externalDependencyNodeId(fact.object);
         addUnique(nodes, {
           id: externalId,
           type: NodeTypes.EXTERNAL_DEPENDENCY,
-          name: fact.object,
+          name: displayName,
           version: currentCommit(repoRoot),
           attributes: { package: fact.object, architectureFactId: fact.id },
           semantic: { role: "external-dependency", confidence: fact.confidence, tags: [fact.type] },
@@ -397,17 +422,58 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
       }
 
       for (const invocation of typeDecl.invocations || []) {
-        for (const targetId of localMethodIdsByName.get(invocation) || []) {
+        const invocationName = typeof invocation === "string" ? invocation : invocation.name;
+        const sourceId = typeof invocation === "string" || !invocation.sourceMember
+          ? typeId
+          : csharpMemberId(typeId, invocation.sourceMember);
+        for (const targetId of localMethodIdsByName.get(invocationName) || []) {
           if (targetId === typeId) continue;
           addUnique(edges, makeEdge(
-            `edge:calls:${typeId}:${targetId}:${hash(`${file}:${typeDecl.name}:${invocation}`).slice(0, 12)}`,
+            `edge:calls:${sourceId || typeId}:${targetId}:${hashId(`${file}:${typeDecl.name}:${invocationName}:${invocation.line || ""}`)}`,
             EdgeTypes.CALLS,
-            typeId,
+            sourceId || typeId,
             targetId,
-            evidence("ast", file, `C# invocation "${invocation}" matched a public method declaration.`, 0.55)
+            evidence("ast", file, `C# invocation "${invocationName}" matched a public method declaration.`, 0.55)
           ));
         }
       }
+    }
+  }
+
+  for (const fact of normalizedArchitectureFacts.facts || []) {
+    const file = fact.file;
+    const fileId = fileNodeId(file);
+    if (!nodes.has(fact.subject) || fact.subject === fileId) continue;
+
+    if (fact.type === "api.endpoint") {
+      const route = fact.attributes?.route || {};
+      const endpointId = route.method || route.path
+        ? endpointNodeId(route.method, route.path || fact.object)
+        : factNodeId("endpoint", file, fact.object);
+      if (!nodes.has(endpointId)) continue;
+      addUnique(edges, makeEdge(
+        `edge:http-handles:${fact.subject}:${endpointId}:${hashId(fact.id)}`,
+        EdgeTypes.HTTP_HANDLES,
+        fact.subject,
+        endpointId,
+        evidenceFromArchitectureFact(fact, "route"),
+        { architectureFactId: fact.id },
+        { crossBoundary: false }
+      ));
+    }
+
+    if (fact.type === "event.publish" || fact.type === "event.subscribe") {
+      const eventId = eventNodeId(fact.object);
+      if (!nodes.has(eventId)) continue;
+      addUnique(edges, makeEdge(
+        `edge:${fact.type}:${fact.subject}:${eventId}:${hashId(`${file}:${fact.object}:${fact.id}`)}`,
+        fact.type === "event.publish" ? EdgeTypes.PUBLISHES : EdgeTypes.SUBSCRIBES,
+        fact.subject,
+        eventId,
+        evidenceFromArchitectureFact(fact, "event"),
+        { invocation: fact.attributes?.event?.invocation || null, architectureFactId: fact.id },
+        { async: true, crossBoundary: false }
+      ));
     }
   }
 

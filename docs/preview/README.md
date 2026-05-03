@@ -12,6 +12,20 @@ This folder contains experimental features that are working but not yet stable.
 
 ## Available Preview Features
 
+### proposal lifecycle, patch validation, and memory refresh
+
+Local human-in-the-loop workflows for evidence-first proposals, bounded verification, patch validation, and file-backed approved memory.
+
+```bash
+cortex proposal approve-scope <proposal-id>
+cortex proposal verify <proposal-id> --capability <file>
+cortex proposal approve-plan <proposal-id>
+cortex patch validate --proposal <proposal-id> --diff <file> --capability <file>
+cortex memory refresh --graph <dir> --memory <dir>
+```
+
+**Status:** These commands enforce local lifecycle and artifact checks, but they are not a production review system. They do not provide signed identity, PR merge gates, multi-approver policy, or universal tool/shell enforcement.
+
 ### feature plan v2 (with slices)
 
 Enhanced feature planning with implementation slices, contract risk analysis, and test gap identification.
@@ -58,6 +72,8 @@ cortex compliance run-all [--facts <file>] [--category <name>]
 
 ⚠️ **Status:** Detector list and scoring weights may evolve. Feedback on precision/recall welcome.
 
+`cortex compliance check` now routes ADR/NFR detector IDs through the same v2 registry. Detector results remain review triggers unless extractor evidence is strong enough to prove a condition.
+
 [Full documentation](./compliance-detectors-v2.md)
 
 ### pattern package v2 (with templates)
@@ -100,6 +116,16 @@ cortex service blueprint --name <service> --from-pattern <file> [--generate-task
 
 [Full documentation](./blueprint-to-tasks.md)
 
+### evaluation harness
+
+Golden task runner for measuring Cortex behavior against small fixture suites.
+
+```bash
+cortex eval run --suite <dir> --out .cortex/eval/results.json
+```
+
+**Status:** The harness is intended for regression and evidence-quality tracking. Metrics and fixture format may evolve.
+
 ---
 
 ## Feedback & Roadmap
@@ -115,10 +141,12 @@ These features are in active development. Help us improve by:
 
 | Feature | Target Version | Criteria |
 |---------|----------------|----------|
+| Proposal lifecycle / patch validation / memory refresh | 0.3.0 | Review workflow hardening + patch validator coverage |
 | Feature plan v2 | 0.3.0 | 2 releases + community feedback |
 | Compliance v2 | 0.3.0 | Precision validation + detector tuning |
 | Pattern package v2 | 0.4.0 | Template testing + real service examples |
 | Blueprint-to-tasks | 0.4.0 | Task execution validation |
+| Evaluation harness | 0.3.0 | Golden suite coverage across core workflows |
 
 ---
 

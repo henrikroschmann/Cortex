@@ -10,6 +10,7 @@
     "directImpact",
     "indirectImpact",
     "flows",
+    "summaries",
     "requiredContext",
     "warnings",
     "errors"
@@ -28,6 +29,18 @@
     "directImpact": { "type": "array" },
     "indirectImpact": { "type": "array" },
     "flows": { "type": "array" },
+    "summaries": {
+      "type": "object",
+      "required": ["affectedEndpoints", "emittedEvents", "subscribers", "dataEntities", "externalCalls"],
+      "properties": {
+        "affectedEndpoints": { "type": "array" },
+        "emittedEvents": { "type": "array" },
+        "subscribers": { "type": "array" },
+        "dataEntities": { "type": "array" },
+        "externalCalls": { "type": "array" }
+      },
+      "additionalProperties": false
+    },
     "requiredContext": { "type": "array" },
     "warnings": {
       "type": "array",

@@ -147,8 +147,8 @@ function analyzeContractRisks(report) {
 
   if (!report) return risks;
 
-  // Check for failed detectors
-  const failed = report.results?.filter(r => r.status === "fail") || [];
+  const detectorResults = report.detector_results || report.results || [];
+  const failed = detectorResults.filter(r => r.status === "fail");
   for (const result of failed) {
     risks.push({
       contract: result.detector,
@@ -158,7 +158,6 @@ function analyzeContractRisks(report) {
     });
   }
 
-  // Check for manual review items
   const manualItems = report.manual_review_required || [];
   if (manualItems.length > 0) {
     risks.push({
@@ -169,8 +168,7 @@ function analyzeContractRisks(report) {
     });
   }
 
-  // Check for unknown status
-  const unknown = report.results?.filter(r => r.status === "unknown") || [];
+  const unknown = detectorResults.filter(r => r.status === "unknown");
   if (unknown.length > 0) {
     risks.push({
       contract: "coverage-gap",
@@ -290,7 +288,8 @@ function generateDocProposals(contractsTouched, report) {
   }
 
   // Check for new patterns that might need ADRs
-  const newPatterns = report?.results?.filter(r => r.status === "pass" && r.confidence < 0.8) || [];
+  const detectorResults = report?.detector_results || report?.results || [];
+  const newPatterns = detectorResults.filter(r => r.status === "pass" && r.confidence < 0.8);
   if (newPatterns.length > 0) {
     proposals.push({
       document: "docs/decisions/ADR-new-patterns.md",
@@ -400,6 +399,33 @@ function identifyManualReviewGates(slices, contractRisks) {
   return gates;
 }
 
+function detectorReviewGates(report) {
+  const detectorResults = report?.detector_results || report?.results || [];
+  const gates = [];
+  const failed = detectorResults.filter(result => result.status === "fail");
+  const unknown = detectorResults.filter(result => result.status === "unknown");
+
+  if (failed.length > 0) {
+    gates.push({
+      gate: "detector-failure-review",
+      trigger: `${failed.length} compliance detector(s) failed`,
+      requiredApprover: "Architecture or compliance reviewer",
+      criteria: "Failures fixed or accepted as documented exceptions",
+    });
+  }
+
+  if (unknown.length > 0) {
+    gates.push({
+      gate: "evidence-quality-review",
+      trigger: `${unknown.length} compliance detector(s) returned unknown`,
+      requiredApprover: "Tech lead",
+      criteria: "Unknown detector outcomes reviewed against source evidence",
+    });
+  }
+
+  return gates;
+}
+
 export function createFeaturePlan({
   task,
   target,
@@ -443,7 +469,10 @@ export function createFeaturePlan({
   const rollbackStrategy = generateRollbackStrategy(slices);
 
   // Identify manual review gates
-  const manualReviewGates = identifyManualReviewGates(slices, contractRisks);
+  const manualReviewGates = [
+    ...identifyManualReviewGates(slices, contractRisks),
+    ...detectorReviewGates(report),
+  ];
 
   const plan = {
     feature: task,

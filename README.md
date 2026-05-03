@@ -1,14 +1,14 @@
 # Cortex
 
-Portable repo analyzer that produces a standard `.cortex/` folder for any repository.
+Repo-native AI engineering control plane that produces a standard `.cortex/` folder for any repository.
 
-Run it once against a repo and any compatible AI agent gains structured repo context. `cortex` does not embed an LLM runtime. It provides analyzer artifacts, graph impact utilities, capability-gated context packs, evidence-first proposal lifecycle artifacts, and human-approved memory preview commands.
+Run it once against a repo and any compatible AI agent gains structured repo context. `cortex` does not embed an LLM runtime. It provides analyzer artifacts, graph impact utilities, capability-gated context packs, evidence-first proposal lifecycle artifacts, patch validation, evaluation harnesses, and human-approved memory preview commands.
 
 ## Current Boundary
 
-Cortex v0.1.1 includes the preview runtime surface for package/API integrity, analyzer smoke mode, tighter capability decisions, proposal lifecycle directory output, human-approved memory preview commands, architecture facts v2, detector-backed compliance preview, feature planning preview, and service blueprint preview.
+Cortex v0.1.1 includes the preview runtime surface for package/API integrity, analyzer smoke mode, tighter capability decisions, proposal lifecycle directory output, patch validation, memory refresh, architecture facts v2, detector-backed compliance preview, feature planning preview, service blueprint preview, and a golden-task evaluation harness.
 
-It is not yet a complete capability-oriented agent runtime. Full tool invocation enforcement, patch mutation enforcement, generated tool activation, and production MCP server integration remain target architecture.
+It is not yet a complete autonomous development runtime. Full tool invocation enforcement, patch generation/application, generated tool activation, signed review identity, PR merge gates, and production MCP server integration remain target architecture.
 
 ## How It Works
 
@@ -109,6 +109,7 @@ cortex memory accept <proposal-id> --proposals .cortex/proposals --memory .corte
 cortex memory reject <proposal-id> --proposals .cortex/proposals --memory .cortex/memory --capability cap.json
 cortex memory list --memory .cortex/memory
 cortex memory review --memory .cortex/memory
+cortex memory refresh --graph .cortex/graph --memory .cortex/memory
 ```
 
 Route an LLM prompt to the most relevant Cortex skill and retrieve its condensed workflow:
@@ -132,6 +133,12 @@ cortex compliance check --repo . --adr docs/decisions
 cortex feature plan "add reminder notifications" --target <graph-symbol-id>
 ```
 
+Validate a patch supplied by a human or agent before Cortex owns patch generation:
+
+```bash
+cortex patch validate --proposal <proposal-id> --diff patch.diff --capability cap.json
+```
+
 Extract a pattern and create a plan-only service blueprint:
 
 ```bash
@@ -139,13 +146,19 @@ cortex pattern extract --source-service WorkItemService --out .cortex/patterns/w
 cortex service blueprint --name ReminderService --from-pattern .cortex/patterns/work-item-service.json
 ```
 
+Run a golden evaluation suite:
+
+```bash
+cortex eval run --suite .cortex/eval/suite --out .cortex/eval/results.json
+```
+
 ## Runtime Capability Status
 
 | Status | Capabilities |
 |---|---|
 | Implemented | repository analysis, graph impact analysis, capability-gated context packs |
-| Preview | architecture facts v2, lifecycle-gated proposal verification, human-approved memory, detector-backed compliance, feature planning, pattern extraction, service blueprints |
-| Target architecture | production MCP runtime, autonomous patch enforcement, full shell/tool enforcement, generated tool lifecycle |
+| Preview | architecture facts v2, lifecycle-gated proposal verification, patch validation, human-approved memory refresh, detector-backed compliance, feature planning, pattern extraction, service blueprints, evaluation harness |
+| Target architecture | production MCP runtime, autonomous patch generation/apply, full shell/tool enforcement, generated tool lifecycle, signed team approval systems |
 
 ## Example Workflow
 

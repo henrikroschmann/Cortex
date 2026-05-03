@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cortex Dashboard</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>Cortex Dashboard</h1>
+        <p id="repoPath" class="muted">Loading repository artifacts...</p>
+      </div>
+      <div id="statusPill" class="status">Loading</div>
+    </header>
+
+    <main class="layout">
+      <section class="overview">
+        <div class="metric">
+          <span class="label">Nodes</span>
+          <strong id="nodeCount">0</strong>
+        </div>
+        <div class="metric">
+          <span class="label">Edges</span>
+          <strong id="edgeCount">0</strong>
+        </div>
+        <div class="metric">
+          <span class="label">Facts</span>
+          <strong id="factCount">0</strong>
+        </div>
+        <div class="metric">
+          <span class="label">Entrypoints</span>
+          <strong id="entrypointCount">0</strong>
+        </div>
+      </section>
+
+      <section id="warnings" class="warnings hidden"></section>
+
+      <section class="workspace">
+        <aside class="sidebar">
+          <div class="panel">
+            <h2>Graph Filters</h2>
+            <label>
+              Search
+              <input id="searchInput" type="search" placeholder="symbol, file, role">
+            </label>
+            <label>
+              Node type
+              <select id="typeFilter">
+                <option value="">All node types</option>
+              </select>
+            </label>
+            <label>
+              Role
+              <select id="roleFilter">
+                <option value="">All roles</option>
+              </select>
+            </label>
+            <label>
+              Edge type
+              <select id="edgeFilter">
+                <option value="">All edge types</option>
+              </select>
+            </label>
+            <button id="refreshGraph" type="button">Refresh Graph</button>
+          </div>
+
+          <div class="panel">
+            <h2>Entrypoints</h2>
+            <ul id="entrypointList" class="compact-list"></ul>
+          </div>
+        </aside>
+
+        <section class="graph-area">
+          <div class="graph-toolbar">
+            <h2>Repository Graph</h2>
+            <span id="graphStats" class="muted"></span>
+          </div>
+          <canvas id="graphCanvas" width="960" height="620"></canvas>
+        </section>
+
+        <aside class="detail">
+          <div class="panel">
+            <h2>Selected Node</h2>
+            <div id="nodeDetails" class="empty">Select a graph node.</div>
+            <button id="traceButton" type="button" disabled>Trace Impact</button>
+          </div>
+
+          <div class="panel">
+            <h2>Trace Impact</h2>
+            <pre id="traceOutput" class="trace">No trace run yet.</pre>
+          </div>
+        </aside>
+      </section>
+
+      <section class="insights">
+        <div class="panel">
+          <h2>Repo Insights</h2>
+          <div id="factBreakdown" class="breakdown"></div>
+        </div>
+        <div class="panel">
+          <h2>Architecture Summary</h2>
+          <pre id="architectureSummary" class="architecture"></pre>
+        </div>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

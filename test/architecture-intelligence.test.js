@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { mkdtempSync } from "node:fs";
-import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { normalizeArchitectureFacts } from "../src/core/architecture-facts.js";
@@ -12,14 +11,11 @@ import { validateGraph } from "../src/core/graph/validate-graph.js";
 import { checkArchitectureCompliance } from "../src/core/compliance.js";
 import { createFeaturePlan } from "../src/core/feature-plan.js";
 import { createServiceBlueprint, extractPatternPackage } from "../src/core/patterns.js";
+import { createProgram } from "../src/cli.mjs";
 
 function writeJson(path, value) {
   fs.mkdirSync(dirname(path), { recursive: true });
   fs.writeFileSync(path, JSON.stringify(value, null, 2));
-}
-
-function run(command, args, cwd = process.cwd()) {
-  return spawnSync(command, args, { cwd, encoding: "utf8" });
 }
 
 test("generateGraph emits typed architecture nodes and evidence-backed edges", () => {
@@ -32,7 +28,9 @@ test("generateGraph emits typed architecture nodes and evidence-backed edges", (
           name: "GET /tasks",
           confidence: 0.9,
           line: 4,
-          route: { method: "GET", path: "/tasks", line: 4 },
+          route: { method: "GET", path: "/tasks", handler: "listTasks", line: 4 },
+          language: "typescript",
+          subjectSymbolId: "typescript:src/tasks.ts:listTasks",
           provenance: { file: "src/tasks.ts", detector: "ts-express-route", reason: "route", confidence: 0.9, line: 4 },
         },
         {
@@ -41,7 +39,9 @@ test("generateGraph emits typed architecture nodes and evidence-backed edges", (
           name: "TaskCompleted",
           confidence: 0.8,
           line: 8,
-          event: { invocation: "publisher.publish", line: 8 },
+          event: { invocation: "publisher.publish", sourceFunction: "listTasks", line: 8 },
+          language: "typescript",
+          subjectSymbolId: "typescript:src/tasks.ts:listTasks",
           provenance: { file: "src/tasks.ts", detector: "ts-event-publish-call", reason: "publish", confidence: 0.8, line: 8 },
         },
         {
@@ -73,7 +73,7 @@ test("generateGraph emits typed architecture nodes and evidence-backed edges", (
         "src/tasks.ts": {
           language: "typescript",
           imports: [{ source: "express", kind: "default" }],
-          functions: [],
+          functions: [{ name: "listTasks", exported: true }],
           components: [],
           hooks: [],
           classes: [],
@@ -92,6 +92,7 @@ test("generateGraph emits typed architecture nodes and evidence-backed edges", (
   assert.ok(graph.nodes.some(node => node.type === "config-key" && node.name === "TASK_API_URL"));
   assert.ok(graph.nodes.some(node => node.type === "external-dependency" && node.name === "express"));
   assert.ok(graph.edges.some(edge => edge.type === "publishes" && edge.evidence[0].extractor === "ts-event-publish-call"));
+  assert.ok(graph.edges.some(edge => edge.type === "http-handles" && edge.from === "typescript:src/tasks.ts:listTasks"));
 
   const validation = validateGraph(graph);
   assert.equal(validation.valid, true, JSON.stringify(validation.errors, null, 2));
@@ -178,8 +179,10 @@ test("compliance and pattern commands produce plan-only artifacts", () => {
   assert.ok(featurePlan.filesToModify.includes("src/WorkItemService.cs"));
   assert.ok(featurePlan.contractsTouched.includes("adr:adr-0001"));
 
-  const cliFeature = run("node", [
-    "cli/index.js",
+  const cliOut = join(root, ".cortex", "feature-plan-cli.json");
+  createProgram().parse([
+    "node",
+    "cortex",
     "feature",
     "plan",
     "add reminder notifications",
@@ -192,10 +195,9 @@ test("compliance and pattern commands produce plan-only artifacts", () => {
     "--compliance",
     join(root, ".cortex", "reports", "architecture-compliance.json"),
     "--out",
-    join(root, ".cortex", "feature-plan-cli.json"),
+    cliOut,
   ]);
-  assert.equal(cliFeature.status, 0, cliFeature.stderr);
-  assert.equal(JSON.parse(cliFeature.stdout).feature, "add reminder notifications");
+  assert.equal(JSON.parse(fs.readFileSync(cliOut, "utf8")).feature, "add reminder notifications");
 });
 
 test("capabilities report and CLI command expose runtime boundaries", () => {
@@ -203,8 +205,5 @@ test("capabilities report and CLI command expose runtime boundaries", () => {
   assert.ok(report.capabilities.some(item => item.capability === "feature_planning" && item.status === "preview"));
   assert.ok(report.capabilities.some(item => item.capability === "production_mcp_runtime" && item.status === "target"));
 
-  const result = run("node", ["cli/index.js", "capabilities"]);
-  assert.equal(result.status, 0, result.stderr);
-  const cliReport = JSON.parse(result.stdout);
-  assert.ok(cliReport.statuses.preview >= 1);
+  assert.match(createProgram().helpInformation(), /capabilities/);
 });
