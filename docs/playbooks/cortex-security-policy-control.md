@@ -97,7 +97,7 @@ cat > examples/task-service/.cortex/capabilities/debugger-agent.json <<'EOF'
       "operation": "read",
       "resources": [
         "src/services/**",
-        "src/application/**",
+        "src/api/**",
         "src/domain/**",
         "README.md",
         "docs/**"
@@ -107,7 +107,7 @@ cat > examples/task-service/.cortex/capabilities/debugger-agent.json <<'EOF'
       "operation": "trace_impact",
       "resources": [
         "src/services/**",
-        "src/application/**"
+        "src/api/**"
       ]
     }
   ],
@@ -143,7 +143,7 @@ cat > examples/task-service/.cortex/capabilities/hotfix-agent.json <<'EOF'
       "operation": "read",
       "resources": [
         "src/services/**",
-        "src/application/**",
+        "src/api/**",
         "src/domain/**",
         "src/tests/**",
         "**/*.json"
@@ -153,14 +153,14 @@ cat > examples/task-service/.cortex/capabilities/hotfix-agent.json <<'EOF'
       "operation": "trace_impact",
       "resources": [
         "src/services/**",
-        "src/application/**"
+        "src/api/**"
       ]
     },
     {
       "operation": "propose_patch",
       "resources": [
         "src/services/**",
-        "src/application/**",
+        "src/api/**",
         "src/tests/**"
       ]
     }
@@ -461,14 +461,14 @@ cat > examples/task-service/.cortex/security/audit-report.md <<'EOF'
 ### Access Grants by Agent
 
 #### Debugger (cortex-debugger)
-✅ read: src/services/**, src/application/**, src/domain/**, docs/**
-✅ trace_impact: src/services/**, src/application/**
+✅ read: src/services/**, src/api/**, src/domain/**, docs/**
+✅ trace_impact: src/services/**, src/api/**
 ❌ propose_patch: (0 files allowed)
 
 #### Hotfixer (cortex-hotfixer)
 ✅ read: src/**, **.json
-✅ trace_impact: src/services/**, src/application/**
-✅ propose_patch: src/services/**, src/application/**, src/tests/** (max 5 files, max 200 lines)
+✅ trace_impact: src/services/**, src/api/**
+✅ propose_patch: src/services/**, src/api/**, src/tests/** (max 5 files, max 200 lines)
 
 #### Infrastructure (cortex-infra)
 ✅ read: infrastructure/**, **/Dockerfile
@@ -600,3 +600,7 @@ Check token has requires_multi_approval:
 cat capability-token.json | jq '.constraints.requires_multi_approval'
 # If empty/null, add requirement
 ```
+
+## Current implementation status
+
+This playbook is valid as an evidence-first workflow for the current v0.1.1 CLI surface. Cortex directly supports repository analysis, graph artifacts, impact tracing, capability-gated context packs, skill routing, proposal skeletons, and preview memory/compliance/planning helpers. Any step that implies autonomous patch execution, production MCP server behavior, generated tool activation, or universal shell/patch enforcement remains target architecture unless a runtime file and test prove otherwise.

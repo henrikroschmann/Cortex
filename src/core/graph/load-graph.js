@@ -1,7 +1,7 @@
 import fsExtra from "fs-extra";
 const { existsSync, readJsonSync } = fsExtra;
 import { dirname, join, resolve } from "path";
-import { execaSync } from "execa";
+import { spawnSync } from "child_process";
 import { buildIndexes } from "./build-indexes.js";
 import { validateGraph } from "./validate-graph.js";
 
@@ -19,7 +19,8 @@ function repoRootFromGraphDir(graphDir) {
 
 function currentCommit(repoRoot) {
   try {
-    return execaSync("git", ["-C", repoRoot, "rev-parse", "HEAD"]).stdout.trim();
+    const result = spawnSync("git", ["-C", repoRoot, "rev-parse", "HEAD"], { encoding: "utf8" });
+    return result.status === 0 ? result.stdout.trim() : "unknown";
   } catch {
     return "unknown";
   }
@@ -60,4 +61,3 @@ export function loadGraph(graphDir = ".cortex/graph", options = {}) {
   graph.validation = validation;
   return graph;
 }
-

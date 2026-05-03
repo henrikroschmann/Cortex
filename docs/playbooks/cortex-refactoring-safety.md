@@ -8,7 +8,7 @@ The key insight: **Never refactor blind.** Use the graph to map change scope, pr
 
 ## Scenario
 
-**Refactoring Goal:** The task-service is using an old `notifySubscribers()` pattern in 5+ places. We want to consolidate to a single `EventPublisher` class to reduce duplication and enable future event queuing.
+**Refactoring Goal:** The task-service uses an in-memory event publishing/subscription pattern. We want to consolidate the publishing boundary behind a single `EventPublisher` abstraction to reduce coupling and enable future event queuing.
 
 **Challenge:** Subscribers rely on this pattern; one mistake breaks task completion, notifications, and integrations.
 
@@ -37,8 +37,8 @@ import fs from "node:fs";
 const nodes = JSON.parse(fs.readFileSync("examples/task-service/.cortex/graph/nodes.json", "utf8"));
 const edges = JSON.parse(fs.readFileSync("examples/task-service/.cortex/graph/edges.json", "utf8"));
 
-// Find all symbols calling notifySubscribers
-const subscriberNodes = nodes.filter(n => n.id.includes("notifySubscribers"));
+// Find all symbols calling publishTaskCompleted
+const subscriberNodes = nodes.filter(n => n.id.includes("publishTaskCompleted"));
 console.log("=== SUBSCRIBER CODE LOCATIONS ===");
 subscriberNodes.forEach(n => {
   console.log(`${n.id} in ${n.file}`);
@@ -62,17 +62,17 @@ Create a scope document identifying:
 ```bash
 mkdir -p examples/task-service/.cortex/refactor-plan
 cat > examples/task-service/.cortex/refactor-plan/scope.md <<'EOF'
-# Refactoring Scope: notifySubscribers → EventPublisher
+# Refactoring Scope: publishTaskCompleted → EventPublisher
 
 ## Files To Modify
 - src/domain/task-service.ts (completeTask)
-- src/domain/task-store.ts (updateTask)
-- src/application/task-workflow.ts (emit pattern)
-- src/infrastructure/subscribers.ts (consolidate)
-- src/tests/task-service.test.ts (update mocks)
+- src/db/task-store.ts (saveTask)
+- src/api/tasks.ts (emit pattern)
+- src/events/task-events.ts (consolidate)
+- src/scenarios/task-service.scenario.ts (update mocks)
 
 ## Patterns
-- Old: Direct function calls `notifySubscribers(event)`
+- Old: Direct function calls `publishTaskCompleted(event)`
 - New: `EventPublisher.emit(event)` via DI
 
 ## Risk Level
@@ -112,12 +112,12 @@ Look for:
 - `warnings` (subscriber sync behavior, no retry logic)
 - `requiredContext` (what must stay the same)
 
-### Step 2.2: Trace Secondary Targets (Other notifySubscribers Usages)
+### Step 2.2: Trace Secondary Targets (Other publishTaskCompleted Usages)
 
 For each file calling the old pattern:
 
 ```bash
-OTHER_TARGET='typescript:src/domain/task-store.ts:updateTask'
+OTHER_TARGET='typescript:src/db/task-store.ts:saveTask'
 
 node cli/index.js trace-impact "$OTHER_TARGET" \
   --graph examples/task-service/.cortex/graph \
@@ -141,14 +141,14 @@ cat > examples/task-service/.cortex/refactor-plan/safety-evidence.md <<'EOF'
 
 | Location | Risk Level | Callers | Subscribers Affected | Mitigation |
 |----------|-----------|---------|---------------------|----------|
-| completeTask | HIGH | task-workflow, tests | All event subs | EventPublisher DI; mock in tests |
-| updateTask | HIGH | task-service, tests | Task change subs | Same DI pattern |
-| task-workflow emit | MEDIUM | completeTask | Downstream | Async-safe message binding |
+| completeTask | HIGH | tasks handler, tests | All event subs | EventPublisher DI; mock in tests |
+| saveTask | HIGH | task-service, tests | Task change subs | Same DI pattern |
+| tasks handler emit | MEDIUM | completeTask | Downstream | Async-safe message binding |
 | subscribers.ts | MEDIUM | Direct calls | N/A | Consolidate to single facade |
 
 ## Test Coverage
 - Task completion tests: 8 tests covering subscriber notification
-- Task update tests: 5 tests covering subscriber notification
+- Task persistence tests: 5 tests covering subscriber notification
 - Subscriber mock tests: 3 tests for subscription lifecycle
 
 ## Verification Strategy
@@ -194,8 +194,8 @@ cat > examples/task-service/.cortex/capabilities/refactorer.json <<'EOF'
       "operation": "propose_patch",
       "resources": [
         "src/domain/**",
-        "src/application/**",
-        "src/infrastructure/**",
+        "src/api/**",
+        "src/events/**",
         "src/tests/**"
       ]
     }
@@ -222,7 +222,7 @@ The refactorer needs:
 - Any previous decisions about subscriber patterns
 
 ```bash
-node cli/index.js context "Refactor notifySubscribers to EventPublisher" \
+node cli/index.js context "Refactor publishTaskCompleted to EventPublisher" \
   --graph examples/task-service/.cortex/graph \
   --capability examples/task-service/.cortex/capabilities/refactorer.json \
   --memory examples/task-service/.cortex/memory \
@@ -232,7 +232,7 @@ node cli/index.js context "Refactor notifySubscribers to EventPublisher" \
 ### Step 3.3: Create Refactoring Proposal
 
 ```bash
-node cli/index.js propose "Refactor notifySubscribers to EventPublisher pattern" \
+node cli/index.js propose "Refactor publishTaskCompleted to EventPublisher pattern" \
   --target "$TARGET" \
   --graph examples/task-service/.cortex/graph \
   --capability examples/task-service/.cortex/capabilities/refactorer.json \
@@ -397,3 +397,7 @@ Should show memory like:
 
 ❌ Forget to document the refactoring decision
 ✅ Accept into memory so next dev knows why this pattern exists
+
+## Current implementation status
+
+This playbook is valid as an evidence-first workflow for the current v0.1.1 CLI surface. Cortex directly supports repository analysis, graph artifacts, impact tracing, capability-gated context packs, skill routing, proposal skeletons, and preview memory/compliance/planning helpers. Any step that implies autonomous patch execution, production MCP server behavior, generated tool activation, or universal shell/patch enforcement remains target architecture unless a runtime file and test prove otherwise.

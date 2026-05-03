@@ -1,0 +1,87 @@
+import fsExtra from "fs-extra";
+const { existsSync, readJsonSync, writeFileSync } = fsExtra;
+import { resolve } from "path";
+import { analyzeRepo } from "../../lib/analyze-repo.js";
+import { ensureRepomix } from "../../core/tool-installer.js";
+import { selectTier, getTierArtifacts } from "../../core/task-routing.js";
+import { generateMarkdown } from "./shared.js";
+
+export function registerAnalyzeCommands(program) {
+  program
+    .command("analyze <repoPath>")
+    .option("-o, --out <dir>", "output directory", ".cortex")
+    .option("-t, --tier <task>", "task description to extract context tier")
+    .option("-f, --format <format>", "output format: json, markdown, or both", "both")
+    .option("--no-install", "skip auto-installing missing tools")
+    .option("--skip-repomix", "skip RepoMix pack generation and write placeholder pack artifacts")
+    .action(async (repoPath, options) => {
+      const out = resolve(options.out);
+
+      try {
+        if (!options.noInstall && !options.skipRepomix) {
+          await ensureRepomix({ log: msg => process.stderr.write(msg + "\n") });
+        }
+
+        await analyzeRepo(repoPath, out, {
+          stdio: "inherit",
+          skipRepomix: options.skipRepomix === true,
+          log: message => {
+            process.stdout.write(`${message}\n`);
+          }
+        });
+
+        if (options.tier) {
+          const manifestPath = resolve(out, "manifest.json");
+
+          if (!existsSync(manifestPath)) {
+            process.stderr.write(`ERROR: manifest.json not found at ${manifestPath}\n`);
+            process.exit(1);
+          }
+
+          const manifest = readJsonSync(manifestPath);
+          const tier = selectTier(options.tier);
+          const { tierData, artifacts } = getTierArtifacts(manifest, tier);
+          const totalTokens = artifacts.reduce((sum, a) => sum + a.estimatedTokens, 0);
+
+          const result = {
+            task: options.tier,
+            selectedTier: tier,
+            estimatedTokens: totalTokens,
+            artifacts,
+            tierDefinition: tierData,
+          };
+
+          const format = options.format || "both";
+
+          if (format === "json" || format === "both") {
+            process.stdout.write("\n--- TIER EXTRACTION (JSON) ---\n");
+            process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+          }
+
+          if (format === "markdown" || format === "both") {
+            const markdown = generateMarkdown(result, repoPath);
+            process.stdout.write("\n--- TIER EXTRACTION (MARKDOWN) ---\n");
+            process.stdout.write(`${markdown}\n`);
+
+            const mdPath = resolve(out, "tier-extraction.md");
+            writeFileSync(mdPath, markdown);
+            process.stdout.write(`\n[Markdown saved to: ${mdPath}]\n`);
+          }
+
+          process.stdout.write("\n--- TIER SUMMARY ---\n");
+          process.stdout.write(`Task: ${options.tier}\n`);
+          process.stdout.write(`Selected Tier: ${tier}\n`);
+          process.stdout.write(`Estimated Tokens: ${totalTokens.toLocaleString()}\n`);
+          process.stdout.write(`Artifacts: ${artifacts.length}\n`);
+          for (const artifact of artifacts) {
+            process.stdout.write(`  - ${artifact.key}: ${artifact.estimatedTokens.toLocaleString()} tokens\n`);
+          }
+        }
+
+        process.stdout.write("done\n");
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+}

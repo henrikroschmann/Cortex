@@ -33,7 +33,7 @@ cortex patch generate <feature-description>
 - Rollback-ready diffs
 - Human approval gates
 
-[Design Document](./autonomous-patch-generation.md)
+Detailed design is not yet committed. Keep this as roadmap intent until runtime code and tests exist.
 
 #### Interactive Blueprint Builder
 
@@ -53,7 +53,7 @@ cortex blueprint build <service-name>
 - Architecture review gates
 - Export as code or blueprint
 
-[Design Document](./interactive-blueprint-builder.md)
+Detailed design is not yet committed. Keep this as roadmap intent until runtime code and tests exist.
 
 ### Tier 2: Continuous Compliance (Q3 2024)
 
@@ -80,7 +80,7 @@ cortex blueprint build <service-name>
 - Automatic remediation suggestions
 - Team-level compliance dashboards
 
-[Design Document](./continuous-compliance-monitoring.md)
+Detailed design is not yet committed. Keep this as roadmap intent until runtime code and tests exist.
 
 #### MCP Server Integration (Full Runtime)
 
@@ -102,7 +102,7 @@ cortex serve --mcp
 - Session persistence
 - Agent memory integration
 
-[Design Document](./mcp-server-integration.md)
+Detailed design is not yet committed. Keep this as roadmap intent until runtime code and tests exist.
 
 ### Tier 3: Autonomous Operations (Q4 2024)
 
@@ -125,7 +125,7 @@ cortex execute <task-id> \
 - Rollback orchestration
 - Integration with VCS
 
-[Design Document](./distributed-session-execution.md)
+Detailed design is not yet committed. Keep this as roadmap intent until runtime code and tests exist.
 
 #### Event-Driven Compliance Enforcement
 
@@ -146,7 +146,7 @@ cortex subscribe code-review-complete \
 - Integration with GitHub/GitLab
 - Team notification workflows
 
-[Design Document](./event-driven-compliance.md)
+Detailed design is not yet committed. Keep this as roadmap intent until runtime code and tests exist.
 
 ---
 
@@ -205,12 +205,12 @@ Each major feature has a detailed design document:
 
 | Feature | Status | Link |
 |---------|--------|------|
-| Autonomous Patch Generation | Design | [View](./autonomous-patch-generation.md) |
-| Interactive Blueprint Builder | Design | [View](./interactive-blueprint-builder.md) |
-| Continuous Compliance | Design | [View](./continuous-compliance-monitoring.md) |
-| MCP Server Integration | Design | [View](./mcp-server-integration.md) |
-| Distributed Sessions | Design | [View](./distributed-session-execution.md) |
-| Event-Driven Compliance | Design | [View](./event-driven-compliance.md) |
+| Autonomous Patch Generation | Planned | Roadmap intent only |
+| Interactive Blueprint Builder | Planned | Roadmap intent only |
+| Continuous Compliance | Planned | Roadmap intent only |
+| MCP Server Integration | Planned | Roadmap intent only |
+| Distributed Sessions | Planned | Roadmap intent only |
+| Event-Driven Compliance | Planned | Roadmap intent only |
 
 ---
 
@@ -229,12 +229,12 @@ Key architectural decisions are documented here:
 
 **Want to help shape the future?**
 
-1. Read the relevant design document
+1. Read the relevant roadmap section
 2. Open an issue with your feedback
 3. Propose alternatives with reasoning
 4. Participate in RFC discussions
 
-[Contribution Guide](../../CONTRIBUTING.md)
+Contribution guidance is tracked outside this package until a repository-level contribution guide is added.
 
 ---
 

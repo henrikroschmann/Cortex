@@ -59,9 +59,9 @@ notifyNodes.forEach(n => {
 
 Expected output might include:
 ```
-typescript:src/domain/task-service.ts:notifySubscribers
-typescript:src/infrastructure/subscribers.ts:notifySubscribers
-typescript:src/domain/task-events.ts:TaskCompletedEvent
+typescript:src/domain/task-service.ts:completeTask
+typescript:src/events/task-events.ts:publishTaskCompleted
+typescript:src/events/task-events.ts:subscribeToTaskEvents
 ```
 
 ### Step 1.3: Set Investigation Target
@@ -69,7 +69,7 @@ typescript:src/domain/task-events.ts:TaskCompletedEvent
 Pick the notification function:
 
 ```bash
-TARGET='typescript:src/infrastructure/subscribers.ts:notifySubscribers'
+TARGET='typescript:src/events/task-events.ts:publishTaskCompleted'
 ```
 
 ---
@@ -84,10 +84,10 @@ import fs from "node:fs";
 const edges = JSON.parse(fs.readFileSync("examples/task-service/.cortex/graph/edges.json", "utf8"));
 const nodes = JSON.parse(fs.readFileSync("examples/task-service/.cortex/graph/nodes.json", "utf8"));
 
-const target = "typescript:src/infrastructure/subscribers.ts:notifySubscribers";
+const target = "typescript:src/events/task-events.ts:publishTaskCompleted";
 const callers = edges.filter(e => e.target === target && e.kind === "call");
 
-console.log(`=== WHO CALLS notifySubscribers ===`);
+console.log(`=== WHO CALLS publishTaskCompleted ===`);
 callers.forEach(caller => {
   const source = nodes.find(n => n.id === caller.source);
   console.log(`${caller.source}`);
@@ -107,13 +107,13 @@ Look for try-catch blocks in callers:
 
 ```bash
 # Search for error handling patterns near notification calls
-grep -r "notifySubscribers\|notifySubscriber" examples/task-service/src --include="*.ts" -B 2 -A 2
+grep -r "publishTaskCompleted\|subscribeToTaskEvents\|publish(" examples/task-service/src --include="*.ts" -B 2 -A 2
 ```
 
 Look for:
 ```typescript
 try {
-  notifySubscribers(event);
+  publishTaskCompleted(event);
 } catch (error) {
   // Silently swallows the error!
   console.log("skip");  // ← ROOT CAUSE
@@ -122,7 +122,7 @@ try {
 
 ### Step 2.3: Full Backward Trace
 
-Trace from notifySubscribers backwards through call stack:
+Trace from publishTaskCompleted backwards through call stack:
 
 ```bash
 node cli/index.js trace-impact "$TARGET" \
@@ -135,7 +135,7 @@ cat examples/task-service/.cortex/bug-investigation/backward-trace.json | jq '.'
 
 This shows:
 - Direct callers (task-service.ts:completeTask)
-- Who calls those (task-workflow.ts)
+- Who calls those (tasks.ts)
 - Who calls those (REST endpoints, tests)
 - **The full call stack**
 
@@ -156,28 +156,28 @@ cat > examples/task-service/.cortex/bug-investigation/root-cause-hypothesis.md <
 
 ### Backward Path
 completeTask()
-  → try-catch around notifySubscribers()
+  → try-catch around publishTaskCompleted()
     → catch silently swallows errors
       → Missing re-throw or logging
 
 ### Call Stack
 REST /api/tasks/complete
-  → task-workflow.completeTask()
+  → tasks.completeTaskHandler()
     → task-service.completeTask()
-      → notifySubscribers()
+      → publishTaskCompleted()
         → ERROR SWALLOWED HERE
 
 ## Root Cause Assessment
 
 **Likely:** Error in try-catch block
-- completeTask() calls notifySubscribers() in try-catch
+- completeTask() calls publishTaskCompleted() in try-catch
 - catch block suppresses errors with just console.log
 - When subscriber is unavailable, error is silently eaten
 
 **Suspected Code:**
 ```typescript
 try {
-  notifySubscribers(event);  // Might throw on network error
+  publishTaskCompleted(event);  // Might throw on network error
 } catch (error) {
   console.log("Warning: notification failed");  // Not logging actual error!
   // Task is still marked complete anyway
@@ -186,7 +186,7 @@ try {
 ```
 
 ## Evidence
-1. Backward trace shows notifySubscribers wrapped in task-service.completeTask()
+1. Backward trace shows publishTaskCompleted wrapped in task-service.completeTask()
 2. Call happens in error-prone context (subscriber list iteration?)
 3. No error propagation after notification fails
 4. Task completion proceeds regardless
@@ -200,9 +200,9 @@ cat examples/task-service/.cortex/bug-investigation/root-cause-hypothesis.md
 
 ## Phase 3: Forward Impact Analysis (Scope of Fix)
 
-### Step 3.1: Find All Calls to notifySubscribers
+### Step 3.1: Find All Calls to publishTaskCompleted
 
-Now trace **forward** from notifySubscribers to find all code that depends on it working:
+Now trace **forward** from publishTaskCompleted to find all code that depends on it working:
 
 ```bash
 node --input-type=module -e '
@@ -210,10 +210,10 @@ import fs from "node:fs";
 const edges = JSON.parse(fs.readFileSync("examples/task-service/.cortex/graph/edges.json", "utf8"));
 const nodes = JSON.parse(fs.readFileSync("examples/task-service/.cortex/graph/nodes.json", "utf8"));
 
-const target = "typescript:src/infrastructure/subscribers.ts:notifySubscribers";
+const target = "typescript:src/events/task-events.ts:publishTaskCompleted";
 const outgoing = edges.filter(e => e.source === target);
 
-console.log("\n=== WHAT notifySubscribers CALLS (Dependencies) ===");
+console.log("\n=== WHAT publishTaskCompleted CALLS (Dependencies) ===");
 outgoing.forEach(call => {
   const targetNode = nodes.find(n => n.id === call.target);
   if (targetNode) {
@@ -221,9 +221,9 @@ outgoing.forEach(call => {
   }
 });
 
-// Find what calls notifySubscribers
+// Find what calls publishTaskCompleted
 const incoming = edges.filter(e => e.target === target && e.kind === "call");
-console.log("\n=== WHAT CALLS notifySubscribers (Dependents) ===");
+console.log("\n=== WHAT CALLS publishTaskCompleted (Dependents) ===");
 incoming.forEach(call => {
   const caller = nodes.find(n => n.id === call.source);
   if (caller) {
@@ -307,7 +307,7 @@ cat > examples/task-service/.cortex/capabilities/debugger.json <<'EOF'
       "operation": "propose_patch",
       "resources": [
         "src/domain/**",
-        "src/infrastructure/subscribers.ts",
+        "src/events/task-events.ts",
         "src/tests/**"
       ]
     }
@@ -329,7 +329,7 @@ EOF
 ```bash
 mkdir -p examples/task-service/.cortex/bug-investigation
 
-TARGET='typescript:src/infrastructure/subscribers.ts:notifySubscribers'
+TARGET='typescript:src/events/task-events.ts:publishTaskCompleted'
 
 node cli/index.js propose "Fix silent failure in task completion notifications" \
   --target "$TARGET" \
@@ -351,13 +351,13 @@ cat > "examples/task-service/.cortex/bug-investigation/proposals/$BUG_PROP/fix-s
 # Bug Fix Strategy
 
 ## Problem
-notifySubscribers() failures are silently swallowed in completeTask() try-catch block.
+publishTaskCompleted() failures are silently swallowed in completeTask() try-catch block.
 
 ## Root Cause
 ```typescript
 // BROKEN: In completeTask()
 try {
-  notifySubscribers(event);
+  publishTaskCompleted(event);
 } catch (error) {
   console.log("Warning: notification failed");  // ← Silently swallows
   // continues anyway
@@ -370,18 +370,18 @@ try {
 ```typescript
 // In completeTask()
 try {
-  notifySubscribers(event);
+  publishTaskCompleted(event);
 } catch (error) {
   logger.error("Task completion notification failed", { taskId, error });
   throw error;  // ← Propagate to caller
 }
 
-// Caller (task-workflow) must decide: retry or fail complete?
+// Caller (tasks handler) must decide: retry or fail complete?
 ```
 
 ### Option B: Retry with Circuit Breaker
 ```typescript
-// In notifySubscribers()
+// In publishTaskCompleted()
 const maxRetries = 3;
 let lastError;
 for (let i = 0; i < maxRetries; i++) {
@@ -405,7 +405,7 @@ throw lastError;
 
 ## Verification
 ```bash
-npm test -- --grep "notifySubscribers|completeTask"
+npm test -- --grep "publishTaskCompleted|completeTask"
 # Must pass ALL tests related to notification
 ```
 
@@ -437,10 +437,10 @@ echo "Tests mentioning 'subscriber':"
 grep -r "test.*subscriber\|it.*subscriber" \
   examples/task-service/src/tests --include="*.ts" | wc -l
 
-# Find all tests touching notifySubscribers function
+# Find all tests touching publishTaskCompleted function
 echo ""
-echo "Tests that directly call notifySubscribers():"
-grep -r "notifySubscribers\|notifySubscriber" \
+echo "Tests that directly call publishTaskCompleted():"
+grep -r "publishTaskCompleted\|publishTaskCompleted" \
   examples/task-service/src/tests --include="*.ts"
 
 echo ""
@@ -466,13 +466,13 @@ cat > examples/task-service/.cortex/bug-investigation/regression-test.md <<'EOF'
 ## Scenario
 1. Task in "active" status
 2. completeTask() called
-3. notifySubscribers() throws error
+3. publishTaskCompleted() throws error
 4. completeTask() should propagate error (not silent)
 5. Task status should NOT change
 
 ## Implementation
 ```typescript
-test("completeTask should fail if notifySubscribers throws", async () => {
+test("completeTask should fail if publishTaskCompleted throws", async () => {
   const mockSubscriber = mock(() => {
     throw new Error("Subscriber unreachable");
   });
@@ -480,7 +480,7 @@ test("completeTask should fail if notifySubscribers throws", async () => {
   const task = { id: "123", status: "active" };
   
   expect(() => {
-    completeTask(task, { notifySubscribers: mockSubscriber });
+    completeTask(task, { publishTaskCompleted: mockSubscriber });
   }).toThrow("Subscriber unreachable");
   
   // Task should NOT have status changed
@@ -511,7 +511,7 @@ cat > "examples/task-service/.cortex/bug-investigation/proposals/$BUG_PROP/memor
 {
   "id": "mem_notification_bug_001",
   "type": "bug_pattern",
-  "scope": ["src/domain/task-service.ts", "src/infrastructure/subscribers.ts"],
+  "scope": ["src/domain/task-service.ts", "src/events/task-events.ts"],
   "claim": "Notification failures in task-service were silently swallowed; now properly logged and propagated",
   "pattern": {
     "name": "Silent Error in Notification Code",
@@ -610,3 +610,7 @@ node cli/index.js memory accept "$BUG_PROP" \
 
 ❌ Forget to document bug pattern
 ✅ Accept into memory for prevention
+
+## Current implementation status
+
+This playbook is valid as an evidence-first workflow for the current v0.1.1 CLI surface. Cortex directly supports repository analysis, graph artifacts, impact tracing, capability-gated context packs, skill routing, proposal skeletons, and preview memory/compliance/planning helpers. Any step that implies autonomous patch execution, production MCP server behavior, generated tool activation, or universal shell/patch enforcement remains target architecture unless a runtime file and test prove otherwise.

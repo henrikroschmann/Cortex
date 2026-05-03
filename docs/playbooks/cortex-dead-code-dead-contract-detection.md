@@ -112,7 +112,7 @@ cat > examples/task-service/.cortex/removal-candidates.md <<'EOF'
 
 ## High confidence
 - `legacyComputerId` field in `TaskCompletedPayload`
-- `src/infrastructure/legacy-sync.ts`
+- `src/events/legacy-sync.ts`
 
 ## Medium confidence
 - `src/domain/old-task-retrieval.ts` (referenced only by legacy tests)
@@ -148,8 +148,8 @@ EOF
 
 ```bash
 cat > examples/task-service/.cortex/safe-delete-proposal.patch <<'EOF'
---- a/src/domain/task-events.ts
-+++ b/src/domain/task-events.ts
+--- a/src/events/task-events.ts
++++ b/src/events/task-events.ts
 @@
 -  legacyComputerId?: string;
 +  // legacyComputerId removed after consumer validation
@@ -171,3 +171,7 @@ EOF
 - Always verify with tests and runtime evidence.
 - Keep low-confidence removals behind feature flags or in a cleanup PR.
 - Consult consumers before removing shared contracts.
+
+## Current implementation status
+
+This playbook is valid as an evidence-first workflow for the current v0.1.1 CLI surface. Cortex directly supports repository analysis, graph artifacts, impact tracing, capability-gated context packs, skill routing, proposal skeletons, and preview memory/compliance/planning helpers. Any step that implies autonomous patch execution, production MCP server behavior, generated tool activation, or universal shell/patch enforcement remains target architecture unless a runtime file and test prove otherwise.

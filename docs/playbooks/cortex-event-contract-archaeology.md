@@ -60,7 +60,7 @@ grep -R "TaskUpdated\|TaskCompleted\|DeviceUpdated" examples/task-service/src --
 node --input-type=module -e '
 import fs from "node:fs";
 const edges = JSON.parse(fs.readFileSync("examples/task-service/.cortex/graph/edges.json", "utf8"));
-const eventId = "typescript:src/domain/task-events.ts:TaskCompleted";
+const eventId = "typescript:src/events/task-events.ts:TaskCompleted";
 const publishers = edges.filter(e => e.target === eventId && e.kind === "publish");
 console.log(publishers);
 '
@@ -76,7 +76,7 @@ console.log(publishers);
 node --input-type=module -e '
 import fs from "node:fs";
 const edges = JSON.parse(fs.readFileSync("examples/task-service/.cortex/graph/edges.json", "utf8"));
-const eventId = "typescript:src/domain/task-events.ts:TaskCompleted";
+const eventId = "typescript:src/events/task-events.ts:TaskCompleted";
 const consumers = edges.filter(e => e.source === eventId && e.kind === "consume");
 fs.writeFileSync("examples/task-service/.cortex/event-contract-consumers.json", JSON.stringify(consumers, null, 2));
 console.log(`Found ${consumers.length} consumers.`);
@@ -169,3 +169,7 @@ EOF
 - Never remove fields without consumer confirmation.
 - Validate event versioning assumptions before operation.
 - Treat deprecated fields as “candidate for removal,” not immediate deletion.
+
+## Current implementation status
+
+This playbook is valid as an evidence-first workflow for the current v0.1.1 CLI surface. Cortex directly supports repository analysis, graph artifacts, impact tracing, capability-gated context packs, skill routing, proposal skeletons, and preview memory/compliance/planning helpers. Any step that implies autonomous patch execution, production MCP server behavior, generated tool activation, or universal shell/patch enforcement remains target architecture unless a runtime file and test prove otherwise.

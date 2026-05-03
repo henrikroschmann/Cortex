@@ -7,104 +7,112 @@
     <link rel="stylesheet" href="/styles.css">
   </head>
   <body>
-    <header class="topbar">
-      <div>
-        <h1>Cortex Dashboard</h1>
-        <p id="repoPath" class="muted">Loading repository artifacts...</p>
-      </div>
-      <div id="statusPill" class="status">Loading</div>
-    </header>
+    <div class="app-shell">
+      <aside class="rail" aria-label="Cortex navigation">
+        <div class="rail-mark">CX</div>
+        <div class="rail-label">System Analysis Mod</div>
+        <div id="statusPill" class="status">Loading</div>
+      </aside>
 
-    <main class="layout">
-      <section class="overview">
-        <div class="metric">
-          <span class="label">Nodes</span>
-          <strong id="nodeCount">0</strong>
-        </div>
-        <div class="metric">
-          <span class="label">Edges</span>
-          <strong id="edgeCount">0</strong>
-        </div>
-        <div class="metric">
-          <span class="label">Facts</span>
-          <strong id="factCount">0</strong>
-        </div>
-        <div class="metric">
-          <span class="label">Entrypoints</span>
-          <strong id="entrypointCount">0</strong>
-        </div>
-      </section>
-
-      <section id="warnings" class="warnings hidden"></section>
-
-      <section class="workspace">
-        <aside class="sidebar">
-          <div class="panel">
-            <h2>Graph Filters</h2>
-            <label>
-              Search
-              <input id="searchInput" type="search" placeholder="symbol, file, role">
-            </label>
-            <label>
-              Node type
-              <select id="typeFilter">
-                <option value="">All node types</option>
-              </select>
-            </label>
-            <label>
-              Role
-              <select id="roleFilter">
-                <option value="">All roles</option>
-              </select>
-            </label>
-            <label>
-              Edge type
-              <select id="edgeFilter">
-                <option value="">All edge types</option>
-              </select>
-            </label>
-            <button id="refreshGraph" type="button">Refresh Graph</button>
+      <main class="main-stage">
+        <section class="hero">
+          <div class="hero-kickers">
+            <span>01 Interactive</span>
+            <span>Cortex Core</span>
           </div>
-
-          <div class="panel">
-            <h2>Entrypoints</h2>
-            <ul id="entrypointList" class="compact-list"></ul>
+          <div class="hero-grid">
+            <div>
+              <h1>Cortex<br>Analytics</h1>
+              <p id="repoPath" class="repo-path">Loading repository artifacts...</p>
+            </div>
+            <p class="hero-copy">
+              A systematic map of repository architecture, graph relationships, and traceable code impact.
+            </p>
           </div>
-        </aside>
+        </section>
+
+        <section id="warnings" class="warnings hidden"></section>
 
         <section class="graph-area">
+          <div class="graph-controls">
+            <div class="search-control">
+              <input id="searchInput" type="search" placeholder="SEARCH_SYMBOLS">
+              <button id="refreshGraph" type="button" aria-label="Refresh graph">Refresh</button>
+            </div>
+            <div class="filter-row">
+              <label>
+                Node
+                <select id="typeFilter">
+                  <option value="">All node types</option>
+                </select>
+              </label>
+              <label>
+                Role
+                <select id="roleFilter">
+                  <option value="">All roles</option>
+                </select>
+              </label>
+              <label>
+                Edge
+                <select id="edgeFilter">
+                  <option value="">All edge types</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
           <div class="graph-toolbar">
             <h2>Repository Graph</h2>
             <span id="graphStats" class="muted"></span>
           </div>
           <canvas id="graphCanvas" width="960" height="620"></canvas>
         </section>
+      </main>
 
-        <aside class="detail">
-          <div class="panel">
-            <h2>Selected Node</h2>
-            <div id="nodeDetails" class="empty">Select a graph node.</div>
-            <button id="traceButton" type="button" disabled>Trace Impact</button>
+      <aside class="data-pane">
+        <section class="overview" aria-label="Repository metrics">
+          <div class="metric">
+            <span class="label">Total Nodes</span>
+            <strong id="nodeCount">0</strong>
           </div>
-
-          <div class="panel">
-            <h2>Trace Impact</h2>
-            <pre id="traceOutput" class="trace">No trace run yet.</pre>
+          <div class="metric">
+            <span class="label">Edge Count</span>
+            <strong id="edgeCount">0</strong>
           </div>
-        </aside>
-      </section>
+          <div class="metric">
+            <span class="label">Active Facts</span>
+            <strong id="factCount">0</strong>
+          </div>
+          <div class="metric">
+            <span class="label">Entrypoints</span>
+            <strong id="entrypointCount">0</strong>
+          </div>
+        </section>
 
-      <section class="insights">
-        <div class="panel">
-          <h2>Repo Insights</h2>
-          <div id="factBreakdown" class="breakdown"></div>
-        </div>
-        <div class="panel">
+        <section class="panel selected-panel">
+          <h2>Selected Node</h2>
+          <div id="nodeDetails" class="empty">Select a graph node.</div>
+          <button id="traceButton" type="button" disabled>Trace Impact</button>
+          <div id="traceOutput" class="trace empty-trace">No trace run yet.</div>
+        </section>
+
+        <section class="panel">
           <h2>Architecture Summary</h2>
-          <pre id="architectureSummary" class="architecture"></pre>
-        </div>
-      </section>
-    </main>
+          <div id="architectureSummary" class="architecture"></div>
+        </section>
+
+        <section class="panel split-panel">
+          <div>
+            <h2>Repo Insights</h2>
+            <div id="factBreakdown" class="breakdown"></div>
+          </div>
+          <div>
+            <h2>Entrypoints</h2>
+            <ul id="entrypointList" class="compact-list"></ul>
+          </div>
+        </section>
+      </aside>
+    </div>
 
     <script src="/app.js"></script>
   </body>

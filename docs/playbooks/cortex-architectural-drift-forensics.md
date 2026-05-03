@@ -40,7 +40,7 @@ This is architectural regression analysis across Git history.
 ### Step 1.1: Identify baseline commit
 
 ```bash
-git log --oneline -- src/domain src/application | head -20
+git log --oneline -- src/domain src/api | head -20
 ```
 
 ### Step 1.2: Generate graph snapshot for baseline and current
@@ -143,7 +143,7 @@ cat > examples/task-service/.cortex/evidence-path.md <<'EOF'
 - Violated rule: no-persistent-domain-write-to-reporting-db
 - Path:
   - src/domain/reporting-writer.ts
-  - src/infrastructure/reporting-db.ts
+  - src/events/reporting-db.ts
 EOF
 ```
 
@@ -189,3 +189,7 @@ EOF
 - Confirm the baseline commit represents the intended architecture.
 - Use bisect only if the rule is stable and the graph generation is deterministic.
 - Treat historical drift reports as a starting point for remediation discussion.
+
+## Current implementation status
+
+This playbook is valid as an evidence-first workflow for the current v0.1.1 CLI surface. Cortex directly supports repository analysis, graph artifacts, impact tracing, capability-gated context packs, skill routing, proposal skeletons, and preview memory/compliance/planning helpers. Any step that implies autonomous patch execution, production MCP server behavior, generated tool activation, or universal shell/patch enforcement remains target architecture unless a runtime file and test prove otherwise.

@@ -1,0 +1,11 @@
+{
+    "mcpServers":
+    {
+        "cortex": {
+            "command": "cortex",
+            "args": ["mcp"],
+            "timeout": 30000,
+            "trust": false
+        }
+    }   
+}

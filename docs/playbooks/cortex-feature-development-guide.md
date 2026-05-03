@@ -53,7 +53,7 @@ symbols.forEach(s => console.log(`${s.id}\n  file: ${s.file}\n  kind: ${s.kind}\
 Look for:
 - `completeTask` function (our target)
 - `Task` interface
-- `TaskStore` class
+- `task-store module` class
 - `TaskEvent` or similar (if exists)
 - Any event publisher pattern
 
@@ -93,19 +93,19 @@ node cli/index.js trace-impact "$TARGET" \
   "target": "typescript:src/domain/task-service.ts:completeTask",
   "directImpact": [
     // Immediate callers and callees
-    "typescript:src/domain/task-store.ts:updateTask",
-    "typescript:src/application/task-workflow.ts:markComplete"
+    "typescript:src/db/task-store.ts:saveTask",
+    "typescript:src/api/tasks.ts:completeTaskHandler"
   ],
   "indirectImpact": [
     // Second-order effects
-    "typescript:src/infrastructure/event-bus.ts:publish",
-    "typescript:src/ui/task-list.ts:refreshTasks"
+    "typescript:src/events/task-events.ts:publish",
+    "typescript:examples/task-service/scenarios/task-service.scenario.ts:runTaskServiceScenario"
   ],
   "requiredContext": [
     // Symbols you MUST understand to change this safely
-    "typescript:src/domain/task.ts:Task",
-    "typescript:src/domain/task-events.ts:TaskEvent",
-    "typescript:src/infrastructure/subscribers.ts:notifySubscribers"
+    "typescript:src/domain/task-service.ts:Task",
+    "typescript:src/events/task-events.ts:TaskEvent",
+    "typescript:src/events/task-events.ts:publishTaskCompleted"
   ],
   "riskLevel": "medium",
   "warnings": [
@@ -248,7 +248,7 @@ cat > examples/task-service/.cortex/capabilities/developer.json <<'EOF'
       "operation": "propose_patch",
       "resources": [
         "src/domain/**",
-        "src/application/**",
+        "src/api/**",
         "src/tests/**"
       ]
     }
@@ -258,7 +258,7 @@ cat > examples/task-service/.cortex/capabilities/developer.json <<'EOF'
     "max_diff_lines": 500,
     "network": "deny",
     "shell": "deny",
-    "denied_paths": ["**/.env", "**/secrets/**", "src/infrastructure/**"],
+    "denied_paths": ["**/.env", "**/secrets/**", "src/events/**"],
     "verification_required": ["npm test"]
   },
   "human_approval_required": true
@@ -283,7 +283,7 @@ node cli/index.js context "Implement task completed event emission" \
 - Approved memory from previous similar changes
 
 **What the developer doesn't see:**
-- Infrastructure details (event-bus impl)
+- Event module details (task-events implementation)
 - Secrets/config
 - Cannot propose patches to infrastructure
 
@@ -776,3 +776,7 @@ The **target state** adds:
 - Continuous memory refinement (adjust memory based on PR feedback)
 
 Stay tuned for updates as Cortex evolves.
+
+## Current implementation status
+
+This playbook is valid as an evidence-first workflow for the current v0.1.1 CLI surface. Cortex directly supports repository analysis, graph artifacts, impact tracing, capability-gated context packs, skill routing, proposal skeletons, and preview memory/compliance/planning helpers. Any step that implies autonomous patch execution, production MCP server behavior, generated tool activation, or universal shell/patch enforcement remains target architecture unless a runtime file and test prove otherwise.

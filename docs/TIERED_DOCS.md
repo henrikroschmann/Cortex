@@ -6,7 +6,7 @@ stability: stable
 
 # Cortex Documentation Tiers
 
-This document explains the three-tier documentation structure for Cortex.
+This document explains the four-tier documentation structure for Cortex.
 
 ## Overview
 
@@ -35,9 +35,9 @@ Features in this tier are:
 
 ### Examples
 
-- `docs/current/analyzing-repositories.md` — cortex analyze
-- `docs/current/trace-impact.md` — cortex trace-impact
-- `docs/current/compliance-checks.md` — cortex compliance check (v1)
+- `docs/current/README.md` — stable `analyze` and `trace-impact` CLI surface
+- `docs/current-state/runtime-boundary-v0.1.1.md` — current runtime boundary
+- `docs/current-state/implemented-vs-target.md` — implementation matrix
 
 ### Migration Path
 
@@ -61,10 +61,9 @@ Features in this tier are:
 
 ### Examples
 
-- `docs/preview/feature-plan-v2.md` — cortex feature plan with slices
-- `docs/preview/compliance-detectors-v2.md` — cortex compliance run-all
-- `docs/preview/pattern-package-v2.md` — cortex pattern extract --target-service
-- `docs/preview/blueprint-to-tasks.md` — cortex service blueprint --generate-tasks
+- `docs/preview/README.md` — proposal lifecycle, patch validation, memory refresh, feature planning, compliance detectors, patterns, blueprints, and eval harness
+- `docs/playbooks/cortex-v0.1.1-preview.md` — full preview workflow example
+- `docs/playbooks/README.md` — long-form workflow catalog
 
 ### Migration Path
 
@@ -93,10 +92,9 @@ Features in this tier are:
 
 ### Examples
 
-- `docs/target/mcp-server-integration.md` — Full MCP stdio runtime
-- `docs/target/autonomous-patch-generation.md` — Automatic code patch creation
-- `docs/target/continuous-compliance-monitoring.md` — CI/CD gate enforcement
-- `docs/target/distributed-session-execution.md` — Multi-step approval workflows
+- `docs/target/README.md` — target architecture roadmap
+- `docs/architecture/system-overview.md` — current implementation mapped to target direction
+- `docs/roadmap/version-roadmap.md` — staged release direction
 
 ### Migration Path
 

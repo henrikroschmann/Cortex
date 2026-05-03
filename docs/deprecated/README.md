@@ -15,9 +15,9 @@ This folder contains features that are being phased out or removed.
 
 | Feature | Deprecated In | Removed In | Replacement |
 |---------|---------------|------------|-------------|
-| Compliance v1 (check) | 0.2.0 | 0.3.0 | [Compliance v2 detectors](../preview/compliance-detectors-v2.md) |
-| Feature plan v1 | 0.2.0 | 0.3.0 | [Feature plan v2 with slices](../preview/feature-plan-v2.md) |
-| Pattern extraction (v1) | 0.2.0 | 0.4.0 | [Pattern package v2 with templates](../preview/pattern-package-v2.md) |
+| Compliance v1 (check) | 0.2.0 | 0.3.0 | Compliance v2 detectors, documented in `docs/preview/README.md` |
+| Feature plan v1 | 0.2.0 | 0.3.0 | Feature plan v2 with slices, documented in `docs/preview/README.md` |
+| Pattern extraction (v1) | 0.2.0 | 0.4.0 | Pattern package v2 with templates, documented in `docs/preview/README.md` |
 
 ---
 
@@ -25,7 +25,7 @@ This folder contains features that are being phased out or removed.
 
 **Deprecated:** 0.2.0  
 **Removed:** 0.3.0  
-**Replacement:** [Compliance Detectors v2](../preview/compliance-detectors-v2.md)
+**Replacement:** Compliance Detectors v2 in `docs/preview/README.md`
 
 ### What's changing?
 
@@ -53,7 +53,7 @@ cortex compliance run-all --facts <file>
 3. Update your CI/CD pipeline to use new command
 4. Provide feedback if detectors need tuning
 
-[Migration Guide](./migrate-compliance-v1-to-v2.md)
+Migration guidance is kept inline in this page until a full migration guide is added.
 
 ---
 
@@ -61,7 +61,7 @@ cortex compliance run-all --facts <file>
 
 **Deprecated:** 0.2.0  
 **Removed:** 0.3.0  
-**Replacement:** [Feature Plan v2 with Slices](../preview/feature-plan-v2.md)
+**Replacement:** Feature Plan v2 with Slices in `docs/preview/README.md`
 
 ### What's changing?
 
@@ -90,7 +90,7 @@ cortex feature plan --task "add review workflow" --target review-service --slice
 3. Integrate risk analysis into planning
 4. Update documentation to reference new contract checks
 
-[Migration Guide](./migrate-feature-plan-v1-to-v2.md)
+Migration guidance is kept inline in this page until a full migration guide is added.
 
 ---
 
@@ -98,7 +98,7 @@ cortex feature plan --task "add review workflow" --target review-service --slice
 
 **Deprecated:** 0.2.0  
 **Removed:** 0.4.0  
-**Replacement:** [Pattern Package v2 with Templates](../preview/pattern-package-v2.md)
+**Replacement:** Pattern Package v2 with Templates in `docs/preview/README.md`
 
 ### What's changing?
 
@@ -127,7 +127,7 @@ cortex pattern extract --source-service order-service --target-service review-se
 3. Use new templateFiles and roleMappings in blueprints
 4. Migrate to blueprint-to-tasks for code generation
 
-[Migration Guide](./migrate-pattern-v1-to-v2.md)
+Migration guidance is kept inline in this page until a full migration guide is added.
 
 ---
 
@@ -213,14 +213,6 @@ Version 0.4.x
 ├── pattern v2 ✅ (current, v1 removed)
 └── blueprint-to-tasks ✨ (preview)
 ```
-
----
-
-## Migration Guides
-
-- [Compliance v1 → v2](./migrate-compliance-v1-to-v2.md)
-- [Feature Plan v1 → v2](./migrate-feature-plan-v1-to-v2.md)
-- [Pattern v1 → v2](./migrate-pattern-v1-to-v2.md)
 
 ---
 

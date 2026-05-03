@@ -1,4 +1,4 @@
-import { execaSync } from "execa";
+import { spawnSync } from "child_process";
 import { normalizeArchitectureFacts } from "../architecture-facts.js";
 import { buildIndexes } from "./build-indexes.js";
 import { confidenceFromEvidence, EdgeTypes, GRAPH_VERSION, NodeTypes } from "./schema.js";
@@ -116,7 +116,8 @@ function makeEdge(id, type, from, to, evidenceItems, attributes = {}, flags = {}
 
 function currentCommit(repoRoot) {
   try {
-    return execaSync("git", ["-C", repoRoot, "rev-parse", "HEAD"]).stdout.trim();
+    const result = spawnSync("git", ["-C", repoRoot, "rev-parse", "HEAD"], { encoding: "utf8" });
+    return result.status === 0 ? result.stdout.trim() : "unknown";
   } catch {
     return "unknown";
   }

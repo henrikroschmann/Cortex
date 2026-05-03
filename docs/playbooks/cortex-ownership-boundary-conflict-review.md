@@ -44,7 +44,7 @@ grep -R "owner\|team\|service-owner" examples/task-service | head -40
 ### Step 1.2: Inspect recent commit history
 
 ```bash
-git log --oneline -- src/domain src/application | head -30
+git log --oneline -- src/domain src/api | head -30
 ```
 
 ---
@@ -54,7 +54,7 @@ git log --oneline -- src/domain src/application | head -30
 ### Step 2.1: Identify dominant contributors
 
 ```bash
-git shortlog -sn -- src/domain src/application | head -20
+git shortlog -sn -- src/domain src/api | head -20
 ```
 
 ### Step 2.2: Find shared domain/cross-service code
@@ -81,7 +81,7 @@ cat > examples/task-service/.cortex/ambiguous-ownership-areas.md <<'EOF'
 
 - `src/domain/device-model.ts` is edited by both DeviceService and InventoryService contributors.
 - `src/shared/contracts/device-contract.ts` is referenced by multiple services with no single owner.
-- `src/infrastructure/legacy-sync.ts` is a boundary crossing implementation used by two teams.
+- `src/events/legacy-sync.ts` is a boundary crossing implementation used by two teams.
 EOF
 ```
 
@@ -133,3 +133,7 @@ EOF
 - Validate ownership recommendations with team leads.
 - Use boundary conflict findings to improve CODEOWNERS and service metadata.
 - Treat this as a coordination tool, not a rigid enforcement mechanism.
+
+## Current implementation status
+
+This playbook is valid as an evidence-first workflow for the current v0.1.1 CLI surface. Cortex directly supports repository analysis, graph artifacts, impact tracing, capability-gated context packs, skill routing, proposal skeletons, and preview memory/compliance/planning helpers. Any step that implies autonomous patch execution, production MCP server behavior, generated tool activation, or universal shell/patch enforcement remains target architecture unless a runtime file and test prove otherwise.

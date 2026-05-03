@@ -72,8 +72,31 @@ function renderWarnings(summary) {
     return;
   }
 
+  const warningCounts = new Map();
+  for (const warning of warnings) {
+    warningCounts.set(warning, (warningCounts.get(warning) || 0) + 1);
+  }
+  const groupedWarnings = [...warningCounts.entries()];
+  const repeatedCount = warnings.length - groupedWarnings.length;
+  const repeatedLabel = repeatedCount > 0 ? `, ${formatNumber(repeatedCount)} repeated` : "";
+
   els.warnings.classList.remove("hidden");
-  els.warnings.innerHTML = warnings.map(warning => `<div>${escapeHtml(warning)}</div>`).join("");
+  els.warnings.innerHTML = `
+    <details>
+      <summary>
+        <span>Artifact Warnings</span>
+        <strong>${formatNumber(warnings.length)} total${repeatedLabel}</strong>
+      </summary>
+      <div class="warning-list">
+        ${groupedWarnings.map(([warning, count]) => `
+          <div class="warning-row">
+            <span>${escapeHtml(warning)}</span>
+            ${count > 1 ? `<strong>x${formatNumber(count)}</strong>` : ""}
+          </div>
+        `).join("")}
+      </div>
+    </details>
+  `;
   els.statusPill.textContent = "Review";
   els.statusPill.className = "status warn";
 }
@@ -102,7 +125,7 @@ function renderSummary(summary) {
   }
 
   renderBreakdown(summary.counts.factKinds || {});
-  els.architectureSummary.textContent = summary.architecture || "No architecture summary artifact found.";
+  els.architectureSummary.innerHTML = renderMarkdown(summary.architecture || "No architecture summary artifact found.");
   renderWarnings(summary);
 }
 
@@ -136,8 +159,8 @@ function getCss(name) {
 
 function layoutGraph(nodes) {
   const rect = els.canvas.getBoundingClientRect();
-  const width = Math.max(els.canvas.width, rect.width);
-  const height = Math.max(els.canvas.height, rect.height);
+  const width = Math.max(320, rect.width);
+  const height = Math.max(360, rect.height);
   const centerX = width / 2;
   const centerY = height / 2;
   const radius = Math.max(120, Math.min(width, height) * 0.38);
@@ -173,7 +196,7 @@ function drawGraph() {
   state.positions = layoutGraph(nodes);
 
   ctx.lineWidth = 1;
-  ctx.strokeStyle = "rgba(70, 82, 95, 0.28)";
+  ctx.strokeStyle = "rgba(10, 10, 10, 0.18)";
   for (const edge of edges) {
     const from = state.positions.get(edge.from);
     const to = state.positions.get(edge.to);
@@ -189,22 +212,30 @@ function drawGraph() {
     if (!pos) continue;
     const selected = node.id === state.selectedNodeId;
     ctx.beginPath();
-    ctx.fillStyle = colorFor(node);
-    ctx.strokeStyle = selected ? "#111827" : "#ffffff";
-    ctx.lineWidth = selected ? 4 : 2;
-    ctx.arc(pos.x, pos.y, selected ? 8 : 6, 0, Math.PI * 2);
+    ctx.fillStyle = selected ? getCss("--accent") : colorFor(node);
+    ctx.strokeStyle = selected ? "#0a0a0a" : "#ffffff";
+    ctx.lineWidth = selected ? 3 : 1.5;
+    ctx.arc(pos.x, pos.y, selected ? 7 : 4, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }
 
-  ctx.fillStyle = "#17202a";
-  ctx.font = "12px sans-serif";
-  for (const node of nodes.slice(0, 80)) {
+  ctx.font = "700 10px Helvetica, Arial, sans-serif";
+  ctx.textBaseline = "middle";
+  for (const node of nodes) {
     const pos = state.positions.get(node.id);
     if (!pos) continue;
     const label = node.name || node.file || node.id;
-    ctx.fillText(label.slice(0, 28), pos.x + 10, pos.y + 4);
+    const displayLabel = label.slice(0, 34).toUpperCase();
+    const x = pos.x + 9;
+    const y = pos.y;
+    const metrics = ctx.measureText(displayLabel);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.86)";
+    ctx.fillRect(x - 3, y - 7, metrics.width + 6, 14);
+    ctx.fillStyle = node.id === state.selectedNodeId ? getCss("--accent") : "#0a0a0a";
+    ctx.fillText(displayLabel, x, y);
   }
+  ctx.textBaseline = "alphabetic";
 }
 
 function graphQuery() {
@@ -253,6 +284,241 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
+function renderInlineMarkdown(value) {
+  return escapeHtml(value)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+}
+
+function flushMarkdownBlock(parts, block) {
+  if (block.type === "ul" && block.items.length) {
+    parts.push(`<ul>${block.items.map(item => `<li>${renderInlineMarkdown(item)}</li>`).join("")}</ul>`);
+  }
+  if (block.type === "ol" && block.items.length) {
+    parts.push(`<ol>${block.items.map(item => `<li>${renderInlineMarkdown(item)}</li>`).join("")}</ol>`);
+  }
+  if (block.paragraph.length) {
+    parts.push(`<p>${renderInlineMarkdown(block.paragraph.join(" "))}</p>`);
+  }
+  block.type = null;
+  block.items = [];
+  block.paragraph = [];
+}
+
+function renderMarkdown(markdown) {
+  const parts = [];
+  const block = { type: null, items: [], paragraph: [] };
+  const lines = String(markdown || "").replace(/\r\n/g, "\n").split("\n");
+  let inCode = false;
+  let codeLines = [];
+
+  for (const line of lines) {
+    if (line.trim().startsWith("```")) {
+      if (inCode) {
+        parts.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+        codeLines = [];
+        inCode = false;
+      } else {
+        flushMarkdownBlock(parts, block);
+        inCode = true;
+      }
+      continue;
+    }
+
+    if (inCode) {
+      codeLines.push(line);
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,4})\s+(.+)$/);
+    if (heading) {
+      flushMarkdownBlock(parts, block);
+      const level = heading[1].length + 2;
+      parts.push(`<h${level}>${renderInlineMarkdown(heading[2])}</h${level}>`);
+      continue;
+    }
+
+    const unordered = line.match(/^\s*[-*]\s+(.+)$/);
+    if (unordered) {
+      if (block.type !== "ul") flushMarkdownBlock(parts, block);
+      block.type = "ul";
+      block.items.push(unordered[1]);
+      continue;
+    }
+
+    const ordered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+    if (ordered) {
+      if (block.type !== "ol") flushMarkdownBlock(parts, block);
+      block.type = "ol";
+      block.items.push(ordered[1]);
+      continue;
+    }
+
+    if (!line.trim()) {
+      flushMarkdownBlock(parts, block);
+      continue;
+    }
+
+    if (block.type) flushMarkdownBlock(parts, block);
+    block.paragraph.push(line.trim());
+  }
+
+  if (inCode) {
+    parts.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+  }
+  flushMarkdownBlock(parts, block);
+
+  return parts.join("") || "<p>No architecture summary artifact found.</p>";
+}
+
+function percent(value) {
+  if (!Number.isFinite(Number(value))) return "n/a";
+  return `${Math.round(Number(value) * 100)}%`;
+}
+
+function nodeLabel(nodeId) {
+  return String(nodeId || "unknown").replace(/^(csharp:|file:|event:)/, "");
+}
+
+function renderBadge(label, tone = "") {
+  return `<span class="trace-badge ${tone}">${escapeHtml(label)}</span>`;
+}
+
+function renderTraceItems(title, items = []) {
+  if (!items.length) return "";
+  return `
+    <section class="trace-section">
+      <h3>${escapeHtml(title)}</h3>
+      <div class="trace-items">
+        ${items.map(item => `
+          <article class="trace-item">
+            <div class="trace-item-main">
+              <strong>${escapeHtml(nodeLabel(item.nodeId))}</strong>
+              <span>${escapeHtml(item.nodeId || "unknown")}</span>
+            </div>
+            <div class="trace-item-meta">
+              ${item.via ? renderBadge(item.via) : ""}
+              ${item.depth ? renderBadge(`depth ${item.depth}`) : ""}
+              ${renderBadge(percent(item.confidence), "confidence")}
+            </div>
+          </article>
+        `).join("")}
+      </div>
+    </section>
+  `;
+}
+
+function renderEvidence(edge) {
+  const evidence = edge.evidence || [];
+  if (!evidence.length) return "";
+  return `
+    <div class="trace-evidence">
+      ${evidence.slice(0, 2).map(item => `
+        <div>
+          <span>${escapeHtml(item.extractor || item.type || "evidence")}</span>
+          <strong>${escapeHtml(item.file || "unknown file")}${item.line ? `:${escapeHtml(item.line)}` : ""}</strong>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+function renderTracePath(path = []) {
+  if (!path.length) return "";
+  return `
+    <ol class="trace-path">
+      ${path.map(edge => `
+        <li>
+          <div class="trace-edge">
+            <span>${escapeHtml(nodeLabel(edge.from))}</span>
+            <strong>${escapeHtml(edge.traversal || "forward")} ${escapeHtml(edge.type || "edge")}</strong>
+            <span>${escapeHtml(nodeLabel(edge.to))}</span>
+          </div>
+          <div class="trace-edge-meta">
+            ${renderBadge(percent(edge.confidence), "confidence")}
+            ${edge.flags?.async ? renderBadge("async", "warn") : ""}
+            ${edge.flags?.crossBoundary ? renderBadge("cross boundary", "warn") : ""}
+          </div>
+          ${renderEvidence(edge)}
+        </li>
+      `).join("")}
+    </ol>
+  `;
+}
+
+function renderFlows(flows = []) {
+  if (!flows.length) return "";
+  return `
+    <section class="trace-section">
+      <h3>Relationship Paths</h3>
+      <div class="trace-flows">
+        ${flows.slice(0, 8).map(flow => `
+          <details class="trace-flow" ${flow.depth <= 2 ? "open" : ""}>
+            <summary>
+              <span>${escapeHtml(nodeLabel(flow.nodeId))}</span>
+              <strong>${escapeHtml(flow.depth || 0)} step${flow.depth === 1 ? "" : "s"} · ${escapeHtml(percent(flow.confidence))}</strong>
+            </summary>
+            ${renderTracePath(flow.path || [])}
+          </details>
+        `).join("")}
+      </div>
+    </section>
+  `;
+}
+
+function renderTraceWarnings(warnings = []) {
+  if (!warnings.length) return "";
+  const counts = new Map();
+  for (const warning of warnings) counts.set(warning, (counts.get(warning) || 0) + 1);
+  return `
+    <details class="trace-warning-box">
+      <summary>Warnings <strong>${formatNumber(warnings.length)}</strong></summary>
+      ${[...counts.entries()].map(([warning, count]) => `
+        <div class="trace-warning-row">
+          <span>${escapeHtml(warning)}</span>
+          ${count > 1 ? `<strong>x${formatNumber(count)}</strong>` : ""}
+        </div>
+      `).join("")}
+    </details>
+  `;
+}
+
+function renderTraceImpact(trace) {
+  const riskTone = trace.riskLevel === "high" ? "risk-high" : trace.riskLevel === "medium" ? "risk-medium" : "";
+  return `
+    <div class="trace-view">
+      <div class="trace-summary">
+        <div>
+          <span>Risk</span>
+          <strong class="${riskTone}">${escapeHtml(trace.riskLevel || "unknown")}</strong>
+        </div>
+        <div>
+          <span>Confidence</span>
+          <strong>${escapeHtml(percent(trace.confidence))}</strong>
+        </div>
+        <div>
+          <span>Direct</span>
+          <strong>${formatNumber(trace.directImpact?.length || 0)}</strong>
+        </div>
+        <div>
+          <span>Indirect</span>
+          <strong>${formatNumber(trace.indirectImpact?.length || 0)}</strong>
+        </div>
+      </div>
+      ${trace.riskReasons?.length ? `<p class="trace-risk-reasons">${trace.riskReasons.map(escapeHtml).join("; ")}</p>` : ""}
+      ${renderTraceItems("Direct Impact", trace.directImpact || [])}
+      ${renderTraceItems("Indirect Impact", trace.indirectImpact || [])}
+      ${renderFlows(trace.flows || [])}
+      ${renderTraceWarnings(trace.warnings || [])}
+      <details class="trace-raw">
+        <summary>Raw Trace JSON</summary>
+        <pre>${escapeHtml(JSON.stringify(trace, null, 2))}</pre>
+      </details>
+    </div>
+  `;
+}
+
 function renderNodeDetails(payload) {
   const node = payload.node;
   els.nodeDetails.innerHTML = `
@@ -286,9 +552,10 @@ async function selectNode(nodeId) {
 
 async function runTrace() {
   if (!state.selectedNodeId) return;
+  els.traceOutput.classList.remove("empty-trace");
   els.traceOutput.textContent = "Tracing impact...";
   const trace = await api(`/api/trace?symbol=${encodeURIComponent(state.selectedNodeId)}&direction=both&maxDepth=4`);
-  els.traceOutput.textContent = JSON.stringify(trace, null, 2);
+  els.traceOutput.innerHTML = renderTraceImpact(trace);
 }
 
 function debounce(fn, delay = 180) {
@@ -323,6 +590,12 @@ els.canvas.addEventListener("click", event => {
   if (node) selectNode(node.id).catch(err => {
     els.nodeDetails.textContent = err.message;
   });
+  if (!node) {
+    state.selectedNodeId = null;
+    els.traceButton.disabled = true;
+    els.nodeDetails.textContent = "Select a graph node.";
+    drawGraph();
+  }
 });
 window.addEventListener("resize", debounce(drawGraph, 100));
 

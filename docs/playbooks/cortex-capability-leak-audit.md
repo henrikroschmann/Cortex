@@ -101,7 +101,7 @@ cat > examples/task-service/.cortex/recommended-tightening.patch <<'EOF'
 +++ b/examples/task-service/.cortex/capabilities/planner-full.json
 @@
 -    "resources": ["src/**", "**"]
-+    "resources": ["src/domain/**", "src/application/**"]
++    "resources": ["src/domain/**", "src/api/**"]
  EOF
 ```
 
@@ -132,3 +132,7 @@ EOF
 - Confirm that tightened scope still supports authorized workflows.
 - Avoid breaking valid cross-cutting operations without review.
 - Use this audit regularly as capability tokens evolve.
+
+## Current implementation status
+
+This playbook is valid as an evidence-first workflow for the current v0.1.1 CLI surface. Cortex directly supports repository analysis, graph artifacts, impact tracing, capability-gated context packs, skill routing, proposal skeletons, and preview memory/compliance/planning helpers. Any step that implies autonomous patch execution, production MCP server behavior, generated tool activation, or universal shell/patch enforcement remains target architecture unless a runtime file and test prove otherwise.

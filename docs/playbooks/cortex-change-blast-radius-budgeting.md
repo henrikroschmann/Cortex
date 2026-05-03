@@ -131,3 +131,7 @@ EOF
 - Thresholds should be defined by architecture or risk policy.
 - Use blast radius as guidance, not absolute denial.
 - Reassess once the actual diff is available.
+
+## Current implementation status
+
+This playbook is valid as an evidence-first workflow for the current v0.1.1 CLI surface. Cortex directly supports repository analysis, graph artifacts, impact tracing, capability-gated context packs, skill routing, proposal skeletons, and preview memory/compliance/planning helpers. Any step that implies autonomous patch execution, production MCP server behavior, generated tool activation, or universal shell/patch enforcement remains target architecture unless a runtime file and test prove otherwise.

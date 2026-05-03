@@ -1,3 +1,8 @@
+---
+name: extract-context-tiers
+description: Select minimum Cortex artifact tiers for task-focused repository context.
+---
+
 # Extract Context Tiers
 
 Extract context tiers from an analyzed Cortex repository to identify minimum-viable artifact sets for different task types.

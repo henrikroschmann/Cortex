@@ -45,7 +45,7 @@ cortex feature plan <task> --target <service> [--no-slices]
 
 ⚠️ **Status:** The slice structure and format may change. Feedback welcome.
 
-[Full documentation](./feature-plan-v2.md)
+Canonical runtime tests: `test/architecture-intelligence.test.js`.
 
 ### compliance detectors v2 (with registry)
 
@@ -74,7 +74,7 @@ cortex compliance run-all [--facts <file>] [--category <name>]
 
 `cortex compliance check` now routes ADR/NFR detector IDs through the same v2 registry. Detector results remain review triggers unless extractor evidence is strong enough to prove a condition.
 
-[Full documentation](./compliance-detectors-v2.md)
+Canonical runtime tests: `test/architecture-intelligence.test.js` and `test/trust-upgrade.test.js`.
 
 ### pattern package v2 (with templates)
 
@@ -94,7 +94,7 @@ cortex pattern extract --source-service <name> [--target-service <name>]
 
 ⚠️ **Status:** Template syntax and variable naming conventions subject to change. Community input appreciated.
 
-[Full documentation](./pattern-package-v2.md)
+Canonical runtime tests: `test/architecture-intelligence.test.js`.
 
 ### blueprint-to-tasks (with execution plan)
 
@@ -114,7 +114,7 @@ cortex service blueprint --name <service> --from-pattern <file> [--generate-task
 
 ⚠️ **Status:** Task structure and dependency resolution still being refined. Try it out and share feedback!
 
-[Full documentation](./blueprint-to-tasks.md)
+Canonical runtime tests: `test/architecture-intelligence.test.js`.
 
 ### evaluation harness
 

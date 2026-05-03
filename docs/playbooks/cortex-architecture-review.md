@@ -63,16 +63,16 @@ Expected structure:
       "file": "src/domain/task-service.ts",
       "visibility": "public",
       "module": "domain",
-      "dependents": ["src/application/task-workflow.ts", "tests/task-service.test.ts"],
+      "dependents": ["src/api/tasks.ts", "scenarios/task-service.scenario.ts"],
       "docstring": null
     },
     {
-      "id": "typescript:src/domain/task-store.ts:TaskStore",
-      "kind": "class",
-      "file": "src/domain/task-store.ts",
+      "id": "typescript:src/db/task-store.ts:saveTask",
+      "kind": "function",
+      "file": "src/db/task-store.ts",
       "visibility": "public",
-      "module": "domain",
-      "dependents": ["src/application/task-workflow.ts", "src/infrastructure/persistence/db.ts"]
+      "module": "db",
+      "dependents": ["src/domain/task-service.ts"]
     }
   ]
 }
@@ -241,7 +241,7 @@ cat > examples/task-service/.cortex/architecture/dependency-diagram.md <<'EOF'
              ↓
 ┌─────────────────────────────────────┐
 │      Application Layer              │
-│  (src/application/*)                │
+│  (src/api/*)                │
 │  - Task Workflow                    │
 │  - Task Policy                      │
 │  - Event Handlers                   │
@@ -260,7 +260,7 @@ cat > examples/task-service/.cortex/architecture/dependency-diagram.md <<'EOF'
              ↓
 ┌─────────────────────────────────────┐
 │      Infrastructure Layer           │
-│  (src/infrastructure/*)             │
+│  (src/events/*)             │
 │  - Database (Persistence)           │
 │  - Event Publishers                 │
 │  - External Integrations            │
@@ -324,7 +324,7 @@ cat > examples/task-service/.cortex/architecture/risk-analysis.md <<'EOF'
 |--------|-----------|------|-----------------|
 | domain/task-service | 12 | HIGH | Core logic; change with caution |
 | domain/task-model | 15 | CRITICAL | Central model; touches everywhere |
-| application/task-workflow | 8 | HIGH | State machine; complex refactors risky |
+| api/tasks | 8 | HIGH | State machine; complex refactors risky |
 
 **Mitigation:** Test extensively; use feature flags for breaking changes.
 
@@ -429,7 +429,7 @@ domain/task-service → application/event-handlers
 // After (domain depends on abstraction)
 domain/task-service → domain/event-publisher-interface
 application/event-handlers → domain/event-publisher-interface
-infrastructure/event-bus → implements event-publisher-interface
+events/task-events → implements event-publisher-interface
 ```
 
 **Impact:** Domain no longer depends on application
@@ -469,7 +469,7 @@ cat > "examples/task-service/.cortex/architecture/proposals/$ARCH_PROP/memory-up
 {
   "id": "mem_architecture_decision_001",
   "type": "architecture_decision",
-  "scope": ["src/domain/**", "src/application/**", "src/infrastructure/**"],
+  "scope": ["src/domain/**", "src/api/**", "src/events/**"],
   "claim": "Task-service follows layered architecture with Domain → Application → UI dependency direction; Domain should not depend on outer layers",
   "constraints": [
     "Domain models should expose only interfaces, not implementations",
@@ -598,3 +598,7 @@ Object.entries(grouped).forEach(([key, group]) => {
 });
 '
 ```
+
+## Current implementation status
+
+This playbook is valid as an evidence-first workflow for the current v0.1.1 CLI surface. Cortex directly supports repository analysis, graph artifacts, impact tracing, capability-gated context packs, skill routing, proposal skeletons, and preview memory/compliance/planning helpers. Any step that implies autonomous patch execution, production MCP server behavior, generated tool activation, or universal shell/patch enforcement remains target architecture unless a runtime file and test prove otherwise.

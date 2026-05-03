@@ -56,7 +56,7 @@ grep -R "interface .*Task|type .*Task|class .*Task" examples/task-service/src --
 Example:
 
 ```bash
-TARGET='typescript:src/domain/task-events.ts:TaskCompletedPayload'
+TARGET='typescript:src/events/task-events.ts:TaskCompletedPayload'
 ```
 
 ---
@@ -69,7 +69,7 @@ TARGET='typescript:src/domain/task-events.ts:TaskCompletedPayload'
 node --input-type=module -e '
 import fs from "node:fs";
 const edges = JSON.parse(fs.readFileSync("examples/task-service/.cortex/graph/edges.json", "utf8"));
-const contract = "typescript:src/domain/task-events.ts:TaskCompletedPayload";
+const contract = "typescript:src/events/task-events.ts:TaskCompletedPayload";
 const consumers = edges.filter(e => e.target === contract || e.source === contract);
 fs.writeFileSync("examples/task-service/.cortex/contract-consumer-impact.json", JSON.stringify(consumers, null, 2));
 console.log(`Found ${consumers.length} contract impact edges.`);
@@ -97,7 +97,7 @@ console.log(Array.from(consumers));
 node --input-type=module -e '
 import fs from "node:fs";
 const edges = JSON.parse(fs.readFileSync("examples/task-service/.cortex/graph/edges.json", "utf8"));
-const payload = "typescript:src/domain/task-events.ts:TaskCompletedPayload";
+const payload = "typescript:src/events/task-events.ts:TaskCompletedPayload";
 const fields = edges.filter(e => e.kind === "field_access" && e.target.startsWith(payload));
 const usage = fields.reduce((acc, edge) => {
   const field = edge.target.split(":").pop();
@@ -202,3 +202,7 @@ EOF
 - Treat consumers as authoritative. If any consumer is unsure, keep the field until verified.
 - Use compatibility tests, not just static graph analysis.
 - Document the versioning policy explicitly.
+
+## Current implementation status
+
+This playbook is valid as an evidence-first workflow for the current v0.1.1 CLI surface. Cortex directly supports repository analysis, graph artifacts, impact tracing, capability-gated context packs, skill routing, proposal skeletons, and preview memory/compliance/planning helpers. Any step that implies autonomous patch execution, production MCP server behavior, generated tool activation, or universal shell/patch enforcement remains target architecture unless a runtime file and test prove otherwise.

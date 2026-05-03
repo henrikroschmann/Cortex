@@ -1,7 +1,7 @@
 import fsExtra from "fs-extra";
 const { statSync, ensureDirSync, writeJsonSync } = fsExtra;
 import { resolve, join, dirname } from "path";
-import { execaSync } from "execa";
+import { spawnSync } from "child_process";
 
 function getArg(name) {
     const idx = process.argv.indexOf(name);
@@ -25,8 +25,10 @@ const out = resolve(getArg("--out"));
 let commit = "unknown";
 let branch = "unknown";
 try {
-    commit = execaSync("git", ["-C", repo, "rev-parse", "HEAD"]).stdout.trim();
-    branch = execaSync("git", ["-C", repo, "rev-parse", "--abbrev-ref", "HEAD"]).stdout.trim();
+    const commitResult = spawnSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "utf8" });
+    const branchResult = spawnSync("git", ["-C", repo, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" });
+    if (commitResult.status === 0) commit = commitResult.stdout.trim();
+    if (branchResult.status === 0) branch = branchResult.stdout.trim();
 } catch { }
 
 const artifactPaths = {

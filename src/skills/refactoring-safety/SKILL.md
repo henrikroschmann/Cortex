@@ -1,5 +1,5 @@
 ---
-name: Refactoring Safety
+name: refactoring-safety
 description: This playbook shows how to use Cortex's impact tracing and evidence to safely refactor large codebases with confidence.
 ---
 
@@ -9,7 +9,7 @@ Condensed Cortex skill converted from `docs/playbooks/cortex-refactoring-safety.
 
 ## When to Use
 - refactoring safety
-- The task-service is using an old notifySubscribers() pattern in 5+ places. We want to consolidate to a single EventPublisher class to reduce duplication and enable future event queuing.
+- The task-service event publishing/subscription pattern needs consolidation or safer impact review before refactoring.
 - refactor safely with impact traces
 - prove a refactor is safe
 - find all usages before refactoring

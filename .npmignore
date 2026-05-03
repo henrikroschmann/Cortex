@@ -3,9 +3,15 @@ node_modules/
 
 # Build outputs
 dist/
-build/
+build/*
+!build/scripts/
+!build/scripts/**
 .cortex/
 .cortex/
+docs/raw-sources/
+docs/target/
+docs/deprecated/
+docs/research/
 
 # Test & coverage
 test/

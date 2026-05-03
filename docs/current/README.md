@@ -12,33 +12,27 @@ This folder contains stable, shipped behavior. Preview workflows that produce us
 
 ### analyze
 
-Analyze a repository's architecture using graph intelligence.
+Analyze a repository and write Cortex artifacts under `.cortex/` or another output directory.
 
 ```bash
-cortex analyze [--graph <dir>] [--out <file>]
+cortex analyze <repoPath> [--out <dir>] [--skip-repomix] [--no-install]
 ```
 
-- Builds a dependency graph of your codebase
-- Identifies architectural patterns and layers
-- Detects potential issues and hotspots
-- Outputs structured JSON for further analysis
-
-[Full documentation](./analyzing-repositories.md)
+- Writes signatures, facts, entrypoints, relations, semantic index, graph files, architecture summary, and manifest.
+- Uses RepoMix for full and compressed source packs unless `--skip-repomix` is supplied.
+- Supports remote repositories through clone-to-temp behavior.
 
 ### trace-impact
 
 Trace the impact of a code change across services.
 
 ```bash
-cortex trace-impact <target> [--graph <dir>]
+cortex trace-impact <symbol> [--graph <dir>] [--direction forward|reverse|both] [--max-depth <n>]
 ```
 
-- Shows what services are affected by a change
-- Calculates blast radius
-- Identifies compliance contracts at risk
-- Recommends review gates
-
-[Full documentation](./trace-impact.md)
+- Traverses the generated graph from a file, symbol, event, endpoint, or data node.
+- Reports direct and indirect impact, path confidence, and graph freshness warnings.
+- Supports strict mode for refusing stale or dirty graph data.
 
 ---
 
@@ -53,7 +47,7 @@ cortex trace-impact <target> [--graph <dir>]
 
 ## API Reference
 
-See individual command documentation for detailed parameter references and examples.
+Use `cortex <command> --help` for the current CLI option surface.
 
 ---
 

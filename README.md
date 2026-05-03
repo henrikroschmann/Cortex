@@ -65,7 +65,7 @@ cortex analyze /path/to/repo --out /path/to/repo/.cortex
 Analyze without RepoMix pack generation, useful for smoke tests and offline CI:
 
 ```bash
-cortex analyze fixtures/simple-ts --out /tmp/cortex-smoke --no-install --skip-repomix
+cortex analyze test/fixtures/simple-ts --out /tmp/cortex-smoke --no-install --skip-repomix
 ```
 
 Analyze a remote repo:
@@ -197,7 +197,21 @@ npm test
 
 ## MCP Server
 
-Production MCP server integration is target architecture and is not declared as a package binary in v0.1.1. The current runtime surface is the `cortex` CLI plus ESM library exports.
+Cortex provides a production-ready MCP (Model Context Protocol) server for deep integration with agents like Cline, Claude Desktop, and Roo Code.
+
+Start the server:
+
+```bash
+cortex mcp
+```
+
+Or run it directly from source:
+
+```bash
+node src/mcp-server/index.js
+```
+
+See [docs/05-mcp-integration.md](docs/05-mcp-integration.md) for configuration examples and tool details.
 
 ## C# extractor publish modes
 

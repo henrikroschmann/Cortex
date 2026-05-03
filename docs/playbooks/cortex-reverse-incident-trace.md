@@ -81,7 +81,7 @@ cat > examples/task-service/.cortex/incident/most-likely-source.md <<'EOF'
 # Most Likely Source
 
 - Upstream symbol: `TaskService.completeTask`
-- Likely root cause: `notifySubscribers` suppression of errors
+- Likely root cause: `publishTaskCompleted` suppression of errors
 - Evidence: `notified=false` while task is completed
 EOF
 ```
@@ -115,7 +115,7 @@ cat > examples/task-service/.cortex/incident/recommended-reproduction-path.md <<
 1. Create a task in the same tenant.
 2. Trigger `completeTask()` with subscriber failure injected.
 3. Observe whether `notified=false` is persisted.
-4. Check if errors are swallowed by `notifySubscribers`.
+4. Check if errors are swallowed by `publishTaskCompleted`.
 EOF
 ```
 
@@ -134,3 +134,7 @@ EOF
 - Validate the candidate path with real incident data.
 - Do not assume a single cause; keep multiple upstream hypotheses.
 - Use the missing observability findings to improve future incident analysis.
+
+## Current implementation status
+
+This playbook is valid as an evidence-first workflow for the current v0.1.1 CLI surface. Cortex directly supports repository analysis, graph artifacts, impact tracing, capability-gated context packs, skill routing, proposal skeletons, and preview memory/compliance/planning helpers. Any step that implies autonomous patch execution, production MCP server behavior, generated tool activation, or universal shell/patch enforcement remains target architecture unless a runtime file and test prove otherwise.

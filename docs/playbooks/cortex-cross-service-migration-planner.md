@@ -44,7 +44,7 @@ Example: move task notification handling from TaskService to NotificationService
 ### Step 1.2: Trace impacted boundaries
 
 ```bash
-TARGET='typescript:src/domain/task-service.ts:notifySubscribers'
+TARGET='typescript:src/domain/task-service.ts:publishTaskCompleted'
 node cli/index.js trace-impact "$TARGET" \
   --graph examples/task-service/.cortex/graph \
   --direction both \
@@ -159,3 +159,7 @@ EOF
 - Keep the old path intact until the new service is fully validated.
 - Monitor contract compatibility and consumer behavior closely.
 - Use the verification matrix to make go/no-go decisions.
+
+## Current implementation status
+
+This playbook is valid as an evidence-first workflow for the current v0.1.1 CLI surface. Cortex directly supports repository analysis, graph artifacts, impact tracing, capability-gated context packs, skill routing, proposal skeletons, and preview memory/compliance/planning helpers. Any step that implies autonomous patch execution, production MCP server behavior, generated tool activation, or universal shell/patch enforcement remains target architecture unless a runtime file and test prove otherwise.

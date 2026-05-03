@@ -156,12 +156,12 @@ cat examples/task-service/.cortex/multi-lang/impact-backend-rename.json | jq '.'
     "csharp:src/Services/TaskService.cs:ProcessUpdate"
   ],
   "indirectImpact": [
-    "typescript:src/api/task-api.ts:updateTask",
+    "typescript:src/api/task-api.ts:saveTask",
     "typescript:src/hooks/useTaskForm.ts:onSubmit"
   ],
   "crossLanguageImpact": {
     "typescript_callers": [
-      "typescript:src/api/task-api.ts:updateTask"
+      "typescript:src/api/task-api.ts:saveTask"
     ],
     "csharp_affectedFiles": [
       "src/Controllers/TaskController.cs",
@@ -561,3 +561,7 @@ Graph can't enforce type compatibility; evidence guides manual review.
 ### Verification fails on one language but passes on other
 
 Fix the failing tests before approval. Graph shows both need to pass; this prevents undetected bugs.
+
+## Current implementation status
+
+This playbook is valid as an evidence-first workflow for the current v0.1.1 CLI surface. Cortex directly supports repository analysis, graph artifacts, impact tracing, capability-gated context packs, skill routing, proposal skeletons, and preview memory/compliance/planning helpers. Any step that implies autonomous patch execution, production MCP server behavior, generated tool activation, or universal shell/patch enforcement remains target architecture unless a runtime file and test prove otherwise.

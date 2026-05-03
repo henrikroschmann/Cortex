@@ -37,63 +37,123 @@ Respect the current client approval model before running shell commands. This sk
    - `implement` for feature or refactoring tasks that will change code.
    - `run` for general execution when no narrower mode applies.
 
-2. Route the task through Cortex:
+2. Route the task through Cortex (Primary: MCP, Fallback: CLI):
 
+**MCP Tool:**
+```json
+{
+  "method": "route_task",
+  "params": {
+    "task": "<task>",
+    "repoPath": "<repoPath>",
+    "mode": "<mode>"
+  }
+}
+```
+
+**CLI Fallback:**
 ```bash
 cortex skills route "<task>" --repo <repoPath> --mode <mode>
 ```
 
-Fallback:
-
-```bash
-node cli/index.js skills route "<task>" --repo <repoPath> --mode <mode>
-```
-
 3. Load the selected internal Cortex skill with context:
 
+**MCP Tool:**
+```json
+{
+  "method": "get_skill_with_context",
+  "params": {
+    "skillId": "<skillId>",
+    "task": "<task>",
+    "repoPath": "<repoPath>",
+    "mode": "<mode>"
+  }
+}
+```
+
+**CLI Fallback:**
 ```bash
 cortex skills get <skillId> --task "<task>" --repo <repoPath> --mode <mode>
 ```
 
-Fallback:
+4. Follow the returned internal skill instructions from `src/skills/*`.
 
-```bash
-node cli/index.js skills get <skillId> --task "<task>" --repo <repoPath> --mode <mode>
+## Evidence Tools
+
+Refresh analysis artifacts when Cortex outputs are missing or stale:
+
+**MCP Tool:**
+```json
+{
+  "method": "analyze_repo",
+  "params": {
+    "repoPath": "<repoPath>"
+  }
+}
 ```
 
-4. Follow the returned internal skill instructions from `src/skills/*`. Do not duplicate or guess the detailed playbook when the CLI can return it.
-
-## Evidence Commands
-
-Refresh analysis artifacts when Cortex outputs are missing, stale, or required by the selected workflow:
-
+**CLI Fallback:**
 ```bash
 cortex analyze <repoPath> --out <repoPath>/.cortex --skip-repomix
 ```
 
-Build a scoped context pack when the task needs capability-gated evidence:
-
-```bash
-cortex context "<task>" --graph <repoPath>/.cortex/graph --out <repoPath>/.cortex/context/cortex-context.json
-```
-
 Trace a concrete symbol, service, event, or contract when impact or blast radius matters:
 
+**MCP Tool:**
+```json
+{
+  "method": "trace_impact",
+  "params": {
+    "symbol": "<symbolId>",
+    "direction": "both"
+  }
+}
+```
+
+**CLI Fallback:**
 ```bash
 cortex trace-impact "<symbolId>" --graph <repoPath>/.cortex/graph --direction both --max-depth 4
 ```
 
-Create an evidence-first proposal skeleton when a code, architecture, contract, policy, or test change needs reviewable artifacts:
+Create an evidence-first proposal skeleton:
 
+**MCP Tool:**
+```json
+{
+  "method": "create_proposal",
+  "params": {
+    "task": "<task>",
+    "target": "<symbolId>"
+  }
+}
+```
+
+**CLI Fallback:**
 ```bash
 cortex propose "<task>" --target "<symbolId>" --graph <repoPath>/.cortex/graph --out-dir <repoPath>/.cortex/proposals
 ```
 
-Use the same `node cli/index.js ...` fallback form for these commands when the installed CLI is unavailable.
+Plan a feature implementation with architectural evidence:
+
+**MCP Tool:**
+```json
+{
+  "method": "plan_feature",
+  "params": {
+    "task": "<task>",
+    "target": "<symbolId>"
+  }
+}
+```
+
+**CLI Fallback:**
+```bash
+cortex feature plan "<task>" --target "<symbolId>"
+```
 
 ## Reasoning Rules
 
-- Prefer Cortex CLI output, generated graph artifacts, context packs, traces, proposals, tests, schemas, and approved memory as evidence.
+- Prefer Cortex MCP tool output, generated graph artifacts, context packs, traces, proposals, tests, schemas, and approved memory as evidence.
 - Label unsupported conclusions as assumptions.
 - Adapt paths, symbols, services, and verification commands to the target repository.
-- Keep the external skill thin: use Cortex's internal skill router rather than manually expanding every `src/skills/*` workflow.
+- Keep the external skill thin: use Cortex's internal skill router and MCP tools rather than manually expanding every workflow.

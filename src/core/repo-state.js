@@ -22,7 +22,8 @@ function isManifestFresh(manifestPath, repoPath, options = {}) {
         const readCurrentCommit = options.getCurrentCommit || getCurrentCommit;
         const head = readCurrentCommit(repoPath);
 
-        if (!head || manifest.commit === "unknown") return true;
+        if (!head) return true;
+        if (!manifest.commit || manifest.commit === "unknown") return false;
         return manifest.commit === head;
     } catch {
         return false;
@@ -44,7 +45,7 @@ function defaultRunAnalysis(repoPath, brainDir) {
 
 async function ensureAnalyzedRepo(repoPath, options = {}) {
     const resolvedRepo = resolve(repoPath);
-  const brainDir = join(resolvedRepo, ".cortex");
+    const brainDir = join(resolvedRepo, ".cortex");
     const manifestPath = join(brainDir, "manifest.json");
     const fresh = isManifestFresh(manifestPath, resolvedRepo, options);
 
@@ -77,6 +78,13 @@ async function ensureAnalyzedRepo(repoPath, options = {}) {
         analyzeResult,
     };
 }
+
+export {
+    defaultRunAnalysis,
+    ensureAnalyzedRepo,
+    getCurrentCommit,
+    isManifestFresh,
+};
 
 export default {
     defaultRunAnalysis,
