@@ -1,0 +1,102 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build and Release
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+            rid: linux-x64
+            suffix: linux-x64
+          - os: windows-latest
+            platform: windows
+            rid: win-x64
+            suffix: win-x64
+          - os: macos-latest
+            platform: macos
+            rid: osx-x64
+            suffix: osx-x64
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build C# tool
+        run: npm run build
+
+      - name: Prepare Release Artifacts
+        shell: bash
+        run: |
+          # Create a clean distribution directory
+          mkdir -p dist-release/cortex
+          
+          # Copy core files
+          cp -r cli src package.json package-lock.json README.md dist-release/cortex/
+          
+          # Install production dependencies only
+          cd dist-release/cortex
+          npm ci --omit=dev
+          
+          # Create launcher scripts
+          if [ "${{ matrix.os }}" = "windows-latest" ]; then
+            echo '@ECHO OFF' > cortex.cmd
+            echo 'node "%~dp0\cli\index.js" %*' >> cortex.cmd
+          else
+            cat > cortex <<'EOF'
+#!/usr/bin/env bash
+DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
+node "$DIR/cli/index.js" "$@"
+EOF
+            chmod +x cortex
+          fi
+
+      - name: Archive Artifact (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          cd dist-release
+          tar -czvf ../cortex-${{ github.ref_name }}-${{ matrix.suffix }}.tar.gz cortex
+          
+      - name: Archive Artifact (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cd dist-release
+          Compress-Archive -Path cortex -DestinationPath ../cortex-${{ github.ref_name }}-${{ matrix.suffix }}.zip
+
+      - name: Create Release and Upload Assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            cortex-${{ github.ref_name }}-${{ matrix.suffix }}.tar.gz
+            cortex-${{ github.ref_name }}-${{ matrix.suffix }}.zip
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
