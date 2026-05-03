@@ -62,10 +62,10 @@ jobs:
             echo 'node "%~dp0\cli\index.js" %*' >> cortex.cmd
           else
             cat > cortex <<'EOF'
-#!/usr/bin/env bash
-DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
-node "$DIR/cli/index.js" "$@"
-EOF
+            #!/usr/bin/env bash
+            DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
+            node "$DIR/cli/index.js" "$@"
+            EOF
             chmod +x cortex
           fi
 
