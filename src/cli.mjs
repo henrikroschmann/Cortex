@@ -11,13 +11,14 @@ import { buildTaskEnvelope, getSkillWithContext, listSkills } from "./core/task-
 import { loadGraph } from "./core/graph/load-graph.js";
 import { buildContextPack } from "./core/context-pack.js";
 import { createProposalSkeleton } from "./core/proposal.js";
-import { acceptMemory, listMemory, rejectMemory } from "./core/approved-memory.js";
+import { acceptMemory, findScopedMemoryEntries, invalidateMemoryEntry, listMemory, rejectMemory, reviewMemory } from "./core/approved-memory.js";
 import { getCapabilitiesReport } from "./core/capabilities-report.js";
 import { checkArchitectureCompliance } from "./core/compliance.js";
 import { createFeaturePlan } from "./core/feature-plan.js";
 import { createServiceBlueprint, extractPatternPackage } from "./core/patterns.js";
 import { runDetectors, evaluateDetector, DETECTOR_REGISTRY, DETECTOR_CATEGORIES } from "./core/compliance-detectors-v2.js";
 import { traceImpact } from "./tools/trace-impact/index.js";
+import { getProposalStatus, readProposal, runProposalVerification, updateProposalApproval } from "./core/proposal.js";
 import fsExtra from "fs-extra";
 const { existsSync, readJsonSync, writeFileSync } = fsExtra;
 
@@ -249,6 +250,135 @@ export function createProgram() {
       }
     });
 
+  const proposal = program
+    .command("proposal")
+    .description("Manage proposal lifecycle");
+
+  proposal
+    .command("get <proposalId>")
+    .description("Read proposal lifecycle artifacts from disk")
+    .option("--proposals <dir>", "proposal directory root", ".cortex/proposals")
+    .action((proposalId, options) => {
+      try {
+        const result = readProposal({ proposalsDir: options.proposals, proposalId });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  proposal
+    .command("status <proposalId>")
+    .description("Show proposal approval and verification status")
+    .option("--proposals <dir>", "proposal directory root", ".cortex/proposals")
+    .action((proposalId, options) => {
+      try {
+        const result = getProposalStatus({ proposalsDir: options.proposals, proposalId });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  proposal
+    .command("approve-scope <proposalId>")
+    .description("Record scope approval for a proposal")
+    .option("--proposals <dir>", "proposal directory root", ".cortex/proposals")
+    .option("--actor <actor>", "approver actor id", "human:cli")
+    .option("--notes <text>", "review notes")
+    .action((proposalId, options) => {
+      try {
+        const result = updateProposalApproval({
+          proposalsDir: options.proposals,
+          proposalId,
+          status: "scope_approved",
+          decision: "approved",
+          decidedBy: options.actor,
+          notes: options.notes || "Scope approved.",
+          memoryUpdateAllowed: false,
+        });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  proposal
+    .command("approve-plan <proposalId>")
+    .description("Record plan approval and enable memory updates")
+    .option("--proposals <dir>", "proposal directory root", ".cortex/proposals")
+    .option("--actor <actor>", "approver actor id", "human:cli")
+    .option("--notes <text>", "review notes")
+    .action((proposalId, options) => {
+      try {
+        const result = updateProposalApproval({
+          proposalsDir: options.proposals,
+          proposalId,
+          status: "approved",
+          decision: "approved",
+          decidedBy: options.actor,
+          notes: options.notes || "Plan approved.",
+          memoryUpdateAllowed: true,
+        });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  proposal
+    .command("reject <proposalId>")
+    .description("Reject a proposal")
+    .option("--proposals <dir>", "proposal directory root", ".cortex/proposals")
+    .option("--actor <actor>", "reviewer actor id", "human:cli")
+    .option("--reason <text>", "rejection reason")
+    .action((proposalId, options) => {
+      try {
+        const result = updateProposalApproval({
+          proposalsDir: options.proposals,
+          proposalId,
+          status: "rejected",
+          decision: "rejected",
+          decidedBy: options.actor,
+          reason: options.reason || "Human reviewer rejected proposal.",
+          memoryUpdateAllowed: false,
+        });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  proposal
+    .command("verify <proposalId>")
+    .description("Run proposal verification commands")
+    .option("--proposals <dir>", "proposal directory root", ".cortex/proposals")
+    .option("--repo <path>", "repository root for verification", ".")
+    .option("--capability <file>", "capability token JSON file")
+    .option("--actor <actor>", "actor id; defaults to token actor")
+    .option("--timeout <ms>", "command timeout in milliseconds", value => Number.parseInt(value, 10), 120000)
+    .action((proposalId, options) => {
+      try {
+        const result = runProposalVerification({
+          proposalsDir: options.proposals,
+          proposalId,
+          repoPath: options.repo,
+          capabilityPath: options.capability,
+          actor: options.actor,
+          timeoutMs: options.timeout,
+        });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
   const skills = program
     .command("skills")
     .description("Route LLM prompts to Cortex skills");
@@ -315,9 +445,17 @@ export function createProgram() {
     .command("accept <proposalId>")
     .option("--proposals <dir>", "proposal directory root", ".cortex/proposals")
     .option("--memory <dir>", "approved memory directory", ".cortex/memory")
+    .option("--capability <file>", "capability token JSON file")
+    .option("--actor <actor>", "actor id; defaults to token actor")
     .action((proposalId, options) => {
       try {
-        const result = acceptMemory({ proposalId, proposalsDir: options.proposals, memoryDir: options.memory });
+        const result = acceptMemory({
+          proposalId,
+          proposalsDir: options.proposals,
+          memoryDir: options.memory,
+          capabilityPath: options.capability,
+          actor: options.actor,
+        });
         process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       } catch (err) {
         process.stderr.write(`ERROR ${err.message}\n`);
@@ -329,9 +467,17 @@ export function createProgram() {
     .command("reject <proposalId>")
     .option("--proposals <dir>", "proposal directory root", ".cortex/proposals")
     .option("--memory <dir>", "approved memory directory", ".cortex/memory")
+    .option("--capability <file>", "capability token JSON file")
+    .option("--actor <actor>", "actor id; defaults to token actor")
     .action((proposalId, options) => {
       try {
-        const result = rejectMemory({ proposalId, proposalsDir: options.proposals, memoryDir: options.memory });
+        const result = rejectMemory({
+          proposalId,
+          proposalsDir: options.proposals,
+          memoryDir: options.memory,
+          capabilityPath: options.capability,
+          actor: options.actor,
+        });
         process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       } catch (err) {
         process.stderr.write(`ERROR ${err.message}\n`);
@@ -345,6 +491,44 @@ export function createProgram() {
     .action((options) => {
       try {
         const result = listMemory({ memoryDir: options.memory });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  memory
+    .command("invalidate <entryId>")
+    .description("Invalidate an accepted memory entry")
+    .option("--memory <dir>", "approved memory directory", ".cortex/memory")
+    .option("--reason <text>", "invalidation reason", "invalidated by reviewer")
+    .option("--actor <actor>", "reviewer actor id", "human:cli")
+    .option("--capability <file>", "capability token JSON file")
+    .action((entryId, options) => {
+      try {
+        const result = invalidateMemoryEntry({
+          entryId,
+          memoryDir: options.memory,
+          reason: options.reason,
+          invalidatedBy: options.actor,
+          capabilityPath: options.capability,
+          actor: options.actor,
+        });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } catch (err) {
+        process.stderr.write(`ERROR ${err.message}\n`);
+        process.exit(1);
+      }
+    });
+
+  memory
+    .command("review")
+    .description("Review accepted memory entries and surface due or invalidated entries")
+    .option("--memory <dir>", "approved memory directory", ".cortex/memory")
+    .action((options) => {
+      try {
+        const result = reviewMemory({ memoryDir: options.memory });
         process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       } catch (err) {
         process.stderr.write(`ERROR ${err.message}\n`);

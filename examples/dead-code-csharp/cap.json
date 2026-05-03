@@ -1,0 +1,14 @@
+{
+  "token_id": "cap_user_approval",
+  "actor": "agent:cortex-planner",
+  "issued_by": "human:user",
+  "issued_at": "2026-05-02T00:00:00.000Z",
+  "expires_at": "2099-01-01T00:00:00.000Z",
+  "grants": [
+    { "operation": "trace_impact", "resources": ["symbol:csharp:DeadCodeSample.Api.WorkItemController*"] },
+    { "operation": "propose_patch", "resources": ["symbol:csharp:DeadCodeSample.Api.WorkItemController*"] }
+  ],
+  "constraints": { "denied_paths": [] },
+  "verification_required": [],
+  "human_approval_required": false
+}

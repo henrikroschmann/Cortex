@@ -23,6 +23,7 @@ The runtime-routable condensed versions live as Cortex skills under `src/skills/
 
 ## Additional Playbooks
 
+- [Cline + Local Ollama: Run All Cortex Playbooks](cline-ollama-run-all-playbooks.md)
 - [v0.1.1 Preview](cortex-v0.1.1-preview.md)
 - [Feature Development](cortex-feature-development-guide.md)
 - [Refactoring Safety](cortex-refactoring-safety.md)

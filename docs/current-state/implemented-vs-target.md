@@ -29,10 +29,10 @@ Runtime source of truth: package `@cortex/cortex` v0.1.1, `src/cli.mjs`, `src/in
 |---|---|
 | Capability-oriented control plane | Context read and proposal operation checks exist. Universal tool, patch, shell, MCP, and generated tool enforcement is not implemented. |
 | Evidence-first proposals | `cortex propose` creates skeletons, evidence, assumptions, trace-impact, policy context, and proposal directories. It does not create or apply patches. |
-| Proposal lifecycle | Request, context, evidence, verification-plan, approval, and memory-update files are generated. Automated verification, review routing, and merge gates are not implemented. |
-| Human-approved memory | `memory accept/reject/list` can persist JSONL records after an approval file is edited. This is a file-backed preview, not a hardened memory service. |
-| Scoped memory in context packs | Approved memory can be included when scoped and authorized. Review/invalidation workflow is minimal. |
-| Policy and verification | Policy context and verification plans/results schemas exist, plus helper modules. There is no production policy engine enforcing every operation. |
+| Proposal lifecycle | Request, context, evidence, verification-plan, approval, and memory-update files are generated. Scope approval, verification execution, plan approval, rejection, and memory acceptance are lifecycle-gated. Review-system routing and merge gates are not implemented. |
+| Human-approved memory | `memory accept/reject/list/invalidate/review` can persist JSONL records after lifecycle approval and passing verification. This is still a file-backed preview, not a hardened memory service. |
+| Scoped memory in context packs | Approved memory can be included when scoped and authorized. Review/invalidation state is surfaced, but no background scheduler exists. |
+| Policy and verification | Policy context, verification execution, verification results, and capability gates exist for context, proposal, verification, and memory write paths. There is no production policy engine enforcing every tool or patch operation. |
 | Multi-language analysis | C# and JS/TS paths exist. Extraction quality depends on language/tool support and repository shape. |
 | Architecture facts v2 | `.cortex/graph/facts.json` normalizes architectural claims. It is now consumed by graph/compliance/feature/blueprint previews, but extractor coverage is still expanding. |
 | Detector-backed compliance | `cortex compliance check` supports detector metadata and a first detector registry. Markdown-only contracts still produce manual-review `unknown` results. |
@@ -44,7 +44,6 @@ Runtime source of truth: package `@cortex/cortex` v0.1.1, `src/cli.mjs`, `src/in
 - Production MCP server runtime.
 - End-to-end autonomous execution with bounded capabilities.
 - Patch mutation enforcement before proposed diffs reach review.
-- Verification engine that runs required checks and links results to proposals.
 - Human approval workflow integrated with review systems.
 - Production-grade durable memory with review dates and invalidation.
 - Spec-first generated tool lifecycle with sandboxing, tests, approval, activation, and rollback.
@@ -63,6 +62,6 @@ Runtime source of truth: package `@cortex/cortex` v0.1.1, `src/cli.mjs`, `src/in
 
 1. Add automated Markdown link checks to CI.
 2. Add a CLI command that reports runtime capability coverage from code.
-3. Extend proposal lifecycle from skeleton generation to verification execution.
-4. Harden memory approval and invalidation semantics.
+3. Integrate proposal lifecycle with review systems and merge gates.
+4. Extend memory review from file-backed CLI reports to scheduled lifecycle management.
 5. Decide whether to restore or permanently replace the deleted deep analysis document.

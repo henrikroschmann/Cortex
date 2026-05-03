@@ -21,7 +21,7 @@
     },
     "status": {
       "type": "string",
-      "enum": ["not_run", "pass", "fail", "partial", "skipped"]
+      "enum": ["not_run", "pass", "fail", "partial", "skipped", "blocked"]
     }
   },
   "additionalProperties": false

@@ -5,7 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { buildIndexes } from "../src/core/graph/build-indexes.js";
-import { createProposalSkeleton } from "../src/core/proposal.js";
+import { createProposalSkeleton, getProposalStatus, runProposalVerification, updateProposalApproval } from "../src/core/proposal.js";
 
 function writeJson(path, value) {
   fs.mkdirSync(dirname(path), { recursive: true });
@@ -51,9 +51,10 @@ function writeCap(path, overrides = {}) {
       { operation: "read", resources: ["**"] },
       { operation: "trace_impact", resources: ["**"] },
       { operation: "propose_patch", resources: ["**"] },
+      { operation: "verification:execute", resources: ["**", "proposal:*"] },
     ],
     verification_required: ["npm test"],
-    constraints: { network: "deny", shell: "deny" },
+    constraints: { network: "deny", shell: "allow", allowed_commands: ["npm test"] },
     ...overrides,
   });
 }
@@ -140,8 +141,179 @@ test("proposal directory output writes reviewable lifecycle artifacts", () => {
   }
 
   const approval = JSON.parse(fs.readFileSync(join(proposalDir, "approval.json"), "utf8"));
-  assert.equal(approval.status, "pending");
+  assert.equal(approval.status, "pending_scope");
+  assert.equal(approval.memory_update_allowed, false);
 
   const memoryUpdate = JSON.parse(fs.readFileSync(join(proposalDir, "memory-update.proposed.json"), "utf8"));
   assert.equal(memoryUpdate.durable, false);
+});
+
+test("proposal approval lifecycle tracks scope and plan endorsement", () => {
+  const { root, graphDir } = makeGraphDir();
+  const capPath = join(root, "cap.json");
+  const proposalsDir = join(root, ".cortex", "proposals");
+  writeCap(capPath);
+
+  const proposal = createProposalSkeleton({
+    task: "change a safely",
+    target: "symbol:a",
+    graphDir,
+    capabilityPath: capPath,
+    outDir: proposalsDir,
+  });
+
+  const initialStatus = getProposalStatus({ proposalsDir, proposalId: proposal.proposal_id });
+  assert.equal(initialStatus.status, "pending_scope");
+  assert.equal(initialStatus.memory_update_allowed, false);
+
+  const scopeApproval = updateProposalApproval({
+    proposalsDir,
+    proposalId: proposal.proposal_id,
+    status: "scope_approved",
+    decision: "approved",
+    decidedBy: "human:reviewer",
+    notes: "Scope approved.",
+    memoryUpdateAllowed: false,
+  });
+
+  assert.equal(scopeApproval.status, "scope_approved");
+  assert.equal(scopeApproval.decision, "approved");
+  assert.equal(scopeApproval.memory_update_allowed, false);
+
+  assert.throws(() => updateProposalApproval({
+    proposalsDir,
+    proposalId: proposal.proposal_id,
+    status: "approved",
+    decision: "approved",
+    decidedBy: "human:lead",
+    notes: "Plan approved.",
+    memoryUpdateAllowed: true,
+  }), /must be verified/);
+
+  const verificationPath = join(proposalsDir, proposal.proposal_id, "verification.json");
+  writeJson(verificationPath, {
+    proposal_id: proposal.proposal_id,
+    plan: ["npm test"],
+    constraints: {},
+    status: "pass",
+  });
+  writeJson(join(proposalsDir, proposal.proposal_id, "approval.json"), {
+    ...scopeApproval,
+    status: "verified",
+  });
+
+  const planApproval = updateProposalApproval({
+    proposalsDir,
+    proposalId: proposal.proposal_id,
+    status: "approved",
+    decision: "approved",
+    decidedBy: "human:lead",
+    notes: "Plan approved.",
+    memoryUpdateAllowed: true,
+  });
+
+  assert.equal(planApproval.status, "approved");
+  assert.equal(planApproval.memory_update_allowed, true);
+});
+
+test("proposal verification requires scope approval and verification capability", () => {
+  const { root, graphDir } = makeGraphDir();
+  const capPath = join(root, "cap.json");
+  const proposalsDir = join(root, ".cortex", "proposals");
+  writeCap(capPath, { verification_required: ["node --version"], constraints: { shell: "allow", allowed_commands: ["node --version"] } });
+
+  const proposal = createProposalSkeleton({
+    task: "change a safely",
+    target: "symbol:a",
+    graphDir,
+    capabilityPath: capPath,
+    outDir: proposalsDir,
+  });
+
+  assert.throws(() => runProposalVerification({
+    proposalsDir,
+    proposalId: proposal.proposal_id,
+    repoPath: root,
+    capabilityPath: capPath,
+  }), /must be scope_approved/);
+
+  updateProposalApproval({
+    proposalsDir,
+    proposalId: proposal.proposal_id,
+    status: "scope_approved",
+    decision: "approved",
+    decidedBy: "human:reviewer",
+    memoryUpdateAllowed: false,
+  });
+
+  const result = runProposalVerification({
+    proposalsDir,
+    proposalId: proposal.proposal_id,
+    repoPath: root,
+    capabilityPath: capPath,
+  });
+
+  assert.equal(result.status, "pass");
+  const status = getProposalStatus({ proposalsDir, proposalId: proposal.proposal_id });
+  assert.equal(status.status, "verified");
+  assert.equal(status.verification_status, "pass");
+});
+
+test("proposal verification blocks shell-denied and disallowed commands", () => {
+  const { root, graphDir } = makeGraphDir();
+  const proposalsDir = join(root, ".cortex", "proposals");
+  const shellDeniedCap = join(root, "shell-denied.json");
+  writeCap(shellDeniedCap, { verification_required: ["node --version"], constraints: { shell: "deny" } });
+
+  const proposal = createProposalSkeleton({
+    task: "change a safely",
+    target: "symbol:a",
+    graphDir,
+    capabilityPath: shellDeniedCap,
+    outDir: proposalsDir,
+  });
+  updateProposalApproval({
+    proposalsDir,
+    proposalId: proposal.proposal_id,
+    status: "scope_approved",
+    decision: "approved",
+    decidedBy: "human:reviewer",
+    memoryUpdateAllowed: false,
+  });
+
+  const shellDenied = runProposalVerification({
+    proposalsDir,
+    proposalId: proposal.proposal_id,
+    repoPath: root,
+    capabilityPath: shellDeniedCap,
+  });
+  assert.equal(shellDenied.status, "blocked");
+  assert.equal(shellDenied.blocked_reason.code, "shell_denied_by_capability");
+
+  const commandDeniedCap = join(root, "command-denied.json");
+  writeCap(commandDeniedCap, { verification_required: ["npm test"], constraints: { shell: "allow", allowed_commands: ["node --version"] } });
+  const proposal2 = createProposalSkeleton({
+    task: "change b safely",
+    target: "symbol:b",
+    graphDir,
+    capabilityPath: commandDeniedCap,
+    outDir: proposalsDir,
+  });
+  updateProposalApproval({
+    proposalsDir,
+    proposalId: proposal2.proposal_id,
+    status: "scope_approved",
+    decision: "approved",
+    decidedBy: "human:reviewer",
+    memoryUpdateAllowed: false,
+  });
+
+  const commandDenied = runProposalVerification({
+    proposalsDir,
+    proposalId: proposal2.proposal_id,
+    repoPath: root,
+    capabilityPath: commandDeniedCap,
+  });
+  assert.equal(commandDenied.status, "blocked");
+  assert.equal(commandDenied.blocked_reason.code, "command_outside_capability");
 });

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { acceptMemory, listMemory, rejectMemory } from "../src/core/approved-memory.js";
+import { acceptMemory, invalidateMemoryEntry, listMemory, rejectMemory, reviewMemory } from "../src/core/approved-memory.js";
 import { buildIndexes } from "../src/core/graph/build-indexes.js";
 import { buildContextPack } from "../src/core/context-pack.js";
 
@@ -13,11 +13,11 @@ function writeJson(path, value) {
   fs.writeFileSync(path, JSON.stringify(value, null, 2));
 }
 
-function makeProposal(root, proposalId = "prop_test", approval = { status: "pending" }) {
+function makeProposal(root, proposalId = "prop_test", approval = { status: "pending_scope" }, verification = { status: "not_run" }) {
   const dir = join(root, ".cortex", "proposals", proposalId);
   writeJson(join(dir, "request.json"), { proposal_id: proposalId, task: "change service" });
   writeJson(join(dir, "approval.json"), { proposal_id: proposalId, ...approval });
-  writeJson(join(dir, "verification.json"), { proposal_id: proposalId, plan: ["npm test"] });
+  writeJson(join(dir, "verification.json"), { proposal_id: proposalId, plan: ["npm test"], ...verification });
   writeJson(join(dir, "memory-update.proposed.json"), {
     proposal_id: proposalId,
     status: "proposed",
@@ -66,29 +66,43 @@ function writeCap(path) {
     issued_by: "human:test",
     issued_at: "2026-05-01T00:00:00.000Z",
     expires_at: "2099-01-01T00:00:00.000Z",
-    grants: [{ operation: "read", resources: ["file:src/**", "symbol:*", "memory:*"] }],
+    grants: [
+      { operation: "read", resources: ["file:src/**", "symbol:*", "memory:*"] },
+      { operation: "memory:write", resources: ["**", "memory:*", "proposal:*"] },
+    ],
   });
 }
 
 test("accepting memory requires explicit proposal approval", () => {
   const root = mkdtempSync(join(tmpdir(), "cortex-memory-"));
+  const capPath = join(root, "cap.json");
+  writeCap(capPath);
   makeProposal(root);
 
   assert.throws(() => acceptMemory({
     proposalId: "prop_test",
     proposalsDir: join(root, ".cortex", "proposals"),
     memoryDir: join(root, ".cortex", "memory"),
+    capabilityPath: capPath,
   }), /not explicitly approved/);
 });
 
 test("accepting approved proposal writes durable memory", () => {
   const root = mkdtempSync(join(tmpdir(), "cortex-memory-"));
-  makeProposal(root, "prop_test", { status: "approved", decision: "approved", decision_id: "approval_test" });
+  const capPath = join(root, "cap.json");
+  writeCap(capPath);
+  makeProposal(
+    root,
+    "prop_test",
+    { status: "approved", decision: "approved", decision_id: "approval_test", memory_update_allowed: true },
+    { status: "pass" },
+  );
 
   const result = acceptMemory({
     proposalId: "prop_test",
     proposalsDir: join(root, ".cortex", "proposals"),
     memoryDir: join(root, ".cortex", "memory"),
+    capabilityPath: capPath,
   });
 
   assert.equal(result.accepted, true);
@@ -99,12 +113,15 @@ test("accepting approved proposal writes durable memory", () => {
 
 test("rejecting proposal records rejection without accepted memory", () => {
   const root = mkdtempSync(join(tmpdir(), "cortex-memory-"));
+  const capPath = join(root, "cap.json");
+  writeCap(capPath);
   makeProposal(root);
 
   const result = rejectMemory({
     proposalId: "prop_test",
     proposalsDir: join(root, ".cortex", "proposals"),
     memoryDir: join(root, ".cortex", "memory"),
+    capabilityPath: capPath,
   });
 
   assert.equal(result.rejected, true);
@@ -115,15 +132,21 @@ test("rejecting proposal records rejection without accepted memory", () => {
 
 test("context packs include scoped approved memory only when authorized", () => {
   const root = mkdtempSync(join(tmpdir(), "cortex-memory-"));
-  makeProposal(root, "prop_test", { status: "approved", decision: "approved", decision_id: "approval_test" });
+  const capPath = join(root, "cap.json");
+  writeCap(capPath);
+  makeProposal(
+    root,
+    "prop_test",
+    { status: "approved", decision: "approved", decision_id: "approval_test", memory_update_allowed: true },
+    { status: "pass" },
+  );
   acceptMemory({
     proposalId: "prop_test",
     proposalsDir: join(root, ".cortex", "proposals"),
     memoryDir: join(root, ".cortex", "memory"),
+    capabilityPath: capPath,
   });
   const graphDir = makeGraphDir(root);
-  const capPath = join(root, "cap.json");
-  writeCap(capPath);
 
   const pack = buildContextPack({
     task: "change service",
@@ -134,4 +157,33 @@ test("context packs include scoped approved memory only when authorized", () => 
 
   assert.equal(pack.included.memory.length, 1);
   assert.equal(pack.included.memory[0].review_state, "review_due");
+});
+
+test("memory review reports invalidated entries", () => {
+  const root = mkdtempSync(join(tmpdir(), "cortex-memory-"));
+  const capPath = join(root, "cap.json");
+  writeCap(capPath);
+  makeProposal(
+    root,
+    "prop_test",
+    { status: "approved", decision: "approved", decision_id: "approval_test", memory_update_allowed: true },
+    { status: "pass" },
+  );
+  acceptMemory({
+    proposalId: "prop_test",
+    proposalsDir: join(root, ".cortex", "proposals"),
+    memoryDir: join(root, ".cortex", "memory"),
+    capabilityPath: capPath,
+  });
+  invalidateMemoryEntry({
+    entryId: "mem_test",
+    memoryDir: join(root, ".cortex", "memory"),
+    capabilityPath: capPath,
+  });
+
+  const review = reviewMemory({ memoryDir: join(root, ".cortex", "memory") });
+  assert.equal(review.entries[0].review_state, "invalidated");
+  assert.equal(review.summary.invalidated, 1);
+  const listed = listMemory({ memoryDir: join(root, ".cortex", "memory") });
+  assert.ok(listed.audit.length >= 3);
 });

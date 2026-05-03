@@ -99,12 +99,16 @@ cortex propose "add tracing to service" \
   --out-dir .cortex/proposals
 ```
 
-Accept or reject proposed durable memory after a human updates the proposal approval file:
+Review, verify, approve, and persist proposed memory through the lifecycle gates:
 
 ```bash
-cortex memory accept <proposal-id> --proposals .cortex/proposals --memory .cortex/memory
-cortex memory reject <proposal-id> --proposals .cortex/proposals --memory .cortex/memory
+cortex proposal approve-scope <proposal-id> --proposals .cortex/proposals
+cortex proposal verify <proposal-id> --proposals .cortex/proposals --capability cap.json
+cortex proposal approve-plan <proposal-id> --proposals .cortex/proposals
+cortex memory accept <proposal-id> --proposals .cortex/proposals --memory .cortex/memory --capability cap.json
+cortex memory reject <proposal-id> --proposals .cortex/proposals --memory .cortex/memory --capability cap.json
 cortex memory list --memory .cortex/memory
+cortex memory review --memory .cortex/memory
 ```
 
 Route an LLM prompt to the most relevant Cortex skill and retrieve its condensed workflow:
@@ -140,7 +144,7 @@ cortex service blueprint --name ReminderService --from-pattern .cortex/patterns/
 | Status | Capabilities |
 |---|---|
 | Implemented | repository analysis, graph impact analysis, capability-gated context packs |
-| Preview | architecture facts v2, proposal lifecycle artifacts, human-approved memory, detector-backed compliance, feature planning, pattern extraction, service blueprints |
+| Preview | architecture facts v2, lifecycle-gated proposal verification, human-approved memory, detector-backed compliance, feature planning, pattern extraction, service blueprints |
 | Target architecture | production MCP runtime, autonomous patch enforcement, full shell/tool enforcement, generated tool lifecycle |
 
 ## Example Workflow
@@ -188,6 +192,15 @@ Production MCP server integration is target architecture and is not declared as 
 
 - Use self-contained publish when distributing standalone executables (no .NET runtime required on target machine).
 - Use framework-dependent publish when consuming the tool as a DLL/NuGet-style dependency under a managed runtime.
+
+This repo also includes a build helper that publishes a self-contained C# analyzer into `src/tools/ast-csharp/publish/{rid}` and embeds it into the npm package.
+
+```bash
+npm run build:csharp
+npm run build
+```
+
+When you package the repository, `npm pack` will now run the build helper automatically via `prepack`.
 
 Examples:
 

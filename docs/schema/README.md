@@ -21,6 +21,7 @@ These schemas are validated by `test/schema-contracts.test.js` against artifacts
 - [memory-update-proposed.schema.json](memory-update-proposed.schema.json)
 - [memory-entry.schema.json](memory-entry.schema.json)
 - [rejected-memory-record.schema.json](rejected-memory-record.schema.json)
+- [memory-audit-record.schema.json](memory-audit-record.schema.json)
 
 ## Runtime input contracts
 

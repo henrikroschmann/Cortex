@@ -1,8 +1,11 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { createCapabilityAuthorizer, loadCapabilityToken } from "./capability-authorizer.js";
 
 const ACCEPTED_FILE = "accepted-memory.jsonl";
 const REJECTED_FILE = "rejected-proposals.jsonl";
+const INVALIDATED_FILE = "invalidated-memory.jsonl";
+const AUDIT_FILE = "memory-audit.jsonl";
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, "utf8"));
@@ -21,6 +24,75 @@ function appendJsonl(path, value) {
   appendFileSync(path, `${JSON.stringify(value)}\n`);
 }
 
+function appendAudit(memoryDir, record) {
+  const root = resolve(memoryDir);
+  const auditRecord = {
+    ...record,
+    timestamp: new Date().toISOString(),
+  };
+  appendJsonl(join(root, AUDIT_FILE), auditRecord);
+  return auditRecord;
+}
+
+function readInvalidated(path) {
+  return readJsonl(path).map(entry => entry.id);
+}
+
+function appendInvalidationEntry({ entryId, memoryDir = ".cortex/memory", reason = "invalidated by reviewer", invalidatedBy = "human:cli" } = {}) {
+  const root = resolve(memoryDir);
+  const invalidatedPath = join(root, INVALIDATED_FILE);
+  const record = {
+    id: entryId,
+    invalidated_at: new Date().toISOString(),
+    invalidated_by: invalidatedBy,
+    reason,
+  };
+  mkdirSync(root, { recursive: true });
+  appendJsonl(invalidatedPath, record);
+  return record;
+}
+
+function authorizeMemoryWrite({ capabilityPath, actor, memoryDir, resource, operation = "memory:write" }) {
+  const token = loadCapabilityToken(capabilityPath);
+  const effectiveActor = actor || token?.actor || null;
+  const authorizer = createCapabilityAuthorizer();
+  const decision = authorizer.authorize({
+    actor: effectiveActor,
+    operation,
+    resource,
+    token,
+    invocation: { resource, path: resource, resourceId: resource },
+  });
+  appendAudit(memoryDir, {
+    actor: effectiveActor,
+    capability_token: token?.token_id || null,
+    operation,
+    resource,
+    allowed: decision.allowed,
+    code: decision.code,
+    reason: decision.reason,
+  });
+  if (!decision.allowed) {
+    throw new Error(`memory write denied: ${decision.reason}`);
+  }
+  return { token, actor: effectiveActor, decision };
+}
+
+export function invalidateMemoryEntry({ entryId, memoryDir = ".cortex/memory", reason = "invalidated by reviewer", invalidatedBy = "human:cli", capabilityPath, actor } = {}) {
+  const authorization = authorizeMemoryWrite({ capabilityPath, actor, memoryDir, resource: `memory:${entryId}` });
+  const effectiveReviewer = actor || invalidatedBy;
+  const record = appendInvalidationEntry({ entryId, memoryDir, reason, invalidatedBy: effectiveReviewer });
+  appendAudit(memoryDir, {
+    actor: authorization.actor || effectiveReviewer,
+    operation: "memory.invalidate",
+    resource: `memory:${entryId}`,
+    allowed: true,
+    code: "memory_invalidated",
+    reason,
+  });
+  return record;
+}
+
 function proposalDir(proposalsDir, proposalId) {
   return resolve(proposalsDir, proposalId);
 }
@@ -37,7 +109,9 @@ function loadProposalFiles(proposalsDir, proposalId) {
 }
 
 function isApproved(approval) {
-  return approval?.status === "approved" || approval?.decision === "approved";
+  return approval?.status === "approved" &&
+    approval?.decision === "approved" &&
+    approval?.memory_update_allowed === true;
 }
 
 function normalizeScope(scope) {
@@ -73,10 +147,16 @@ export function acceptMemory({
   proposalId,
   proposalsDir = ".cortex/proposals",
   memoryDir = ".cortex/memory",
+  capabilityPath,
+  actor,
 } = {}) {
   const files = loadProposalFiles(proposalsDir, proposalId);
+  authorizeMemoryWrite({ capabilityPath, actor, memoryDir, resource: `proposal:${proposalId}` });
   if (!isApproved(files.approval)) {
     throw new Error(`proposal ${proposalId} is not explicitly approved`);
+  }
+  if (files.verification?.status !== "pass") {
+    throw new Error(`proposal ${proposalId} verification must pass before memory acceptance`);
   }
 
   const entries = Array.isArray(files.memoryUpdate?.entries) ? files.memoryUpdate.entries : [];
@@ -98,6 +178,14 @@ export function acceptMemory({
     memory_file: acceptedPath,
     entry_count: accepted.length,
   }, null, 2));
+  appendAudit(memoryDir, {
+    actor: actor || null,
+    operation: "memory.accept",
+    resource: `proposal:${proposalId}`,
+    allowed: true,
+    code: "memory_accepted",
+    reason: `accepted ${accepted.length} memory entr${accepted.length === 1 ? "y" : "ies"}`,
+  });
 
   return {
     proposal_id: proposalId,
@@ -112,8 +200,11 @@ export function rejectMemory({
   proposalsDir = ".cortex/proposals",
   memoryDir = ".cortex/memory",
   reason = "human rejected proposal",
+  capabilityPath,
+  actor,
 } = {}) {
   const files = loadProposalFiles(proposalsDir, proposalId);
+  authorizeMemoryWrite({ capabilityPath, actor, memoryDir, resource: `proposal:${proposalId}` });
   const record = {
     proposal_id: proposalId,
     rejected_at: new Date().toISOString(),
@@ -124,6 +215,14 @@ export function rejectMemory({
   mkdirSync(resolve(memoryDir), { recursive: true });
   const rejectedPath = join(resolve(memoryDir), REJECTED_FILE);
   appendJsonl(rejectedPath, record);
+  appendAudit(memoryDir, {
+    actor: actor || null,
+    operation: "memory.reject",
+    resource: `proposal:${proposalId}`,
+    allowed: true,
+    code: "memory_rejected",
+    reason,
+  });
   return {
     proposal_id: proposalId,
     rejected: true,
@@ -137,6 +236,8 @@ export function listMemory({ memoryDir = ".cortex/memory" } = {}) {
     memory_dir: root,
     accepted: readJsonl(join(root, ACCEPTED_FILE)),
     rejected: readJsonl(join(root, REJECTED_FILE)),
+    invalidated: readJsonl(join(root, INVALIDATED_FILE)),
+    audit: readJsonl(join(root, AUDIT_FILE)),
   };
 }
 
@@ -158,6 +259,35 @@ function reviewState(entry, now = new Date()) {
   return reviewAt <= now.getTime() ? "review_due" : "current";
 }
 
+export function reviewMemory({ memoryDir = ".cortex/memory", now = new Date() } = {}) {
+  const root = resolve(memoryDir);
+  const accepted = readJsonl(join(root, ACCEPTED_FILE));
+  const invalidated = readJsonl(join(root, INVALIDATED_FILE));
+  const invalidatedIds = new Set(invalidated.map(entry => entry.id));
+  const entries = accepted.map(entry => ({
+    ...entry,
+    review_state: invalidatedIds.has(entry.id) ? "invalidated" : reviewState(entry, now),
+  }));
+  const summary = entries.reduce((acc, entry) => {
+    acc[entry.review_state] = (acc[entry.review_state] || 0) + 1;
+    return acc;
+  }, {});
+  appendAudit(memoryDir, {
+    actor: "agent:cortex-memory-review",
+    operation: "memory.review",
+    resource: `memory:${root}`,
+    allowed: true,
+    code: "memory_reviewed",
+    reason: `reviewed ${entries.length} memory entr${entries.length === 1 ? "y" : "ies"}`,
+  });
+  return {
+    memory_dir: root,
+    entries,
+    invalidated,
+    summary,
+  };
+}
+
 export function findScopedMemoryEntries({
   memoryDir,
   files = [],
@@ -168,11 +298,23 @@ export function findScopedMemoryEntries({
 } = {}) {
   if (!memoryDir) return { included: [], excluded: [] };
 
-  const entries = readJsonl(join(resolve(memoryDir), ACCEPTED_FILE));
+  const root = resolve(memoryDir);
+  const entries = readJsonl(join(root, ACCEPTED_FILE));
+  const invalidatedIds = new Set(readInvalidated(join(root, INVALIDATED_FILE)));
   const included = [];
   const excluded = [];
 
   for (const entry of entries) {
+    if (invalidatedIds.has(entry.id)) {
+      excluded.push({
+        id: entry.id,
+        resource: `memory:${entry.id}`,
+        code: "memory_invalidated",
+        reason: "Memory entry has been invalidated",
+      });
+      continue;
+    }
+
     if (!scopeMatches(entry.scope, files, symbols)) continue;
     const resource = `memory:${entry.id}`;
     const decision = authorizer.authorize({
@@ -210,5 +352,6 @@ export default {
   acceptMemory,
   rejectMemory,
   listMemory,
+  reviewMemory,
   findScopedMemoryEntries,
 };

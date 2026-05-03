@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Memory Audit Record",
+  "type": "object",
+  "required": [
+    "timestamp",
+    "operation",
+    "resource",
+    "allowed",
+    "code",
+    "reason"
+  ],
+  "properties": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "actor": {
+      "type": ["string", "null"]
+    },
+    "capability_token": {
+      "type": ["string", "null"]
+    },
+    "operation": {
+      "type": "string"
+    },
+    "resource": {
+      "type": "string"
+    },
+    "allowed": {
+      "type": "boolean"
+    },
+    "code": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": true
+}

@@ -10,3 +10,4 @@ obj/
 .vscode/*
 *.zip
 .continue/
+publish/

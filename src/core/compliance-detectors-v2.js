@@ -10,7 +10,8 @@
  * - confidenceRules: weighted factors for confidence scoring
  */
 
-import { existsSync, readJsonSync } from "fs-extra";
+import fsExtra from "fs-extra";
+const { existsSync, readJsonSync } = fsExtra;
 import { join, resolve } from "path";
 
 export const DETECTOR_CATEGORIES = {

@@ -23,6 +23,27 @@ node cli/index.js skills route "Identify dead code in this C# project" \
   --mode plan
 ```
 
+Use Cortex from Cline:
+
+```bash
+node cli/index.js analyze examples/dead-code-csharp \
+  --out examples/dead-code-csharp/.cortex \
+  --no-install \
+  --skip-repomix
+
+node cli/index.js context "analyze architecture of examples/dead-code-csharp" \
+  --graph examples/dead-code-csharp/.cortex/graph \
+  --capability examples/dead-code-csharp/.cortex/capabilities/cline-architect.json \
+  --out examples/dead-code-csharp/.cortex/context/architecture-context.json
+
+node cli/index.js trace-impact "csharp:DeadCodeSample.Domain.WorkItemService" \
+  --graph examples/dead-code-csharp/.cortex/graph \
+  --direction both \
+  --max-depth 4
+```
+
+See `docs/cline-cortex-architecture-workflow.md` for the full Cline-safe command sequence and the common capability-token pitfalls.
+
 Other useful prompts:
 
 ```bash

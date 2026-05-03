@@ -21,7 +21,7 @@
     },
     "status": {
       "type": "string",
-      "enum": ["pending", "approved", "rejected", "needs_changes"]
+      "enum": ["pending_scope", "scope_approved", "verified", "approved", "rejected", "verification_failed", "needs_changes"]
     },
     "decision": {
       "type": ["string", "null"],
@@ -41,6 +41,9 @@
       "type": "string"
     },
     "memory_update_allowed": {
+      "type": "boolean"
+    },
+    "approval_required": {
       "type": "boolean"
     }
   },

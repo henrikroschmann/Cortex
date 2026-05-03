@@ -48,7 +48,7 @@
     },
     "review_state": {
       "type": "string",
-      "enum": ["not_scheduled", "invalid_review_after", "review_due", "current"]
+      "enum": ["not_scheduled", "invalid_review_after", "review_due", "current", "invalidated"]
     },
     "invalidates_when": {
       "type": "array",

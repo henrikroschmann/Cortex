@@ -1,9 +1,16 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
 import { createCapabilityAuthorizer, loadCapabilityToken } from "./capability-authorizer.js";
 import { buildContextPack } from "./context-pack.js";
 import { readGraphDir } from "./graph/read-graph-dir.js";
 import { traceImpact } from "../tools/trace-impact/index.js";
+
+const FINAL_APPROVAL_STATES = new Set(["approved", "rejected"]);
+
+function readJson(path) {
+  return JSON.parse(readFileSync(path, "utf8"));
+}
 
 function nodeFile(node) {
   return node?.file || node?.location?.file || node?.path || null;
@@ -30,6 +37,10 @@ function defaultVerificationPlan(token) {
     "Review generated evidence bundle",
     "Run tests covering the scoped files or impacted symbols",
   ];
+}
+
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
 }
 
 function assumptionsFor(traceResult) {
@@ -73,6 +84,29 @@ function authorizeAny({ authorizer, actor, token, operation, resources, invocati
     finalDecision = { ...decision, resource, operation };
   }
   return finalDecision;
+}
+
+function authorizeProposalOperation({ token, actor, operation, proposalId, scope = [], request = {} }) {
+  const authorizer = createCapabilityAuthorizer();
+  const resources = [
+    `proposal:${proposalId}`,
+    request.target,
+    request.target ? `symbol:${request.target}` : null,
+    ...asArray(scope),
+  ].filter(Boolean);
+  return authorizeAny({
+    authorizer,
+    actor,
+    token,
+    operation,
+    resources,
+    invocation: {
+      proposalId,
+      target: request.target,
+      resourceId: proposalId,
+      path: asArray(scope).find(item => String(item).includes("/")),
+    },
+  });
 }
 
 function proposalPolicyContext(token, actor, authorization = []) {
@@ -171,6 +205,212 @@ function writeJson(path, value) {
   writeFileSync(path, JSON.stringify(value, null, 2));
 }
 
+function proposalDir(proposalsDir, proposalId) {
+  return resolve(proposalsDir, proposalId);
+}
+
+function loadProposalFiles(proposalsDir, proposalId) {
+  const dir = proposalDir(proposalsDir, proposalId);
+  return {
+    dir,
+    request: readJson(join(dir, "request.json")),
+    approval: readJson(join(dir, "approval.json")),
+    verification: existsSync(join(dir, "verification.json")) ? readJson(join(dir, "verification.json")) : null,
+    memoryUpdate: readJson(join(dir, "memory-update.proposed.json")),
+  };
+}
+
+function transitionApproval({ approval, verification, status }) {
+  const current = approval.status;
+  if (current === "rejected") {
+    throw new Error(`proposal ${approval.proposal_id} is rejected`);
+  }
+  if (current === "approved" && status !== "approved") {
+    throw new Error(`proposal ${approval.proposal_id} is already approved`);
+  }
+
+  if (status === "scope_approved" && current !== "pending_scope") {
+    throw new Error(`proposal ${approval.proposal_id} must be pending_scope before scope approval`);
+  }
+  if (status === "approved") {
+    if (current !== "verified") {
+      throw new Error(`proposal ${approval.proposal_id} must be verified before plan approval`);
+    }
+    if (verification?.status !== "pass") {
+      throw new Error(`proposal ${approval.proposal_id} verification must pass before plan approval`);
+    }
+  }
+}
+
+function updateProposalApproval({ proposalsDir = ".cortex/proposals", proposalId, status, decision, decidedBy, notes, memoryUpdateAllowed, reason }) {
+  const files = loadProposalFiles(proposalsDir, proposalId);
+  const approval = { ...files.approval };
+  const now = new Date().toISOString();
+
+  if (status !== undefined) {
+    transitionApproval({ approval, verification: files.verification, status });
+  }
+
+  if (status !== undefined) approval.status = status;
+  if (decision !== undefined) approval.decision = decision;
+  if (decidedBy !== undefined) approval.decided_by = decidedBy;
+  if (notes !== undefined) approval.notes = notes;
+  if (reason !== undefined) approval.reason = reason;
+  if (memoryUpdateAllowed !== undefined) approval.memory_update_allowed = memoryUpdateAllowed;
+  if ((approval.status === "approved" || approval.status === "rejected") && !approval.decided_at) approval.decided_at = now;
+
+  writeJson(join(files.dir, "approval.json"), approval);
+  return approval;
+}
+
+function blockedVerificationResult({ proposalId, files, reason, code = "verification_blocked", commands = [] }) {
+  const resultSummary = {
+    proposal_id: proposalId,
+    success: false,
+    status: "blocked",
+    summary: reason,
+    commands,
+    results: [],
+    blocked_reason: { code, reason },
+    verified_at: new Date().toISOString(),
+  };
+  writeJson(join(files.dir, "verification-result.json"), resultSummary);
+  if (files.verification) {
+    writeJson(join(files.dir, "verification.json"), { ...files.verification, status: "blocked" });
+  }
+  return resultSummary;
+}
+
+function runVerificationCommand(command, repoPath, timeoutMs = 120000) {
+  const result = spawnSync(command, {
+    cwd: resolve(repoPath),
+    shell: true,
+    encoding: "utf8",
+    timeout: timeoutMs,
+    windowsHide: true,
+  });
+
+  return {
+    command,
+    status: result.status,
+    signal: result.signal || null,
+    error: result.error ? String(result.error.message) : null,
+    stdout: result.stdout || "",
+    stderr: result.stderr || "",
+  };
+}
+
+function runProposalVerification({ proposalsDir = ".cortex/proposals", proposalId, repoPath = ".", timeoutMs = 120000, capabilityPath, actor } = {}) {
+  const files = loadProposalFiles(proposalsDir, proposalId);
+  const approval = files.approval;
+  const verification = files.verification;
+  const token = loadCapabilityToken(capabilityPath);
+  const effectiveActor = actor || token?.actor || files.request?.actor || null;
+
+  if (!approval) throw new Error(`approval.json not found for proposal ${proposalId}`);
+  if (approval.status !== "scope_approved") {
+    throw new Error(`proposal ${proposalId} must be scope_approved before verification`);
+  }
+  if (!verification || !Array.isArray(verification.plan) || verification.plan.length === 0) {
+    throw new Error(`no verification plan available for proposal ${proposalId}`);
+  }
+
+  const auth = authorizeProposalOperation({
+    token,
+    actor: effectiveActor,
+    operation: "verification:execute",
+    proposalId,
+    scope: files.memoryUpdate?.entries?.flatMap(entry => entry.scope || []),
+    request: files.request,
+  });
+  if (!auth.allowed) {
+    return blockedVerificationResult({
+      proposalId,
+      files,
+      commands: verification.plan,
+      code: auth.code,
+      reason: auth.reason,
+    });
+  }
+
+  if (token?.constraints?.shell === "deny") {
+    return blockedVerificationResult({
+      proposalId,
+      files,
+      commands: verification.plan,
+      code: "shell_denied_by_capability",
+      reason: "capability token denies shell verification",
+    });
+  }
+
+  const allowedCommands = token?.constraints?.allowed_commands;
+  if (Array.isArray(allowedCommands)) {
+    const deniedCommand = verification.plan.find(command => !allowedCommands.includes(command));
+    if (deniedCommand) {
+      return blockedVerificationResult({
+        proposalId,
+        files,
+        commands: verification.plan,
+        code: "command_outside_capability",
+        reason: `verification command is not allowed: ${deniedCommand}`,
+      });
+    }
+  }
+
+  const commandResults = verification.plan.map(command => runVerificationCommand(command, repoPath, timeoutMs));
+  const failedCount = commandResults.filter(r => r.status !== 0 || r.error).length;
+  const status = failedCount === 0 ? "pass" : "fail";
+
+  const resultSummary = {
+    proposal_id: proposalId,
+    success: failedCount === 0,
+    status,
+    summary: failedCount === 0
+      ? `Verification passed for ${commandResults.length} command(s).`
+      : `Verification failed for ${failedCount} of ${commandResults.length} command(s).`,
+    commands: verification.plan,
+    results: commandResults,
+    verified_at: new Date().toISOString(),
+  };
+
+  writeJson(join(files.dir, "verification-result.json"), resultSummary);
+  writeJson(join(files.dir, "verification.json"), { ...verification, status });
+  if (status === "pass") {
+    writeJson(join(files.dir, "approval.json"), { ...approval, status: "verified" });
+  }
+
+  return resultSummary;
+}
+
+function readProposal({ proposalsDir = ".cortex/proposals", proposalId } = {}) {
+  const files = loadProposalFiles(proposalsDir, proposalId);
+  return {
+    proposal_id: proposalId,
+    request: files.request,
+    approval: files.approval,
+    verification: files.verification,
+    verification_result: existsSync(join(files.dir, "verification-result.json")) ? readJson(join(files.dir, "verification-result.json")) : null,
+    memory_update: files.memoryUpdate,
+    proposal_dir: files.dir,
+  };
+}
+
+function getProposalStatus({ proposalsDir = ".cortex/proposals", proposalId } = {}) {
+  const files = loadProposalFiles(proposalsDir, proposalId);
+  return {
+    proposal_id: proposalId,
+    status: files.approval.status,
+    decision: files.approval.decision,
+    decided_by: files.approval.decided_by,
+    decided_at: files.approval.decided_at,
+    notes: files.approval.notes,
+    reason: files.approval.reason || null,
+    memory_update_allowed: files.approval.memory_update_allowed ?? false,
+    verification_status: files.verification?.status || null,
+    proposal_dir: files.dir,
+  };
+}
+
 function writeProposalDirectory({ proposal, outDir, task, target, graphDir, capabilityPath, actor }) {
   if (!outDir) return null;
 
@@ -183,11 +423,14 @@ function writeProposalDirectory({ proposal, outDir, task, target, graphDir, capa
   });
   const approval = {
     proposal_id: proposal.proposal_id,
-    status: "pending",
+    approval_required: proposal.policy_context.human_approval_required,
+    status: "pending_scope",
     decision: null,
     decided_by: null,
     decided_at: null,
     notes: "",
+    reason: "",
+    memory_update_allowed: false,
   };
   const memoryUpdate = {
     proposal_id: proposal.proposal_id,
@@ -330,6 +573,12 @@ export function createProposalSkeleton({
   return proposal;
 }
 
+export { readProposal, getProposalStatus, updateProposalApproval, runProposalVerification };
+
 export default {
   createProposalSkeleton,
+  readProposal,
+  getProposalStatus,
+  updateProposalApproval,
+  runProposalVerification,
 };

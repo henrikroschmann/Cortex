@@ -135,8 +135,10 @@ function writeCapability(path) {
       { operation: "read", resources: ["**", "memory:*"] },
       { operation: "trace_impact", resources: ["**"] },
       { operation: "propose_patch", resources: ["**"] },
+      { operation: "verification:execute", resources: ["**", "proposal:*"] },
+      { operation: "memory:write", resources: ["**", "memory:*", "proposal:*"] },
     ],
-    constraints: { network: "deny", shell: "deny", denied_paths: [] },
+    constraints: { network: "deny", shell: "allow", denied_paths: [], allowed_commands: ["npm test"] },
     verification_required: ["npm test"],
     human_approval_required: true,
   });
@@ -261,18 +263,29 @@ test("runtime artifacts validate against documented schemas", () => {
   writeJson(approvalPath, {
     proposal_id: proposal.proposal_id,
     status: "approved",
+    approval_required: true,
     decision: "approved",
     decision_id: "approval_test",
     decided_by: "human:test",
     decided_at: "2026-05-01T00:00:00.000Z",
     notes: "approved for schema contract test",
+    reason: "",
+    memory_update_allowed: true,
   });
   assertValid("approval.schema.json", readJson(approvalPath));
+  writeJson(join(proposalDir, "verification.json"), {
+    proposal_id: proposal.proposal_id,
+    plan: ["npm test"],
+    constraints: {},
+    status: "pass",
+  });
 
-  acceptMemory({ proposalId: proposal.proposal_id, proposalsDir, memoryDir });
+  acceptMemory({ proposalId: proposal.proposal_id, proposalsDir, memoryDir, capabilityPath: capPath });
   const listed = listMemory({ memoryDir });
   assert.equal(listed.accepted.length, 1);
   assertValid("memory-entry.schema.json", listed.accepted[0]);
+  assert.ok(listed.audit.length > 0);
+  assertValid("memory-audit-record.schema.json", listed.audit[0]);
 
   const rejectedProposal = createProposalSkeleton({
     task: "change b safely",
@@ -281,7 +294,7 @@ test("runtime artifacts validate against documented schemas", () => {
     capabilityPath: capPath,
     outDir: proposalsDir,
   });
-  rejectMemory({ proposalId: rejectedProposal.proposal_id, proposalsDir, memoryDir });
+  rejectMemory({ proposalId: rejectedProposal.proposal_id, proposalsDir, memoryDir, capabilityPath: capPath });
   const afterReject = listMemory({ memoryDir });
   assert.equal(afterReject.rejected.length, 1);
   assertValid("rejected-memory-record.schema.json", afterReject.rejected[0]);

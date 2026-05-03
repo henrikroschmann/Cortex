@@ -50,7 +50,28 @@
       }
     },
     "constraints": {
-      "type": "object"
+      "type": "object",
+      "properties": {
+        "network": {
+          "type": "string"
+        },
+        "shell": {
+          "type": "string"
+        },
+        "denied_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowed_commands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
     },
     "verification_required": {
       "type": "array",
