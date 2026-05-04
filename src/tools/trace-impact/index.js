@@ -44,16 +44,25 @@ function resultBase(symbol) {
 }
 
 function graphWithIndexes(graph) {
-  if (graph.indexes?.nodesById && graph.indexes?.outgoingByNode && graph.indexes?.incomingByNode) {
-    return graph;
-  }
-
   return {
     ...graph,
     indexes: buildIndexes(graph.nodes || [], graph.edges || [], {
       dirtyNodes: graph.lifecycle?.dirtyNodes || graph.manifest?.dirtyNodes || [],
     }),
   };
+}
+
+function isFatalValidationError(error = {}) {
+  const code = String(error.code || "");
+
+  // Fail fast only for structural corruption that makes traversal unreliable.
+  return [
+    "invalid-nodes",
+    "invalid-edges",
+    "missing-node-id",
+    "duplicate-node-id",
+    "circular-contains",
+  ].includes(code);
 }
 
 function edgesFor(graph, nodeId, direction) {
@@ -264,15 +273,31 @@ export function traceImpact(inputGraph, startNodeId, options = {}) {
   const opts = { ...DEFAULT_OPTIONS, ...options };
   const result = resultBase(startNodeId);
   const graph = graphWithIndexes(inputGraph || {});
-  const validation = graph.validation || validateGraph(graph);
+  const validation = validateGraph(graph);
+  const pendingWarnings = [];
 
   if (!validation.valid) {
-    result.errors.push("invalid graph", ...validation.errors.map(error => error.message || String(error)));
-    return result;
+    const fatalErrors = validation.errors.filter(isFatalValidationError);
+    const nonFatalErrors = validation.errors.filter(error => !isFatalValidationError(error));
+
+    if (fatalErrors.length > 0) {
+      result.errors.push("invalid graph", ...fatalErrors.map(error => error.message || String(error)));
+      return result;
+    }
+
+    if (nonFatalErrors.length > 0) {
+      pendingWarnings.push(
+        "Graph has non-fatal validation issues; impact tracing continues with best-effort edges."
+      );
+      pendingWarnings.push(...nonFatalErrors.map(error => error.message || String(error)));
+    }
   }
 
-  result.warnings.push(...(validation.warnings || []).map(warning => warning.message || String(warning)));
-  result.warnings.push(...lifecycleWarnings(graph.lifecycle));
+  pendingWarnings.push(...(validation.warnings || []).map(warning => warning.message || String(warning)));
+  pendingWarnings.push(...lifecycleWarnings(graph.lifecycle));
+  if (pendingWarnings.length > 0) {
+    result.warnings = result.warnings.concat(pendingWarnings);
+  }
 
   if (!graph.nodes?.length) {
     result.warnings.push("Graph is empty.");

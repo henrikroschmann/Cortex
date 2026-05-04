@@ -127,28 +127,31 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       log("-> RepoMix compressed skipped (--skip-repomix)");
       await writeSkippedRepomixArtifact(artifactPaths.repomixCompressed, resolvedRepo, "compressed");
     } else {
-      await runGeneratedStep("RepoMix full", artifactPaths.repomixFull, async () => {
-        await run("npx", [
-          "repomix",
-          resolvedRepo,
-          "--config",
-          repomixConfig,
-          "--output",
-          artifactPaths.repomixFull
-        ]);
-      }, { log, resume });
+      // RepoMix full and compressed are independent — run in parallel.
+      await Promise.all([
+        runGeneratedStep("RepoMix full", artifactPaths.repomixFull, async () => {
+          await run("npx", [
+            "repomix",
+            resolvedRepo,
+            "--config",
+            repomixConfig,
+            "--output",
+            artifactPaths.repomixFull
+          ]);
+        }, { log, resume }),
 
-      await runGeneratedStep("RepoMix compressed", artifactPaths.repomixCompressed, async () => {
-        await run("npx", [
-          "repomix",
-          resolvedRepo,
-          "--config",
-          repomixConfig,
-          "--compress",
-          "--output",
-          artifactPaths.repomixCompressed
-        ]);
-      }, { log, resume });
+        runGeneratedStep("RepoMix compressed", artifactPaths.repomixCompressed, async () => {
+          await run("npx", [
+            "repomix",
+            resolvedRepo,
+            "--config",
+            repomixConfig,
+            "--compress",
+            "--output",
+            artifactPaths.repomixCompressed
+          ]);
+        }, { log, resume }),
+      ]);
     }
 
     const hasCsharp = (await import("glob")).glob.sync("**/*.cs", {
@@ -161,36 +164,33 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       ignore: ["**/node_modules/**", "**/dist/**", "**/build/**"]
     }).length > 0;
 
-    if (hasCsharp) {
-      await runGeneratedStep("C# AST", artifactPaths.csharpAst, async () => {
-        const tool = resolveCsharpTool();
-        await run(tool.command, [
-          ...tool.args,
-          "--repo",
-          resolvedRepo,
-          "--out",
-          artifactPaths.csharpAst
-        ]);
-      }, { log, resume });
-    } else {
-      log("-> C# AST skipped (no .cs files)");
-      await writeJson(artifactPaths.csharpAst, {});
-    }
+    // C# AST and TS AST are independent — run in parallel.
+    await Promise.all([
+      hasCsharp
+        ? runGeneratedStep("C# AST", artifactPaths.csharpAst, async () => {
+            const tool = resolveCsharpTool();
+            await run(tool.command, [
+              ...tool.args,
+              "--repo",
+              resolvedRepo,
+              "--out",
+              artifactPaths.csharpAst
+            ]);
+          }, { log, resume })
+        : (log("-> C# AST skipped (no .cs files)"), writeJson(artifactPaths.csharpAst, {})),
 
-    if (hasScript) {
-      await runGeneratedStep("TS AST", artifactPaths.tsAst, async () => {
-        await run("node", [
-          join(ROOT_DIR, "tools", "ast-ts", "index.js"),
-          "--repo",
-          resolvedRepo,
-          "--out",
-          artifactPaths.tsAst
-        ]);
-      }, { log, resume });
-    } else {
-      log("-> TS AST skipped (no .js/.jsx/.ts/.tsx files)");
-      await writeJson(artifactPaths.tsAst, {});
-    }
+      hasScript
+        ? runGeneratedStep("TS AST", artifactPaths.tsAst, async () => {
+            await run("node", [
+              join(ROOT_DIR, "tools", "ast-ts", "index.js"),
+              "--repo",
+              resolvedRepo,
+              "--out",
+              artifactPaths.tsAst
+            ]);
+          }, { log, resume })
+        : (log("-> TS AST skipped (no .js/.jsx/.ts/.tsx files)"), writeJson(artifactPaths.tsAst, {})),
+    ]);
 
     await runGeneratedStep("Merge signatures", artifactPaths.mergedAst, async () => {
       await run("node", [
@@ -216,43 +216,46 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       ]);
     }, { log, resume });
 
-    await runGeneratedStep("Entrypoints", artifactPaths.entrypoints, async () => {
-      await run("node", [
-        join(ROOT_DIR, "tools", "entrypoints", "index.js"),
-        "--facts",
-        artifactPaths.facts,
-        "--out",
-        artifactPaths.entrypoints
-      ]);
-    }, { log, resume });
+    // Entrypoints, Relations, and Semantic index all depend on Facts but are independent of each other.
+    await Promise.all([
+      runGeneratedStep("Entrypoints", artifactPaths.entrypoints, async () => {
+        await run("node", [
+          join(ROOT_DIR, "tools", "entrypoints", "index.js"),
+          "--facts",
+          artifactPaths.facts,
+          "--out",
+          artifactPaths.entrypoints
+        ]);
+      }, { log, resume }),
 
-    await runGeneratedStep("Relations", artifactPaths.relations, async () => {
-      await run("node", [
-        join(ROOT_DIR, "tools", "relations", "index.js"),
-        "--repo",
-        resolvedRepo,
-        "--signatures",
-        artifactPaths.mergedAst,
-        "--facts",
-        artifactPaths.facts,
-        "--out",
-        artifactPaths.relations
-      ]);
-    }, { log, resume });
+      runGeneratedStep("Relations", artifactPaths.relations, async () => {
+        await run("node", [
+          join(ROOT_DIR, "tools", "relations", "index.js"),
+          "--repo",
+          resolvedRepo,
+          "--signatures",
+          artifactPaths.mergedAst,
+          "--facts",
+          artifactPaths.facts,
+          "--out",
+          artifactPaths.relations
+        ]);
+      }, { log, resume }),
 
-    await runGeneratedStep("Semantic index", artifactPaths.semanticIndex, async () => {
-      await run("node", [
-        join(ROOT_DIR, "tools", "semantic-index", "index.js"),
-        "--repo",
-        resolvedRepo,
-        "--signatures",
-        artifactPaths.mergedAst,
-        "--facts",
-        artifactPaths.facts,
-        "--out",
-        artifactPaths.semanticIndex
-      ]);
-    }, { log, resume });
+      runGeneratedStep("Semantic index", artifactPaths.semanticIndex, async () => {
+        await run("node", [
+          join(ROOT_DIR, "tools", "semantic-index", "index.js"),
+          "--repo",
+          resolvedRepo,
+          "--signatures",
+          artifactPaths.mergedAst,
+          "--facts",
+          artifactPaths.facts,
+          "--out",
+          artifactPaths.semanticIndex
+        ]);
+      }, { log, resume }),
+    ]);
 
     await runGeneratedStep("Graph", artifactPaths.graphManifest, async () => {
       const signatures = await readJson(artifactPaths.mergedAst);
@@ -264,9 +267,9 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
 
       await ensureDir(graphDir);
       await writeJson(artifactPaths.graphFacts, architectureFacts, { spaces: 2 });
-      await writeJson(artifactPaths.graphNodes, graph.nodes, { spaces: 2 });
-      await writeJson(artifactPaths.graphEdges, graph.edges, { spaces: 2 });
-      await writeJson(artifactPaths.graphIndexes, graph.indexes, { spaces: 2 });
+      await writeJson(artifactPaths.graphNodes, graph.nodes);
+      await writeJson(artifactPaths.graphEdges, graph.edges);
+      await writeJson(artifactPaths.graphIndexes, graph.indexes);
       await writeJson(artifactPaths.graphManifest, {
         version: graph.version,
         commit: graph.commit,
@@ -276,6 +279,8 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       }, { spaces: 2 });
     }, { log, resume });
 
+    // Graph and Architecture can run in parallel — Architecture depends on Relations/Entrypoints/SemanticIndex
+    // (all already done above), not on the Graph step itself.
     await runGeneratedStep("Architecture", artifactPaths.architecture, async () => {
       await run("node", [
         join(ROOT_DIR, "tools", "architecture", "index.js"),

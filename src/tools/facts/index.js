@@ -244,4 +244,4 @@ for (const [file, csharpSig] of Object.entries(signatures.csharp || {})) {
 }
 
 ensureDirSync(dirname(out));
-writeJsonSync(out, result, { spaces: 2 });
+writeJsonSync(out, result);

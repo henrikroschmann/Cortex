@@ -21,4 +21,4 @@ const merged = {
 };
 
 ensureDirSync(dirname(out));
-writeJsonSync(out, merged, { spaces: 2 });
+writeJsonSync(out, merged);

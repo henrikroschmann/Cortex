@@ -49,10 +49,26 @@ const signatures = existsSync(signaturesPath) ? readJsonSync(signaturesPath) : {
 const facts = existsSync(factsPath) ? readJsonSync(factsPath) : { byFile: {} };
 const relations = [];
 
+// Pre-index relations by (from, type) to avoid O(N²) scans inside the loop.
+/** @type {Map<string, Array>} */
+const relationsByFromInternal = new Map();
+/** @type {Map<string, Array>} */
+const relationsByFromExternal = new Map();
+
+function indexRelation(relation) {
+    if (relation.type === "imports-internal") {
+        if (!relationsByFromInternal.has(relation.from)) relationsByFromInternal.set(relation.from, []);
+        relationsByFromInternal.get(relation.from).push(relation);
+    } else if (relation.type === "imports-external") {
+        if (!relationsByFromExternal.has(relation.from)) relationsByFromExternal.set(relation.from, []);
+        relationsByFromExternal.get(relation.from).push(relation);
+    }
+}
+
 for (const [file, tsSig] of Object.entries(signatures.typescript || {})) {
     for (const entry of tsSig.imports || []) {
         const target = resolveImport(repo, file, entry.source);
-        relations.push({
+        const relation = {
             from: file,
             to: target,
             type: entry.source.startsWith(".") ? "imports-internal" : "imports-external",
@@ -64,7 +80,9 @@ for (const [file, tsSig] of Object.entries(signatures.typescript || {})) {
                 detector: "import-graph",
                 confidence: entry.source.startsWith(".") ? 0.95 : 0.8,
             },
-        });
+        };
+        relations.push(relation);
+        indexRelation(relation);
     }
 
     const fileFacts = facts.byFile?.[file] || [];
@@ -72,7 +90,7 @@ for (const [file, tsSig] of Object.entries(signatures.typescript || {})) {
     const hasDataAccess = fileFacts.some(fact => fact.kind === "data-access");
 
     if (hasService) {
-        for (const relation of relations.filter(item => item.from === file && item.type === "imports-internal")) {
+        for (const relation of relationsByFromInternal.get(file) || []) {
             const targetFacts = facts.byFile?.[relation.to] || [];
             if (targetFacts.some(fact => fact.kind === "data-access")) {
                 relations.push({
@@ -93,7 +111,7 @@ for (const [file, tsSig] of Object.entries(signatures.typescript || {})) {
     }
 
     if (hasDataAccess) {
-        for (const relation of relations.filter(item => item.from === file && item.type === "imports-external")) {
+        for (const relation of relationsByFromExternal.get(file) || []) {
             relations.push({
                 from: file,
                 to: relation.to,
@@ -115,4 +133,4 @@ ensureDirSync(dirname(out));
 writeJsonSync(out, {
     generatedAtUtc: new Date().toISOString(),
     relations: uniqueBy(relations, relation => [relation.from, relation.to, relation.type].join("|")),
-}, { spaces: 2 });
+});
