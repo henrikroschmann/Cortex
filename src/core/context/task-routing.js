@@ -1,5 +1,8 @@
 "use strict";
 
+import { buildTierBudget } from "./budget-profile.js";
+import { selectContextPlan } from "./context-selection.js";
+
 const TASK_MODES = ["plan", "run", "fix", "implement"];
 const DEFAULT_TASK_MODE = "run";
 const REVIEW_TIERS = new Set(["tier-4-review", "tier-5-full"]);
@@ -162,7 +165,7 @@ function classifyTaskIntent(task) {
     };
 }
 
-function getTierArtifacts(manifest, tier) {
+function getTierArtifacts(manifest, tier, options = {}) {
     const tierData = manifest.contextTiers?.[tier];
     const artifacts = (tierData?.artifacts || [])
         .map(key => ({
@@ -170,13 +173,25 @@ function getTierArtifacts(manifest, tier) {
             path: manifest.artifacts[key]?.path,
             estimatedTokens: manifest.artifacts[key]?.estimatedTokens ?? 0,
             sizeBytes: manifest.artifacts[key]?.sizeBytes ?? 0,
+            category: manifest.artifacts[key]?.category || "unknown",
+            flags: manifest.artifacts[key]?.flags || [],
         }))
         .filter(artifact => artifact.path);
+    const budget = buildTierBudget(manifest, tier, options);
+    const selectedContextPlan = selectContextPlan(manifest, {
+        requestedTier: tier,
+        task: options.task,
+        modelProfile: options.modelProfile,
+        budgetTokens: options.budgetTokens,
+        tokenPolicy: options.tokenPolicy,
+        preserveStaticLoad: options.preserveStaticLoad === true,
+    });
 
     return {
         tierData,
         artifacts,
-        budget: tierData?.budget || null,
+        budget,
+        selectedContextPlan,
     };
 }
 

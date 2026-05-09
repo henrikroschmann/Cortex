@@ -4,23 +4,26 @@ import { readSkill } from "../skill-matcher.js";
 
 const DOCUMENTATION_SKILL_ID = "update-repo-documentation";
 
-function buildIntentSummary({ mode, task, tier, suggestedSkill }) {
+function buildIntentSummary({ mode, task, tier, suggestedSkill, selectedContextPlan }) {
     const skillText = suggestedSkill
         ? `Start from the "${suggestedSkill.displayName}" skill and ${tier} context.`
         : `Use ${tier} context and repository patterns directly.`;
+    const contextPlanText = selectedContextPlan?.strategy && selectedContextPlan.strategy !== "static-tier"
+        ? ` Budget strategy: ${selectedContextPlan.strategy}.`
+        : "";
 
     if (mode === "plan") {
-        return `Plan how to "${task}". ${skillText} Produce ordered steps, touched areas, risks, and validation guidance.`;
+        return `Plan how to "${task}". ${skillText}${contextPlanText} Produce ordered steps, touched areas, risks, and validation guidance.`;
     }
 
     if (mode === "fix") {
-        return `Diagnose and fix "${task}". ${skillText} Prefer the smallest safe correction with clear validation.`;
+        return `Diagnose and fix "${task}". ${skillText}${contextPlanText} Prefer the smallest safe correction with clear validation.`;
     }
 
-    return `Implement "${task}". ${skillText} Apply repository conventions in the external MCP agent runtime.`;
+    return `Implement "${task}". ${skillText}${contextPlanText} Apply repository conventions in the external MCP agent runtime.`;
 }
 
-function buildModeInstructions({ mode, task, suggestedSkill, tier, documentationSkill }) {
+function buildModeInstructions({ mode, task, suggestedSkill, tier, documentationSkill, tokenPolicy, selectedContextPlan }) {
     const skillName = suggestedSkill ? suggestedSkill.displayName : "the matching repository pattern";
     const documentationSkillText = documentationSkill
         ? `Use the "${documentationSkill.displayName}" skill for the final documentation phase.`
@@ -30,6 +33,12 @@ function buildModeInstructions({ mode, task, suggestedSkill, tier, documentation
         "Keep reasoning and file edits in the external MCP-capable agent runtime.",
         "Do not invent frameworks, folders, or conventions that are not supported by the loaded context.",
     ];
+    if (tokenPolicy?.outputMode === "terse") {
+        commonConstraints.push("Return compact, delta-oriented output with no repeated framing or unnecessary narration.");
+    }
+    if (selectedContextPlan?.strategy && selectedContextPlan.strategy !== "static-tier") {
+        commonConstraints.push(`Stay within the active context strategy: ${selectedContextPlan.strategy}.`);
+    }
     const documentationStep = `Finish by updating the target repository documentation for the implemented change, including Mermaid sequence diagrams when the change affects runtime flow, integration flow, or architecture. ${documentationSkillText}`;
     const documentationOutputs = [
         "Documentation updates in the target repository that explain the delivered behavior.",
@@ -135,6 +144,7 @@ function buildCliSummary({ taskEnvelope, skillExecutionBrief }) {
         `${taskEnvelope.mode.toUpperCase()}: ${taskEnvelope.task}`,
         `Repo: ${taskEnvelope.repoPath}`,
         `Context tier: ${taskEnvelope.tier} (${taskEnvelope.estimatedTokens} estimated tokens)`,
+        `Context strategy: ${taskEnvelope.selectedContextPlan?.strategy || "static-tier"}`,
         `Suggested skill: ${taskEnvelope.suggestedSkill ? taskEnvelope.suggestedSkill.displayName : "none"}`,
         `Artifacts: ${taskEnvelope.artifacts.map(artifact => artifact.key).join(", ") || "none"}`,
         `Intent: ${taskEnvelope.intentSummary}`,

@@ -12,7 +12,7 @@
 import fsExtra from "fs-extra";
 const { existsSync, readJsonSync } = fsExtra;
 import { resolve } from "path";
-import { selectTier } from "../../core/task-orchestrator";
+import { getTierArtifacts, selectTier } from "../../core/task-routing.js";
 
 function getArg(name) {
     const idx = process.argv.indexOf(name);
@@ -29,7 +29,13 @@ if (!existsSync(manifestPath)) {
 
 const manifest = readJsonSync(manifestPath);
 const tierName = getArg("--tier") || selectTier(task);
-const tier = manifest.contextTiers?.[tierName];
+const budgetTokens = getArg("--budget");
+const modelProfile = getArg("--profile") || "local-32k";
+const { tierData: tier, budget, selectedContextPlan } = getTierArtifacts(manifest, tierName, {
+    task,
+    modelProfile,
+    budgetTokens: budgetTokens ? Number.parseInt(budgetTokens, 10) : undefined,
+});
 
 if (!tier) {
     process.stderr.write(`unknown tier: ${tierName}\nAvailable: ${Object.keys(manifest.contextTiers || {}).join(", ")}\n`);
@@ -40,7 +46,8 @@ const result = {
     tier: tierName,
     estimatedTokens: tier.estimatedTokens,
     sizeBytes: tier.sizeBytes ?? 0,
-    budget: tier.budget ?? null,
+    budget,
+    selectedContextPlan,
     artifacts: tier.artifacts.map(key => ({
         key,
         path: manifest.artifacts[key]?.path,

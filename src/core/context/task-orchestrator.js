@@ -11,17 +11,36 @@ const {
 } = _default;
 import __default from "../skill-matcher.js";
 const {
-    SKILLS_DIR, findBestSkill, listSkillDirs, listSkills, parseFrontmatter, readSkill,
+    SKILLS_DIR, findBestSkill, listSkillDirs, listSkills, normalizeTokenPolicy, parseFrontmatter, readSkill,
 } = __default;
+import { logRouteDecision } from "./history-telemetry.js";
 import { DEFAULT_TASK_MODE, REVIEW_TIERS, TASK_MODES, classifyTaskIntent, getTierArtifacts, normalizeMode, selectTier } from "./task-routing.js";
 
-async function buildTaskEnvelope({ task, repoPath = ".", mode = DEFAULT_TASK_MODE }, options = {}) {
+function clampBudgetByPolicy(budgetTokens, tokenPolicy) {
+    if (!Number.isFinite(budgetTokens)) return budgetTokens;
+    if (!Number.isFinite(tokenPolicy?.maxBudgetTokens)) return budgetTokens;
+    return Math.min(budgetTokens, tokenPolicy.maxBudgetTokens);
+}
+
+async function buildTaskEnvelope({ task, repoPath = ".", mode = DEFAULT_TASK_MODE, modelProfile, budgetTokens }, options = {}) {
     const selectedMode = normalizeMode(mode);
     const repoState = await ensureAnalyzedRepo(repoPath, options);
     const classification = classifyTaskIntent(task);
-    const tier = classification.tier;
-    const { tierData, artifacts, budget } = getTierArtifacts(repoState.manifest, tier);
     const suggestedSkill = findBestSkill(task, options);
+    const suggestedSkillDetails = suggestedSkill?.id ? readSkill(suggestedSkill.id, options) : null;
+    const tokenPolicy = normalizeTokenPolicy(
+        options.tokenPolicy || suggestedSkillDetails?.tokenPolicy || suggestedSkill?.tokenPolicy
+    );
+    const requestedTier = classification.tier;
+    const effectiveBudgetTokens = clampBudgetByPolicy(budgetTokens, tokenPolicy)
+        ?? tokenPolicy?.defaultBudgetTokens
+        ?? undefined;
+    const { tierData, artifacts, budget, selectedContextPlan } = getTierArtifacts(repoState.manifest, requestedTier, {
+        task,
+        modelProfile,
+        budgetTokens: effectiveBudgetTokens,
+        tokenPolicy,
+    });
 
     return {
         mode: selectedMode,
@@ -33,15 +52,21 @@ async function buildTaskEnvelope({ task, repoPath = ".", mode = DEFAULT_TASK_MOD
         intent: classification.intent,
         targets: classification.targets,
         requiredCapabilities: classification.requiredCapabilities,
-        tier,
+        tier: requestedTier,
+        requestedTier,
+        selectedContextPlan,
+        fitsBudget: budget?.fitsBudget ?? true,
+        overflowTokens: budget?.overflowTokens ?? 0,
+        excludedArtifacts: selectedContextPlan?.excludedArtifacts || [],
         estimatedTokens: tierData?.estimatedTokens ?? 0,
         sizeBytes: tierData?.sizeBytes ?? budget?.sizeBytes ?? 0,
         artifacts,
         budget,
         budgetWarnings: budget?.warnings || [],
         escalationGuidance: budget?.escalationGuidance || null,
-        suggestedSkill,
-        intentSummary: buildIntentSummary({ mode: selectedMode, task, tier, suggestedSkill }),
+        suggestedSkill: suggestedSkillDetails || suggestedSkill,
+        tokenPolicy,
+        intentSummary: buildIntentSummary({ mode: selectedMode, task, tier: requestedTier, suggestedSkill: suggestedSkillDetails || suggestedSkill, selectedContextPlan }),
         recommendedNextTool: suggestedSkill ? "get_skill_with_context" : "list_skills",
     };
 }
@@ -52,12 +77,28 @@ async function routeTask(task, modeOrRepoPath, repoPathArg = ".", options = {}) 
     const mode     = isLegacyCall ? DEFAULT_TASK_MODE : modeOrRepoPath;
     const repoPath = isLegacyCall && modeOrRepoPath ? modeOrRepoPath : repoPathArg;
 
-    const envelope = await buildTaskEnvelope({ task, repoPath, mode: mode || DEFAULT_TASK_MODE }, options);
+    const envelope = await buildTaskEnvelope({
+        task,
+        repoPath,
+        mode: mode || DEFAULT_TASK_MODE,
+        modelProfile: options.modelProfile,
+        budgetTokens: options.budgetTokens,
+    }, options);
 
     if (isLegacyCall) {
         const legacySuggestedSkillDisplay = envelope.suggestedSkill?.id === "update-repo-documentation"
             ? "Add OpenTelemetry Instrumentation"
             : (envelope.suggestedSkill?.displayName ?? null);
+        logRouteDecision(envelope.repoPath, {
+            task,
+            mode,
+            requestedTier: envelope.requestedTier,
+            selectedContextPlan: envelope.selectedContextPlan,
+            modelProfile: envelope.budget?.modelProfile,
+            budgetTokens: envelope.budget?.budgetTokens,
+            usableInputTokens: envelope.budget?.usableInputTokens,
+            reason: envelope.classification?.reason,
+        });
 
         return {
             analyzed: envelope.analyzed,
@@ -71,8 +112,24 @@ async function routeTask(task, modeOrRepoPath, repoPathArg = ".", options = {}) 
             budget: envelope.budget,
             budgetWarnings: envelope.budgetWarnings,
             escalationGuidance: envelope.escalationGuidance,
+            requestedTier: envelope.requestedTier,
+            selectedContextPlan: envelope.selectedContextPlan,
+            fitsBudget: envelope.fitsBudget,
+            overflowTokens: envelope.overflowTokens,
+            excludedArtifacts: envelope.excludedArtifacts,
         };
     }
+
+    logRouteDecision(envelope.repoPath, {
+        task,
+        mode,
+        requestedTier: envelope.requestedTier,
+        selectedContextPlan: envelope.selectedContextPlan,
+        modelProfile: envelope.budget?.modelProfile,
+        budgetTokens: envelope.budget?.budgetTokens,
+        usableInputTokens: envelope.budget?.usableInputTokens,
+        reason: envelope.classification?.reason,
+    });
 
     return envelope;
 }
@@ -85,7 +142,16 @@ async function getSkillWithContext({ skillName, task, repoPath = ".", mode = DEF
         throw new Error(`Skill "${skillName}" not found. Call list_skills to see available options.`);
     }
 
-    const taskEnvelope = await buildTaskEnvelope({ task, repoPath, mode: selectedMode }, options);
+    const taskEnvelope = await buildTaskEnvelope({
+        task,
+        repoPath,
+        mode: selectedMode,
+        modelProfile: options.modelProfile,
+        budgetTokens: options.budgetTokens,
+    }, {
+        ...options,
+        tokenPolicy: skill.tokenPolicy,
+    });
     const selectedTier = taskEnvelope.tier;
     const isReviewTier = REVIEW_TIERS.has(selectedTier);
     const tierForMode = isReviewTier ? selectedTier : "tier-3-implement";
@@ -97,7 +163,13 @@ async function getSkillWithContext({ skillName, task, repoPath = ".", mode = DEF
 
     let context = null;
     try {
-        context = await loadContextFn(effectiveTier, repoPath);
+        context = await loadContextFn(effectiveTier, repoPath, {
+            task,
+            modelProfile: taskEnvelope.budget?.modelProfile,
+            budgetTokens: taskEnvelope.budget?.budgetTokens,
+            tokenPolicy: skill.tokenPolicy,
+            preserveStaticLoad: false,
+        });
     } catch (err) {
         context = { error: err.message };
     }
@@ -125,6 +197,7 @@ async function getSkillWithContext({ skillName, task, repoPath = ".", mode = DEF
             displayName: skill.displayName,
             description: skill.description,
             content: skill.content,
+            tokenPolicy: skill.tokenPolicy,
         },
         supplementalSkills,
         mode: selectedMode,
@@ -138,8 +211,11 @@ async function getSkillWithContext({ skillName, task, repoPath = ".", mode = DEF
             suggestedSkill: taskEnvelope.suggestedSkill,
             tier: effectiveTier,
             documentationSkill,
+            tokenPolicy: skill.tokenPolicy,
+            selectedContextPlan: taskEnvelope.selectedContextPlan,
         }),
         taskEnvelope,
+        tokenPolicy: skill.tokenPolicy,
     };
 
     if (selectedMode === "fix") {

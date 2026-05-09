@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import { logContextLoad } from "./history-telemetry.js";
 import { getTierArtifacts } from "./task-routing.js";
 
 function readTextIfSmall(path, maxBytes = 256_000) {
@@ -11,7 +12,7 @@ function readTextIfSmall(path, maxBytes = 256_000) {
   return readFileSync(path, "utf8");
 }
 
-export async function loadContext(tier, repoPath = ".") {
+export async function loadContext(tier, repoPath = ".", options = {}) {
   const root = resolve(repoPath);
   const cortexDir = resolve(root, ".cortex");
   const manifestPath = resolve(cortexDir, "manifest.json");
@@ -20,11 +21,23 @@ export async function loadContext(tier, repoPath = ".") {
   }
 
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-  const { tierData, artifacts } = getTierArtifacts(manifest, tier);
-  return {
+  const { tierData, artifacts, budget, selectedContextPlan } = getTierArtifacts(manifest, tier, {
+    task: options.task,
+    modelProfile: options.modelProfile,
+    budgetTokens: options.budgetTokens,
+    tokenPolicy: options.tokenPolicy,
+    preserveStaticLoad: options.preserveStaticLoad === true,
+  });
+  const selectedArtifacts = Array.isArray(selectedContextPlan?.selectedArtifacts) && options.preserveStaticLoad !== true
+    ? selectedContextPlan.selectedArtifacts
+    : artifacts;
+  const result = {
     tier,
+    requestedTier: tier,
     tierDefinition: tierData || null,
-    artifacts: artifacts.map(artifact => {
+    budget,
+    selectedContextPlan,
+    artifacts: selectedArtifacts.map(artifact => {
       const artifactPath = resolve(cortexDir, artifact.path);
       return {
         ...artifact,
@@ -33,6 +46,20 @@ export async function loadContext(tier, repoPath = ".") {
       };
     }),
   };
+
+  logContextLoad(root, {
+    tier,
+    requestedTier: tier,
+    task: options.task,
+    modelProfile: budget?.modelProfile,
+    budgetTokens: budget?.budgetTokens,
+    usableInputTokens: budget?.usableInputTokens,
+    selectedContextPlan,
+    excludedArtifacts: selectedContextPlan?.excludedArtifacts || [],
+    artifacts: result.artifacts,
+  });
+
+  return result;
 }
 
 export default {

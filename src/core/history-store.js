@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const DEFAULT_RETENTION_DAYS = 30;
 const DEFAULT_QUERY_LIMIT = 5;
 const MAX_QUERY_LIMIT = 20;
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 function toBoolean(value) {
     if (typeof value === "boolean") return value;
@@ -72,6 +72,12 @@ function getSqliteDriver(options = {}) {
     }
 }
 
+function ensureColumn(db, tableName, columnName, columnDefinition) {
+    const columns = db.prepare(`PRAGMA table_info(${tableName})`).all();
+    if (columns.some(column => column.name === columnName)) return;
+    db.exec(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${columnDefinition}`);
+}
+
 function initSchema(db) {
     db.exec(`
         CREATE TABLE IF NOT EXISTS sessions (
@@ -132,6 +138,12 @@ function initSchema(db) {
             bytes_accessed INTEGER,
             estimated_tokens INTEGER,
             truncated INTEGER NOT NULL DEFAULT 0,
+            requested_tier TEXT,
+            model_profile TEXT,
+            budget_tokens INTEGER,
+            usable_input_tokens INTEGER,
+            selected_context_plan TEXT,
+            excluded_artifacts_json TEXT,
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             FOREIGN KEY(session_id) REFERENCES sessions(session_id)
         );
@@ -154,6 +166,13 @@ function initSchema(db) {
         CREATE INDEX IF NOT EXISTS idx_artifact_versions_repo_commit
             ON artifact_versions(repo_path, "commit", artifact_key);
     `);
+
+    ensureColumn(db, "context_access", "requested_tier", "TEXT");
+    ensureColumn(db, "context_access", "model_profile", "TEXT");
+    ensureColumn(db, "context_access", "budget_tokens", "INTEGER");
+    ensureColumn(db, "context_access", "usable_input_tokens", "INTEGER");
+    ensureColumn(db, "context_access", "selected_context_plan", "TEXT");
+    ensureColumn(db, "context_access", "excluded_artifacts_json", "TEXT");
 
     db.pragma(`user_version = ${SCHEMA_VERSION}`);
 }
@@ -324,8 +343,14 @@ function createHistoryStore(options = {}) {
                 artifact_path,
                 bytes_accessed,
                 estimated_tokens,
-                truncated
-            ) VALUES (?, ?, ?, ?, ?, ?)
+                truncated,
+                requested_tier,
+                model_profile,
+                budget_tokens,
+                usable_input_tokens,
+                selected_context_plan,
+                excluded_artifacts_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
 
         stmt.run(
@@ -335,6 +360,12 @@ function createHistoryStore(options = {}) {
             Number.isFinite(entry.bytesAccessed) ? Math.floor(entry.bytesAccessed) : null,
             Number.isFinite(entry.estimatedTokens) ? Math.floor(entry.estimatedTokens) : null,
             toBoolean(entry.truncated) ? 1 : 0,
+            entry.requestedTier || null,
+            entry.modelProfile || null,
+            Number.isFinite(entry.budgetTokens) ? Math.floor(entry.budgetTokens) : null,
+            Number.isFinite(entry.usableInputTokens) ? Math.floor(entry.usableInputTokens) : null,
+            entry.selectedContextPlan || null,
+            entry.excludedArtifactsJson || null,
         );
     }
 

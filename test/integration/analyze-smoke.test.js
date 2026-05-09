@@ -46,6 +46,13 @@ test("cortex analyze smoke test writes core artifacts and valid graph", { skip: 
     "repo_relations.json",
     "repo_index.json",
     "repo_architecture.md",
+    "repo_map.json",
+    "repo_map.compact.md",
+    "repo_symbols_ranked.json",
+    "repo_symbol_edges.json",
+    "token-ledger.json",
+    "token-hotspots.json",
+    "context-budget-report.md",
     "graph/nodes.json",
     "graph/edges.json",
     "graph/facts.json",
@@ -71,5 +78,8 @@ test("cortex analyze smoke test writes core artifacts and valid graph", { skip: 
   assert.equal(typeof manifest.contextTiers["tier-1-orient"].sizeBytes, "number");
   assert.equal(typeof manifest.contextTiers["tier-1-orient"].budget.estimatedTokens, "number");
   assert.equal(typeof manifest.contextTiers["tier-5-full"].budget.safeOnLocalLlm, "boolean");
+  assert.equal(manifest.contextTiers["tier-2-navigate"].artifacts.includes("repoMapCompact"), true);
+  assert.equal(typeof manifest.repoMapArtifacts.repoMap, "string");
+  assert.equal(typeof manifest.tokenArtifacts.tokenLedger, "string");
   assert.ok(manifest.artifacts.graphNodes.path.endsWith("graph/nodes.json"));
 });

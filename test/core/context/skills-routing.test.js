@@ -162,6 +162,7 @@ test("skills CLI lists, routes, and returns skill context", { skip: !fs.existsSy
   assert.equal(route.recommendedNextTool, "get_skill_with_context");
   assert.equal(route.budget.localInferenceProfile, "safe");
   assert.equal(route.sizeBytes, 18);
+  assert.equal(route.selectedContextPlan.strategy, "static-tier");
 
   const skillContext = await getSkillWithContext({
     skillName: "bug-investigation",
@@ -174,6 +175,48 @@ test("skills CLI lists, routes, and returns skill context", { skip: !fs.existsSy
   assert.equal(skillContext.taskEnvelope.suggestedSkill.id, "bug-investigation");
   assert.ok(Array.isArray(skillContext.selectedArtifacts));
   assert.equal(skillContext.contextBudget.localInferenceProfile, "safe");
+});
+
+test("skills parse tokenPolicy and propagate terse execution guidance", async () => {
+  const repo = makeAnalyzedRepo();
+  const skillsDir = mkdtempSync(join(tmpdir(), "cortex-custom-skills-"));
+  fs.mkdirSync(join(skillsDir, "token-aware"), { recursive: true });
+  fs.writeFileSync(join(skillsDir, "token-aware", "SKILL.md"), `---
+name: Token Aware
+description: Focus on concise review output.
+tokenPolicy:
+  defaultBudgetTokens: 9000
+  maxBudgetTokens: 12000
+  allowFullTier: false
+  outputMode: terse
+  requiredEvidence:
+    - symbols
+    - entrypoints
+---
+
+# Token Aware
+
+## When to Use
+- token aware
+`);
+
+  const route = await buildTaskEnvelope({
+    task: "token aware review",
+    repoPath: repo,
+    mode: "plan",
+  }, { skillsDir });
+  assert.equal(route.tokenPolicy.defaultBudgetTokens, 9000);
+  assert.equal(route.tokenPolicy.allowFullTier, false);
+
+  const skillContext = await getSkillWithContext({
+    skillName: "token-aware",
+    task: "token aware review",
+    repoPath: repo,
+    mode: "plan",
+  }, { skillsDir });
+
+  assert.equal(skillContext.tokenPolicy.outputMode, "terse");
+  assert.ok(skillContext.modeInstructions.constraints.some(item => item.includes("compact, delta-oriented")));
 });
 
 test("skills route auto-analyzes stale repositories without requiring repomix", { skip: !fs.existsSync("node_modules/commander") }, async () => {

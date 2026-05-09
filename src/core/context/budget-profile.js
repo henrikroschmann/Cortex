@@ -1,3 +1,5 @@
+import { DEFAULT_CONTEXT_WINDOW_PROFILE, resolveBudgetWindow } from "./runtime-profiles.js";
+
 const TIER_BUDGET_PROFILES = {
   "tier-1-orient": {
     localInferenceProfile: "safe",
@@ -40,11 +42,10 @@ const TIER_BUDGET_PROFILES = {
   },
 };
 
-const DEFAULT_SINGLE_3090_TOKEN_BUDGET = 32000;
 const HIGH_TOKEN_WARNING = 50000;
 const HIGH_SIZE_WARNING_BYTES = 200000;
 
-export function buildTierBudget(manifest, tier) {
+export function buildTierBudget(manifest, tier, options = {}) {
   const tierData = manifest?.contextTiers?.[tier];
   if (!tierData) {
     throw new Error(`Unknown tier "${tier}".`);
@@ -67,11 +68,18 @@ export function buildTierBudget(manifest, tier) {
     (sum, key) => sum + (manifest?.artifacts?.[key]?.estimatedTokens ?? 0),
     0
   );
+  const budgetWindow = resolveBudgetWindow({
+    modelProfile: options.modelProfile || DEFAULT_CONTEXT_WINDOW_PROFILE,
+    budgetTokens: options.budgetTokens,
+    tokenPolicy: options.tokenPolicy,
+  });
+  const fitsBudget = estimatedTokens <= budgetWindow.effectiveBudgetTokens;
+  const overflowTokens = Math.max(0, estimatedTokens - budgetWindow.effectiveBudgetTokens);
 
-  const warnings = [...profile.defaultWarnings];
-  if (estimatedTokens > DEFAULT_SINGLE_3090_TOKEN_BUDGET && tier !== "tier-5-full") {
+  const warnings = [...profile.defaultWarnings, ...budgetWindow.warnings];
+  if (!fitsBudget && tier !== "tier-5-full") {
     warnings.push(
-      `Estimated tier load exceeds the default single-3090 planning budget of ${DEFAULT_SINGLE_3090_TOKEN_BUDGET.toLocaleString()} tokens.`
+      `Estimated tier load exceeds the active ${budgetWindow.modelProfile} usable budget of ${budgetWindow.effectiveBudgetTokens.toLocaleString()} tokens.`
     );
   }
   if (estimatedTokens > HIGH_TOKEN_WARNING) {
@@ -88,8 +96,17 @@ export function buildTierBudget(manifest, tier) {
     sizeBytes,
     localInferenceProfile: profile.localInferenceProfile,
     safeOnLocalLlm: profile.safeOnLocalLlm,
+    modelProfile: budgetWindow.modelProfile,
+    maxContextTokens: budgetWindow.profile.maxContextTokens,
+    reserveOutputTokens: budgetWindow.profile.reserveOutputTokens,
+    reserveToolTokens: budgetWindow.profile.reserveToolTokens,
+    usableInputTokens: budgetWindow.usableInputTokens,
+    budgetTokens: budgetWindow.effectiveBudgetTokens,
+    fitsBudget,
+    overflowTokens,
     recommendedDowngradeTier: profile.recommendedDowngradeTier,
     escalationGuidance: profile.escalationGuidance,
+    recommendedContextStrategy: fitsBudget ? "static-tier" : "budgeted-repo-map",
     warnings,
   };
 }

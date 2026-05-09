@@ -37,10 +37,12 @@ server.registerTool(
       task: z.string().describe("Natural-language task"),
       repoPath: z.string().optional().default(".").describe("Path to target repository"),
       mode: modeSchema.optional().describe("Workflow mode: plan, run, fix, implement"),
+      modelProfile: z.string().optional().describe("Context window profile, for example local-32k or cloud-200k"),
+      budgetTokens: z.number().int().positive().optional().describe("Optional explicit context input budget in tokens"),
     },
   },
-  async ({ task, repoPath, mode }) => {
-    const result = await routeTask(task, repoPath, mode);
+  async ({ task, repoPath, mode, modelProfile, budgetTokens }) => {
+    const result = await routeTask(task, repoPath, mode, { modelProfile, budgetTokens });
     return {
       content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
     };
@@ -90,10 +92,13 @@ server.registerTool(
     inputSchema: {
       repoPath: z.string().optional().default(".").describe("Path to target repository"),
       tier: z.string().describe("Context tier: tier-1-orient, tier-2-navigate, etc."),
+      task: z.string().optional().describe("Optional task used to pick a budget-aware slice"),
+      modelProfile: z.string().optional().describe("Context window profile, for example local-32k or cloud-200k"),
+      budgetTokens: z.number().int().positive().optional().describe("Optional explicit context input budget in tokens"),
     },
   },
-  async ({ repoPath, tier }) => {
-    const result = await loadContext(tier, repoPath);
+  async ({ repoPath, tier, task, modelProfile, budgetTokens }) => {
+    const result = await loadContext(tier, repoPath, { task, modelProfile, budgetTokens });
     return {
       content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
     };
@@ -108,10 +113,13 @@ server.registerTool(
     inputSchema: {
       repoPath: z.string().optional().default(".").describe("Path to target repository"),
       tier: z.string().describe("Context tier: tier-1-orient, tier-2-navigate, etc."),
+      task: z.string().optional().describe("Optional task used to pick a recommended context strategy"),
+      modelProfile: z.string().optional().describe("Context window profile, for example local-32k or cloud-200k"),
+      budgetTokens: z.number().int().positive().optional().describe("Optional explicit context input budget in tokens"),
     },
   },
-  async ({ repoPath, tier }) => {
-    const result = await getContextBudget(tier, repoPath);
+  async ({ repoPath, tier, task, modelProfile, budgetTokens }) => {
+    const result = await getContextBudget(tier, repoPath, { task, modelProfile, budgetTokens });
     return {
       content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
     };

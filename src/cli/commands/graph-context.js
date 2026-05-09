@@ -31,9 +31,12 @@ export function registerGraphContextCommands(program) {
       }
     });
 
-  program
-    .command("context <task>")
-    .description("Build a capability-gated context pack")
+  const context = program
+    .command("context")
+    .description("Context-pack workflows and budget-aware context commands");
+
+  context
+    .argument("[task]")
     .option("--graph <dir>", "graph directory", ".cortex/graph")
     .option("--capability <file>", "capability token JSON file")
     .option("--out <file>", "context pack output file", ".cortex/context/ctx.json")
@@ -42,6 +45,10 @@ export function registerGraphContextCommands(program) {
     .option("--memory <dir>", "approved memory directory")
     .action((task, options) => {
       try {
+        if (!task) {
+          process.stderr.write("ERROR context task is required unless a subcommand is used\n");
+          process.exit(1);
+        }
         const pack = buildContextPack({
           task,
           graphDir: options.graph,

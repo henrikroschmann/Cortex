@@ -12,6 +12,8 @@ export function registerAnalyzeCommands(program) {
     .option("-o, --out <dir>", "output directory", ".cortex")
     .option("-t, --tier <task>", "task description to extract context tier")
     .option("-f, --format <format>", "output format: json, markdown, or both", "both")
+    .option("--profile <profile>", "context window profile for tier extraction", "local-32k")
+    .option("--budget <tokens>", "optional explicit context budget for tier extraction")
     .option("--no-install", "skip auto-installing missing tools")
     .option("--skip-repomix", "skip RepoMix pack generation and write placeholder pack artifacts")
     .action(async (repoPath, options) => {
@@ -40,7 +42,11 @@ export function registerAnalyzeCommands(program) {
 
           const manifest = readJsonSync(manifestPath);
           const tier = selectTier(options.tier);
-          const { tierData, artifacts } = getTierArtifacts(manifest, tier);
+          const { tierData, artifacts, budget, selectedContextPlan } = getTierArtifacts(manifest, tier, {
+            task: options.tier,
+            modelProfile: options.profile,
+            budgetTokens: options.budget ? Number.parseInt(options.budget, 10) : undefined,
+          });
           const totalTokens = artifacts.reduce((sum, a) => sum + a.estimatedTokens, 0);
 
           const result = {
@@ -50,7 +56,8 @@ export function registerAnalyzeCommands(program) {
             sizeBytes: tierData?.sizeBytes ?? artifacts.reduce((sum, a) => sum + (a.sizeBytes ?? 0), 0),
             artifacts,
             tierDefinition: tierData,
-            budget: tierData?.budget ?? null,
+            budget,
+            selectedContextPlan,
           };
 
           const format = options.format || "both";
@@ -78,6 +85,9 @@ export function registerAnalyzeCommands(program) {
           process.stdout.write(`Artifacts: ${artifacts.length}\n`);
           if (result.budget?.localInferenceProfile) {
             process.stdout.write(`Local Profile: ${result.budget.localInferenceProfile}\n`);
+          }
+          if (result.selectedContextPlan?.strategy) {
+            process.stdout.write(`Context Strategy: ${result.selectedContextPlan.strategy}\n`);
           }
           for (const artifact of artifacts) {
             process.stdout.write(`  - ${artifact.key}: ${artifact.estimatedTokens.toLocaleString()} tokens\n`);

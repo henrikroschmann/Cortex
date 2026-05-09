@@ -7,10 +7,12 @@ const { version } = pkgJson;
 import { registerAnalyzeCommands } from "./commands/analyze.js";
 import { registerCapabilitiesCommands } from "./commands/capabilities.js";
 import { registerCompliancePlanningCommands } from "./commands/compliance-planning.js";
+import { registerContextCommands } from "./commands/context.js";
 import { registerEvalCommands } from "./commands/eval.js";
 import { registerGraphContextCommands } from "./commands/graph-context.js";
 import { registerPatternCommands } from "./commands/patterns.js";
 import { registerProposalMemoryCommands } from "./commands/proposal-memory.js";
+import { registerTokenCommands } from "./commands/tokens.js";
 import { registerUiCommands } from "./commands/ui.js";
 import { registerMcpCommands } from "./commands/mcp.js";
 
@@ -26,9 +28,11 @@ export function createProgram() {
   registerUiCommands(program);
   registerAnalyzeCommands(program);
   registerGraphContextCommands(program);
+  registerContextCommands(program);
   registerProposalMemoryCommands(program);
   registerCompliancePlanningCommands(program);
   registerPatternCommands(program);
+  registerTokenCommands(program);
   registerEvalCommands(program);
   registerMcpCommands(program);
 

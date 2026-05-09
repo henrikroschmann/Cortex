@@ -51,12 +51,14 @@ test("load_context returns budget metadata and enforces repo-full isolation", as
   const review = await loadContext("tier-4-review", repo);
   assert.equal(review.budget.localInferenceProfile, "caution");
   assert.equal(review.budget.safeOnLocalLlm, true);
+  assert.equal(review.selectedContextPlan.strategy, "static-tier");
   assert.ok(review.warnings.some(item => item.includes("compressed RepoMix")));
   assert.equal(review.artifacts.some(item => item.path.endsWith("repo-full.xml")), false);
 
   const full = await loadContext("tier-5-full", repo);
   assert.equal(full.budget.localInferenceProfile, "expensive");
   assert.equal(full.budget.safeOnLocalLlm, false);
+  assert.equal(full.selectedContextPlan.strategy, "static-tier");
   assert.equal(full.artifacts.some(item => item.path.endsWith("repo-full.xml")), true);
 });
 
@@ -66,4 +68,16 @@ test("get_context_budget returns downgrade guidance for full tier", async () => 
 
   assert.equal(budget.recommendedDowngradeTier, "tier-4-review");
   assert.match(budget.escalationGuidance, /Try tier-4-review first/);
+});
+
+test("load_context supports budget-aware slicing when task and budget are provided", async () => {
+  const repo = makeRepo();
+  const result = await loadContext("tier-5-full", repo, {
+    task: "map relationships",
+    modelProfile: "local-32k",
+    budgetTokens: 100,
+  });
+
+  assert.equal(result.selectedContextPlan.strategy, "budgeted-repo-map");
+  assert.equal(result.excludedArtifacts.some(item => item.key === "repomixFull"), true);
 });

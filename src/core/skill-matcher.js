@@ -8,19 +8,124 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const SKILLS_DIR = join(__dirname, "..", "skills");
 
+function parseScalar(value) {
+    if (value === "true") return true;
+    if (value === "false") return false;
+    if (/^-?\d+$/.test(value)) return Number.parseInt(value, 10);
+    if (/^-?\d+\.\d+$/.test(value)) return Number.parseFloat(value);
+    return value.replace(/^['"]|['"]$/g, "");
+}
+
+function nextSignificantLine(lines, startIdx) {
+    for (let idx = startIdx; idx < lines.length; idx += 1) {
+        const trimmed = lines[idx].trim();
+        if (trimmed.length > 0 && !trimmed.startsWith("#")) {
+            return {
+                index: idx,
+                indent: lines[idx].match(/^\s*/)?.[0]?.length || 0,
+                trimmed,
+            };
+        }
+    }
+    return null;
+}
+
+function parseArrayBlock(lines, startIdx, indent) {
+    const values = [];
+    let idx = startIdx;
+
+    while (idx < lines.length) {
+        const raw = lines[idx];
+        const currentIndent = raw.match(/^\s*/)?.[0]?.length || 0;
+        const trimmed = raw.trim();
+
+        if (trimmed.length === 0 || trimmed.startsWith("#")) {
+            idx += 1;
+            continue;
+        }
+        if (currentIndent < indent || !trimmed.startsWith("- ")) break;
+
+        values.push(parseScalar(trimmed.slice(2).trim()));
+        idx += 1;
+    }
+
+    return { value: values, nextIndex: idx };
+}
+
+function parseObjectBlock(lines, startIdx, indent) {
+    const result = {};
+    let idx = startIdx;
+
+    while (idx < lines.length) {
+        const raw = lines[idx];
+        const currentIndent = raw.match(/^\s*/)?.[0]?.length || 0;
+        const trimmed = raw.trim();
+
+        if (trimmed.length === 0 || trimmed.startsWith("#")) {
+            idx += 1;
+            continue;
+        }
+        if (currentIndent < indent) break;
+        if (currentIndent > indent) {
+            idx += 1;
+            continue;
+        }
+
+        const colonIdx = trimmed.indexOf(":");
+        if (colonIdx <= 0) {
+            idx += 1;
+            continue;
+        }
+
+        const key = trimmed.slice(0, colonIdx).trim();
+        const rest = trimmed.slice(colonIdx + 1).trim();
+
+        if (rest.length > 0) {
+            result[key] = parseScalar(rest);
+            idx += 1;
+            continue;
+        }
+
+        const next = nextSignificantLine(lines, idx + 1);
+        if (!next || next.indent <= currentIndent) {
+            result[key] = {};
+            idx += 1;
+            continue;
+        }
+
+        const parsed = next.trimmed.startsWith("- ")
+            ? parseArrayBlock(lines, next.index, next.indent)
+            : parseObjectBlock(lines, next.index, next.indent);
+        result[key] = parsed.value;
+        idx = parsed.nextIndex;
+    }
+
+    return { value: result, nextIndex: idx };
+}
+
 function parseFrontmatter(content) {
     const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
     if (!match) return {};
 
-    const result = {};
-    for (const line of match[1].split(/\r?\n/)) {
-        const colonIdx = line.indexOf(":");
-        if (colonIdx > 0) {
-            result[line.slice(0, colonIdx).trim()] = line.slice(colonIdx + 1).trim();
-        }
+    return parseObjectBlock(match[1].split(/\r?\n/), 0, 0).value;
+}
+
+function normalizeTokenPolicy(tokenPolicy = {}) {
+    if (!tokenPolicy || typeof tokenPolicy !== "object" || Array.isArray(tokenPolicy)) {
+        return null;
     }
 
-    return result;
+    const requiredEvidence = Array.isArray(tokenPolicy.requiredEvidence)
+        ? tokenPolicy.requiredEvidence.map(item => String(item))
+        : [];
+
+    return {
+        defaultBudgetTokens: Number.isFinite(tokenPolicy.defaultBudgetTokens) ? tokenPolicy.defaultBudgetTokens : null,
+        maxBudgetTokens: Number.isFinite(tokenPolicy.maxBudgetTokens) ? tokenPolicy.maxBudgetTokens : null,
+        allowFullTier: typeof tokenPolicy.allowFullTier === "boolean" ? tokenPolicy.allowFullTier : true,
+        outputMode: tokenPolicy.outputMode || "standard",
+        requiredEvidence,
+    };
 }
 
 function extractTriggers(content) {
@@ -70,6 +175,8 @@ function readSkill(skillId, options = {}) {
         description: meta.description || "",
         content,
         path: skillMdPath,
+        meta,
+        tokenPolicy: normalizeTokenPolicy(meta.tokenPolicy),
     };
 }
 
@@ -94,6 +201,7 @@ function listSkills(options = {}) {
             displayName: skill.displayName,
             description: skill.description,
             path: skill.path,
+            tokenPolicy: skill.tokenPolicy,
         }));
 }
 
@@ -122,6 +230,7 @@ function findBestSkill(task, options = {}) {
             displayName: skill.displayName,
             description: skill.description,
             score: 0,
+            tokenPolicy: skill.tokenPolicy,
         });
 
         const triggers = extractTriggers(skill.content);
@@ -137,6 +246,7 @@ function findBestSkill(task, options = {}) {
                 displayName: skill.displayName,
                 description: skill.description,
                 score,
+                tokenPolicy: skill.tokenPolicy,
             };
         }
     }
@@ -158,6 +268,7 @@ export {
     listSkillDirs,
     parseFrontmatter,
     readSkill,
+    normalizeTokenPolicy,
     scoreSkill,
 };
 
@@ -169,5 +280,6 @@ export default {
     listSkillDirs,
     parseFrontmatter,
     readSkill,
+    normalizeTokenPolicy,
     scoreSkill,
 };
