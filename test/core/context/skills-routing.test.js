@@ -152,17 +152,27 @@ test("skills CLI lists, routes, and returns skill context", { skip: !fs.existsSy
 
   const listed = { skills: listSkills() };
   assert.ok(listed.skills.some(skill => skill.id === "bug-investigation"));
-  assert.ok(listed.skills.some(skill => skill.id === "service-relationship-mapping"));
+  const supportedSkill = listed.skills.find(skill => skill.id === "service-relationship-mapping");
+  assert.ok(supportedSkill);
+  assert.equal(supportedSkill.support.tier, "supported-core");
+  assert.equal(supportedSkill.support.workflowRole, "service-relationship-mapping");
+  assert.equal(supportedSkill.support.isStale, false);
 
   const route = await buildTaskEnvelope({ task: "map service relationships", repoPath: repo, mode: "plan" });
   assert.equal(route.mode, "plan");
   assert.equal(route.suggestedSkill.id, "service-relationship-mapping");
+  assert.equal(route.suggestedSkill.support.tier, "supported-core");
+  assert.ok(Number.isFinite(route.suggestedSkill.matchScore));
   assert.ok(route.tier);
   assert.ok(Array.isArray(route.artifacts));
   assert.equal(route.recommendedNextTool, "get_skill_with_context");
   assert.equal(route.budget.localInferenceProfile, "safe");
   assert.equal(route.sizeBytes, 18);
   assert.equal(route.selectedContextPlan.strategy, "static-tier");
+  assert.equal(route.routingMetadata.selectedSkillId, "service-relationship-mapping");
+  assert.equal(route.routingMetadata.selectedSkillSupportTier, "supported-core");
+  assert.equal(route.routingMetadata.selectedSkillStale, false);
+  assert.equal(route.routingMetadata.selectedContextStrategy, "static-tier");
 
   const skillContext = await getSkillWithContext({
     skillName: "bug-investigation",
@@ -175,6 +185,25 @@ test("skills CLI lists, routes, and returns skill context", { skip: !fs.existsSy
   assert.equal(skillContext.taskEnvelope.suggestedSkill.id, "bug-investigation");
   assert.ok(Array.isArray(skillContext.selectedArtifacts));
   assert.equal(skillContext.contextBudget.localInferenceProfile, "safe");
+  assert.equal(skillContext.routingMetadata.selectedSkillId, "bug-investigation");
+  assert.equal(skillContext.skill.support.tier, "experimental");
+});
+
+test("implementation routing defaults to budgeted repo-map on local-32k tiers", async () => {
+  const repo = makeAnalyzedRepo();
+  const route = await buildTaskEnvelope({
+    task: "implement reminder workflow",
+    repoPath: repo,
+    mode: "plan",
+  });
+
+  assert.equal(route.requestedTier, "tier-3-implement");
+  assert.equal(route.selectedContextPlan.strategy, "budgeted-repo-map");
+  assert.equal(route.selectedContextPlan.strategyReason, "active-flow-default");
+  assert.equal(route.budget.defaultLoadStrategy, "budgeted-repo-map");
+  assert.equal(route.budget.defaultLoadReason, "active-flow-default");
+  assert.equal(route.selectedContextPlan.escalation.available, true);
+  assert.equal(route.selectedContextPlan.repomixDecision.status, "not_required");
 });
 
 test("skills parse tokenPolicy and propagate terse execution guidance", async () => {
@@ -217,6 +246,41 @@ tokenPolicy:
 
   assert.equal(skillContext.tokenPolicy.outputMode, "terse");
   assert.ok(skillContext.modeInstructions.constraints.some(item => item.includes("compact, delta-oriented")));
+});
+
+test("skills derive stale support metadata from last-reviewed age", async () => {
+  const repo = makeAnalyzedRepo();
+  const skillsDir = mkdtempSync(join(tmpdir(), "cortex-stale-skills-"));
+  fs.mkdirSync(join(skillsDir, "stale-skill"), { recursive: true });
+  fs.writeFileSync(join(skillsDir, "stale-skill", "SKILL.md"), `---
+name: Stale Skill
+description: Demonstrates stale support metadata.
+support:
+  tier: supported-core
+  workflowRole: stale-demo
+  owner: cortex-maintainers
+  lastReviewed: 2025-01-01
+  staleAfterDays: 30
+  evalSuiteIds:
+    - supported-stale-skill
+---
+
+# Stale Skill
+
+## When to Use
+- stale skill
+`);
+
+  const listed = listSkills({ skillsDir, now: "2026-05-08T00:00:00Z" });
+  assert.equal(listed[0].support.isStale, true);
+  assert.ok(listed[0].support.staleReasons.some(reason => reason.includes("older than 30 days")));
+
+  const route = await buildTaskEnvelope({
+    task: "stale skill",
+    repoPath: repo,
+    mode: "plan",
+  }, { skillsDir, now: "2026-05-08T00:00:00Z" });
+  assert.equal(route.routingMetadata.selectedSkillStale, true);
 });
 
 test("skills route auto-analyzes stale repositories without requiring repomix", { skip: !fs.existsSync("node_modules/commander") }, async () => {

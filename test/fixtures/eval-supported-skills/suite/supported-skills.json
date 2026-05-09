@@ -1,0 +1,44 @@
+{
+  "tasks": [
+    {
+      "id": "supported-architecture-review",
+      "type": "supported-skill-routing",
+      "repo": "../../eval-proof-ts/repo",
+      "task": "architecture review",
+      "expectedSkillId": "architecture-review",
+      "expectedSupportTier": "supported-core"
+    },
+    {
+      "id": "supported-service-relationship-mapping",
+      "type": "supported-skill-routing",
+      "repo": "../../eval-proof-ts/repo",
+      "task": "map service relationships",
+      "expectedSkillId": "service-relationship-mapping",
+      "expectedSupportTier": "supported-core"
+    },
+    {
+      "id": "supported-feature-development-guide",
+      "type": "supported-skill-routing",
+      "repo": "../../eval-proof-ts/repo",
+      "task": "feature development guide",
+      "expectedSkillId": "feature-development-guide",
+      "expectedSupportTier": "supported-core"
+    },
+    {
+      "id": "supported-test-gap-from-impact-trace",
+      "type": "supported-skill-routing",
+      "repo": "../../eval-proof-ts/repo",
+      "task": "test gap from impact trace",
+      "expectedSkillId": "test-gap-from-impact-trace",
+      "expectedSupportTier": "supported-core"
+    },
+    {
+      "id": "supported-refactoring-safety",
+      "type": "supported-skill-routing",
+      "repo": "../../eval-proof-ts/repo",
+      "task": "refactoring safety",
+      "expectedSkillId": "refactoring-safety",
+      "expectedSupportTier": "supported-core"
+    }
+  ]
+}

@@ -1,6 +1,14 @@
 ---
 name: Test Gap From Impact Trace
 description: This playbook demonstrates how to map a proposed code change to missing tests using the impact graph.
+support:
+  tier: supported-core
+  workflowRole: test-gap-analysis
+  owner: cortex-maintainers
+  lastReviewed: 2026-05-08
+  staleAfterDays: 90
+  evalSuiteIds:
+    - supported-test-gap-from-impact-trace
 ---
 
 # Test Gap From Impact Trace

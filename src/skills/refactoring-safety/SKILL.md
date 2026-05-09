@@ -1,6 +1,14 @@
 ---
 name: refactoring-safety
 description: This playbook shows how to use Cortex's impact tracing and evidence to safely refactor large codebases with confidence.
+support:
+  tier: supported-core
+  workflowRole: refactoring-safety
+  owner: cortex-maintainers
+  lastReviewed: 2026-05-08
+  staleAfterDays: 90
+  evalSuiteIds:
+    - supported-refactoring-safety
 ---
 
 # Refactoring Safety

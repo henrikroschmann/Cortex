@@ -1,7 +1,14 @@
 "use strict";
 
 import { buildTierBudget } from "./budget-profile.js";
+import { buildRepomixDecision, isRepomixArtifact } from "./repomix-decision.js";
 import { resolveBudgetWindow } from "./runtime-profiles.js";
+
+const ACTIVE_FLOW_REPO_MAP_TIERS = new Set([
+  "tier-3-implement",
+  "tier-4-review",
+  "tier-5-full",
+]);
 
 const STRATEGY_ORDERS = {
   "tier-1-orient": [
@@ -16,10 +23,13 @@ const STRATEGY_ORDERS = {
     "architecture",
     "entrypoints",
     "repoMapCompact",
+    "repoMap",
     "repoSymbolsRanked",
-    "semanticIndex",
+    "repoSymbolEdges",
+    "graphFacts",
     "facts",
     "relations",
+    "semanticIndex",
   ],
   "tier-3-implement": [
     "manifest",
@@ -27,9 +37,11 @@ const STRATEGY_ORDERS = {
     "entrypoints",
     "repoMapCompact",
     "repoSymbolsRanked",
-    "semanticIndex",
+    "repoSymbolEdges",
+    "graphFacts",
     "relations",
     "mergedAst",
+    "semanticIndex",
     "facts",
   ],
   "tier-4-review": [
@@ -38,9 +50,11 @@ const STRATEGY_ORDERS = {
     "entrypoints",
     "repoMapCompact",
     "repoSymbolsRanked",
-    "semanticIndex",
+    "repoSymbolEdges",
+    "graphFacts",
     "relations",
     "mergedAst",
+    "semanticIndex",
     "facts",
     "repomixCompressed",
   ],
@@ -50,19 +64,16 @@ const STRATEGY_ORDERS = {
     "entrypoints",
     "repoMapCompact",
     "repoSymbolsRanked",
-    "semanticIndex",
+    "repoSymbolEdges",
+    "graphFacts",
     "relations",
     "mergedAst",
+    "semanticIndex",
     "facts",
     "repomixCompressed",
     "repomixFull",
   ],
 };
-
-function normalizeArtifactKey(artifact) {
-  if (typeof artifact === "string") return artifact;
-  return artifact?.key || null;
-}
 
 function getArtifactTokens(manifest, key) {
   return manifest?.artifacts?.[key]?.estimatedTokens ?? 0;
@@ -81,6 +92,16 @@ function getArtifactMeta(manifest, key) {
   };
 }
 
+function buildSelectedArtifactList(manifest, artifactKeys) {
+  return artifactKeys
+    .map(key => getArtifactMeta(manifest, key))
+    .filter(Boolean);
+}
+
+function sumTokens(manifest, artifactKeys) {
+  return artifactKeys.reduce((sum, key) => sum + getArtifactTokens(manifest, key), 0);
+}
+
 function taskKeywordScore(task, key, meta) {
   const text = String(task || "").toLowerCase();
   if (!text) return 0;
@@ -89,17 +110,103 @@ function taskKeywordScore(task, key, meta) {
   if (key.toLowerCase().includes("repo")) score += 1;
   if (meta?.category && text.includes(meta.category.replaceAll("-", " "))) score += 2;
   if ((meta?.flags || []).some(flag => text.includes(String(flag).toLowerCase()))) score += 2;
-  if (/review|audit|inspect|risk/.test(text) && key.includes("repomix")) score += 4;
-  if (/implement|feature|add|fix|debug|build|wire/.test(text) && ["mergedAst", "relations", "semanticIndex"].includes(key)) score += 3;
-  if (/map|where|find|relationship|trace/.test(text) && ["repoMapCompact", "repoSymbolsRanked", "relations"].includes(key)) score += 4;
+  if (/review|audit|inspect|risk/.test(text) && ["repoMapCompact", "repoSymbolsRanked", "repoSymbolEdges", "graphFacts", "relations", "mergedAst"].includes(key)) score += 4;
+  if (/implement|feature|add|fix|debug|build|wire/.test(text) && ["repoSymbolsRanked", "repoSymbolEdges", "graphFacts", "relations", "mergedAst", "semanticIndex"].includes(key)) score += 3;
+  if (/map|where|find|relationship|trace/.test(text) && ["repoMapCompact", "repoMap", "repoSymbolsRanked", "repoSymbolEdges", "graphFacts", "relations"].includes(key)) score += 4;
   return score;
 }
 
-function sortCandidateKeys(manifest, requestedTier, task) {
+function shouldUseActiveFlowRepoMapDefault({ appliedTier }) {
+  return ACTIVE_FLOW_REPO_MAP_TIERS.has(appliedTier);
+}
+
+function chooseAppliedTier(requestedTier, tokenPolicy) {
+  if (tokenPolicy?.allowFullTier === false && requestedTier === "tier-5-full") {
+    return "tier-4-review";
+  }
+  return requestedTier;
+}
+
+function buildDowngrade(requestedTier, appliedTier, requestedBudget, tokenPolicy) {
+  if (requestedTier !== appliedTier) {
+    return {
+      recommendedTier: requestedBudget?.recommendedDowngradeTier || null,
+      applied: true,
+      fromTier: requestedTier,
+      toTier: appliedTier,
+      reason: tokenPolicy?.allowFullTier === false
+        ? "Full tier disabled by tokenPolicy allowFullTier=false."
+        : "Requested tier was downgraded before context selection.",
+    };
+  }
+
+  return {
+    recommendedTier: requestedBudget?.recommendedDowngradeTier || null,
+    applied: false,
+    fromTier: requestedTier,
+    toTier: null,
+    reason: null,
+  };
+}
+
+function buildEscalation({
+  manifest,
+  requestedTier,
+  appliedTier,
+  requestedBudget,
+  requestedArtifacts,
+  strategy,
+  strategyReason,
+}) {
+  const tierRequiresRepomix = requestedArtifacts.some(key => isRepomixArtifact(key, manifest));
+  const targetTier = requestedTier || appliedTier || null;
+
+  if (strategy === "budgeted-repo-map") {
+    return {
+      available: true,
+      targetTier,
+      requiresRepomix: tierRequiresRepomix,
+      reason: strategyReason === "active-flow-default"
+        ? "Static tier bundle is treated as an explicit escalation path for active planning and review flows."
+        : "Requested tier exceeded the active budget and should only be escalated deliberately.",
+      guidance: requestedBudget?.escalationGuidance || null,
+    };
+  }
+
+  return {
+    available: false,
+    targetTier: null,
+    requiresRepomix: false,
+    reason: null,
+    guidance: requestedBudget?.escalationGuidance || null,
+  };
+}
+
+function buildExcludedArtifacts(manifest, requestedArtifacts, selectedKeys, { strategyReason }) {
+  const selectedSet = new Set(selectedKeys);
+  return buildSelectedArtifactList(
+    manifest,
+    requestedArtifacts.filter(key => !selectedSet.has(key)),
+  ).map(artifact => {
+    let reason = "Excluded to stay within budget.";
+    if (strategyReason === "active-flow-default" && isRepomixArtifact(artifact.key, manifest)) {
+      reason = "Excluded from the default graph-first active-flow baseline; available through explicit escalation.";
+    } else if (strategyReason === "active-flow-default") {
+      reason = "Excluded from the default graph-first active-flow baseline.";
+    }
+    return {
+      ...artifact,
+      reason,
+    };
+  });
+}
+
+function sortCandidateKeys(manifest, requestedTier, task, options = {}) {
   const tierArtifacts = manifest?.contextTiers?.[requestedTier]?.artifacts || [];
   const preferredOrder = STRATEGY_ORDERS[requestedTier] || tierArtifacts;
   const preferredSet = new Set(preferredOrder);
   const combined = [...new Set([...preferredOrder, ...tierArtifacts])];
+  const excludeRepomix = options.excludeRepomix === true;
 
   return combined
     .map(key => {
@@ -113,6 +220,7 @@ function sortCandidateKeys(manifest, requestedTier, task) {
       };
     })
     .filter(item => item.meta)
+    .filter(item => !(excludeRepomix && isRepomixArtifact(item.key, manifest)))
     .sort((left, right) => {
       if (left.inRequestedTier !== right.inRequestedTier) return left.inRequestedTier ? -1 : 1;
       if (left.taskScore !== right.taskScore) return right.taskScore - left.taskScore;
@@ -123,21 +231,74 @@ function sortCandidateKeys(manifest, requestedTier, task) {
     .map(item => item.key);
 }
 
-function buildSelectedArtifactList(manifest, artifactKeys) {
-  return artifactKeys
-    .map(key => getArtifactMeta(manifest, key))
-    .filter(Boolean);
-}
+function buildBudgetedRepoMapPlan({
+  manifest,
+  requestedTier,
+  appliedTier,
+  task,
+  budgetWindow,
+  requestedBudget,
+  requestedArtifacts,
+  strategyReason,
+  warnings,
+}) {
+  const excludeRepomix = strategyReason === "active-flow-default";
+  const candidateKeys = sortCandidateKeys(manifest, appliedTier, task, { excludeRepomix });
+  const selectedKeys = [];
+  let usedTokens = 0;
 
-function sumTokens(manifest, artifactKeys) {
-  return artifactKeys.reduce((sum, key) => sum + getArtifactTokens(manifest, key), 0);
-}
-
-function chooseAppliedTier(requestedTier, tokenPolicy) {
-  if (tokenPolicy?.allowFullTier === false && requestedTier === "tier-5-full") {
-    return "tier-4-review";
+  for (const key of candidateKeys) {
+    const artifactTokens = getArtifactTokens(manifest, key);
+    if (selectedKeys.length > 0 && usedTokens + artifactTokens > budgetWindow.effectiveBudgetTokens) {
+      continue;
+    }
+    selectedKeys.push(key);
+    usedTokens += artifactTokens;
   }
-  return requestedTier;
+
+  const excludedArtifacts = buildExcludedArtifacts(manifest, requestedArtifacts, selectedKeys, {
+    strategyReason,
+  });
+  const escalation = buildEscalation({
+    manifest,
+    requestedTier,
+    appliedTier,
+    requestedBudget,
+    requestedArtifacts,
+    strategy: "budgeted-repo-map",
+    strategyReason,
+  });
+  const selectedArtifacts = buildSelectedArtifactList(manifest, selectedKeys);
+  const repomixDecision = buildRepomixDecision({
+    manifest,
+    selectedArtifacts,
+    escalation,
+    requestedTier,
+    appliedTier,
+  });
+
+  return {
+    requestedTier,
+    appliedTier,
+    strategy: "budgeted-repo-map",
+    strategyReason,
+    modelProfile: budgetWindow.modelProfile,
+    usableInputTokens: budgetWindow.usableInputTokens,
+    budgetTokens: budgetWindow.effectiveBudgetTokens,
+    selectedArtifacts,
+    excludedArtifacts,
+    estimatedTokens: sumTokens(manifest, selectedKeys),
+    fitsBudget: true,
+    overflowTokens: requestedBudget.overflowTokens,
+    requestedFitsBudget: requestedBudget.fitsBudget,
+    warnings,
+    rationale: strategyReason === "active-flow-default"
+      ? `Using graph-first repo-map loading as the default active-flow path on ${appliedTier}.`
+      : `Requested ${appliedTier} tier exceeded budget; selected a repo-map-first slice instead.`,
+    downgrade: buildDowngrade(requestedTier, appliedTier, requestedBudget),
+    escalation,
+    repomixDecision,
+  };
 }
 
 function selectContextPlan(manifest, {
@@ -153,16 +314,30 @@ function selectContextPlan(manifest, {
   const requestedBudget = buildTierBudget(manifest, appliedTier, {
     modelProfile: budgetWindow.modelProfile,
     budgetTokens: budgetWindow.effectiveBudgetTokens,
+    tokenPolicy,
   });
   const requestedArtifacts = manifest?.contextTiers?.[appliedTier]?.artifacts || [];
   const requestedArtifactDetails = buildSelectedArtifactList(manifest, requestedArtifacts);
   const requestedFitsBudget = requestedBudget.fitsBudget;
+  const warnings = [...budgetWindow.warnings, ...requestedBudget.warnings];
 
   if (preserveStaticLoad) {
+    const repomixDecision = buildRepomixDecision({
+      manifest,
+      selectedArtifacts: requestedArtifactDetails,
+      escalation: {
+        available: false,
+        targetTier: null,
+        requiresRepomix: false,
+      },
+      requestedTier,
+      appliedTier,
+    });
     return {
       requestedTier,
       appliedTier,
       strategy: "static-tier",
+      strategyReason: "compatibility-static",
       modelProfile: budgetWindow.modelProfile,
       usableInputTokens: budgetWindow.usableInputTokens,
       budgetTokens: budgetWindow.effectiveBudgetTokens,
@@ -172,18 +347,60 @@ function selectContextPlan(manifest, {
       fitsBudget: requestedFitsBudget,
       overflowTokens: requestedBudget.overflowTokens,
       requestedFitsBudget,
-      warnings: [...budgetWindow.warnings, ...requestedBudget.warnings],
+      warnings,
       rationale: requestedFitsBudget
         ? `Selected full ${appliedTier} artifact set.`
         : `Preserved full ${appliedTier} artifact set for compatibility despite budget overflow.`,
+      downgrade: buildDowngrade(requestedTier, appliedTier, requestedBudget, tokenPolicy),
+      escalation: buildEscalation({
+        manifest,
+        requestedTier,
+        appliedTier,
+        requestedBudget,
+        requestedArtifacts,
+        strategy: "static-tier",
+        strategyReason: "compatibility-static",
+      }),
+      repomixDecision,
     };
   }
 
+  if (shouldUseActiveFlowRepoMapDefault({ appliedTier })) {
+    return buildBudgetedRepoMapPlan({
+      manifest,
+      requestedTier,
+      appliedTier,
+      task,
+      budgetWindow,
+      requestedBudget,
+      requestedArtifacts,
+      strategyReason: "active-flow-default",
+      warnings,
+    });
+  }
+
   if (requestedFitsBudget) {
+    const escalation = buildEscalation({
+      manifest,
+      requestedTier,
+      appliedTier,
+      requestedBudget,
+      requestedArtifacts,
+      strategy: "static-tier",
+      strategyReason: "fits-budget-static",
+    });
+    const repomixDecision = buildRepomixDecision({
+      manifest,
+      selectedArtifacts: requestedArtifactDetails,
+      escalation,
+      requestedTier,
+      appliedTier,
+    });
     return {
       requestedTier,
       appliedTier,
       strategy: "static-tier",
+      strategyReason: "fits-budget-static",
       modelProfile: budgetWindow.modelProfile,
       usableInputTokens: budgetWindow.usableInputTokens,
       budgetTokens: budgetWindow.effectiveBudgetTokens,
@@ -193,52 +410,35 @@ function selectContextPlan(manifest, {
       fitsBudget: true,
       overflowTokens: 0,
       requestedFitsBudget: true,
-      warnings: [...budgetWindow.warnings, ...requestedBudget.warnings],
+      warnings,
       rationale: `Requested ${appliedTier} tier fits within the active budget.`,
+      downgrade: buildDowngrade(requestedTier, appliedTier, requestedBudget, tokenPolicy),
+      escalation,
+      repomixDecision,
     };
   }
 
-  const candidateKeys = sortCandidateKeys(manifest, appliedTier, task);
-  const selectedKeys = [];
-  let usedTokens = 0;
-
-  for (const key of candidateKeys) {
-    const artifactTokens = getArtifactTokens(manifest, key);
-    if (selectedKeys.length > 0 && usedTokens + artifactTokens > budgetWindow.effectiveBudgetTokens) {
-      continue;
-    }
-    selectedKeys.push(key);
-    usedTokens += artifactTokens;
-  }
-
-  const excludedKeys = requestedArtifacts.filter(key => !selectedKeys.includes(key));
-  return {
+  return buildBudgetedRepoMapPlan({
+    manifest,
     requestedTier,
     appliedTier,
-    strategy: "budgeted-repo-map",
-    modelProfile: budgetWindow.modelProfile,
-    usableInputTokens: budgetWindow.usableInputTokens,
-    budgetTokens: budgetWindow.effectiveBudgetTokens,
-    selectedArtifacts: buildSelectedArtifactList(manifest, selectedKeys),
-    excludedArtifacts: buildSelectedArtifactList(manifest, excludedKeys).map(artifact => ({
-      ...artifact,
-      reason: "Excluded to stay within budget.",
-    })),
-    estimatedTokens: sumTokens(manifest, selectedKeys),
-    fitsBudget: true,
-    overflowTokens: requestedBudget.overflowTokens,
-    requestedFitsBudget: false,
-    warnings: [...budgetWindow.warnings, ...requestedBudget.warnings],
-    rationale: `Requested ${appliedTier} tier exceeded budget; selected a repo-map-first slice instead.`,
-  };
+    task,
+    budgetWindow,
+    requestedBudget,
+    requestedArtifacts,
+    strategyReason: "overflow-fallback",
+    warnings,
+  });
 }
 
 export {
   buildSelectedArtifactList,
   selectContextPlan,
+  shouldUseActiveFlowRepoMapDefault,
 };
 
 export default {
   buildSelectedArtifactList,
   selectContextPlan,
+  shouldUseActiveFlowRepoMapDefault,
 };

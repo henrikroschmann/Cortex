@@ -1,0 +1,8 @@
+{
+  "id": "architecture-aware-implementation-planning-ts",
+  "type": "implementation-planning-workflow",
+  "repo": "../repo",
+  "task": "implement architecture-aware planning safeguards for reviewer evidence",
+  "target": "typescript:src/domain/planner-service.ts:planArchitectureChange",
+  "capability": "../capabilities/planner-eval.json"
+}

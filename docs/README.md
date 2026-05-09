@@ -2,7 +2,7 @@
 
 Cortex is a repository intelligence generator evolving into a capability-oriented control plane for human-approved AI-assisted software engineering.
 
-As of `@henrikroschmann/cortex` v0.1.5, the runtime is a Node.js CLI and ESM package that generates `.cortex/` repository artifacts, builds a resource graph, traces impact, produces capability-gated context packs, creates evidence-first proposal skeletons, executes bounded proposal verification plans, emits reviewer evidence packets, provides preview human-approved memory commands, and exposes preview MCP and context-budget metadata surfaces.
+As of `@henrikroschmann/cortex` v0.1.6, the runtime is a Node.js CLI and ESM package that generates `.cortex/` repository artifacts, builds a resource graph, traces impact, produces capability-gated context packs, creates evidence-first proposal skeletons, executes bounded proposal verification plans, emits reviewer evidence packets, provides preview human-approved memory commands, and exposes preview MCP and context-budget metadata surfaces.
 
 It is not yet a complete autonomous agent runtime, production MCP server, generated tool lifecycle, or production-grade policy enforcement system.
 
@@ -22,10 +22,10 @@ Cortex documentation is organized by stability and maturity. Choose the right ti
 ## Current Runtime
 
 - Package: `@henrikroschmann/cortex`
-- Version: `0.1.5`
+- Version: `0.1.6`
 - Runtime target: Node.js `>=18.0.0`
 - CLI binary: `cortex`
-- Primary runtime boundary: [current-state/runtime-boundary-v0.1.5.md](current-state/runtime-boundary-v0.1.5.md)
+- Primary runtime boundary: [current-state/runtime-boundary-v0.1.6.md](current-state/runtime-boundary-v0.1.6.md)
 - Implemented vs target matrix: [current-state/implemented-vs-target.md](current-state/implemented-vs-target.md)
 
 ## Commands
@@ -66,16 +66,18 @@ Cortex documentation is organized by stability and maturity. Choose the right ti
 
 ## Documentation Map
 
+- [current](current/README.md): stable workflow defaults, budget-aware routing, and shipped commands.
+- [preview](preview/README.md): preview MCP integration, proposal lifecycle, planning, compliance, and eval workflows.
 - [current-state](current-state/implemented-vs-target.md): runtime boundary, known gaps, package integrity notes.
-- [current-state/runtime-boundary-v0.1.5.md](current-state/runtime-boundary-v0.1.5.md): current runtime boundary for package `0.1.5`.
+- [current-state/runtime-boundary-v0.1.6.md](current-state/runtime-boundary-v0.1.6.md): current runtime boundary for package `0.1.6`.
 - [architecture](architecture/system-overview.md): staged target architecture and current implementation mapping.
-- [claude-code-workflow.md](claude-code-workflow.md): first-class Claude Code operating loop for Cortex.
 - [decisions](decisions/ADR-0001-capability-oriented-agent-control-plane.md): ADRs with explicit implementation status.
 - [doctrine](doctrine/principles.md): stable product principles and non-goals.
 - [playbooks](playbooks/README.md): evidence-first workflows for humans and LLM-routed skills.
 - [prompts](prompts/extractor.prompt.md): structured prompt contracts for target role separation.
 - [schema](schema/README.md): runtime-used, target-only, draft, and historical schema labels.
 - [roadmap](roadmap/version-roadmap.md): staged implementation direction.
+- [roadmap/feature-epics.md](roadmap/feature-epics.md): proof-first feature epics, discovery tracks, and guardrails derived from the evaluation findings.
 - [research/local-llm-gateway-contract.md](research/local-llm-gateway-contract.md): operational contract for local reasoning backends.
 - [roadmap/3090-first-baseline.md](roadmap/3090-first-baseline.md): benchmark and acceptance baseline for a single-3090 workflow.
 - [review-evidence-packet.md](review-evidence-packet.md): reviewer-facing summary shape and runtime packet contract for Cortex-guided agent work.

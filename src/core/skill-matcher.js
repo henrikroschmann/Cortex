@@ -8,6 +8,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const SKILLS_DIR = join(__dirname, "..", "skills");
 
+const DEFAULT_SUPPORT_TIER = "experimental";
+
 function parseScalar(value) {
     if (value === "true") return true;
     if (value === "false") return false;
@@ -128,6 +130,69 @@ function normalizeTokenPolicy(tokenPolicy = {}) {
     };
 }
 
+function normalizeSupportMetadata(support = {}) {
+    if (!support || typeof support !== "object" || Array.isArray(support)) {
+        return {
+            tier: DEFAULT_SUPPORT_TIER,
+            workflowRole: null,
+            owner: null,
+            lastReviewed: null,
+            staleAfterDays: null,
+            evalSuiteIds: [],
+        };
+    }
+
+    return {
+        tier: support.tier ? String(support.tier) : DEFAULT_SUPPORT_TIER,
+        workflowRole: support.workflowRole ? String(support.workflowRole) : null,
+        owner: support.owner ? String(support.owner) : null,
+        lastReviewed: support.lastReviewed ? String(support.lastReviewed) : null,
+        staleAfterDays: Number.isFinite(support.staleAfterDays) ? Math.max(0, Math.floor(support.staleAfterDays)) : null,
+        evalSuiteIds: Array.isArray(support.evalSuiteIds)
+            ? support.evalSuiteIds.map(item => String(item).trim()).filter(Boolean)
+            : [],
+    };
+}
+
+function deriveSkillSupportState(support = {}, options = {}) {
+    const normalized = normalizeSupportMetadata(support);
+    const staleReasons = [];
+    const nowMs = options.now ? new Date(options.now).getTime() : Date.now();
+    const evalSuiteStatusById = options.evalSuiteStatusById && typeof options.evalSuiteStatusById === "object"
+        ? options.evalSuiteStatusById
+        : null;
+
+    if (normalized.staleAfterDays !== null) {
+        if (!normalized.lastReviewed) {
+            staleReasons.push("Support metadata is missing lastReviewed.");
+        } else {
+            const reviewedAtMs = Date.parse(normalized.lastReviewed);
+            if (!Number.isFinite(reviewedAtMs)) {
+                staleReasons.push(`Support metadata has an invalid lastReviewed value: ${normalized.lastReviewed}.`);
+            } else if (Number.isFinite(nowMs) && nowMs > reviewedAtMs + (normalized.staleAfterDays * 24 * 60 * 60 * 1000)) {
+                staleReasons.push(`Support review is older than ${normalized.staleAfterDays} days.`);
+            }
+        }
+    }
+
+    if (evalSuiteStatusById) {
+        for (const suiteId of normalized.evalSuiteIds) {
+            const status = evalSuiteStatusById[suiteId];
+            if (!status) {
+                staleReasons.push(`Required eval suite ${suiteId} is missing from the latest run.`);
+            } else if (status.pass !== true) {
+                staleReasons.push(`Required eval suite ${suiteId} did not pass in the latest run.`);
+            }
+        }
+    }
+
+    return {
+        ...normalized,
+        isStale: staleReasons.length > 0,
+        staleReasons,
+    };
+}
+
 function extractTriggers(content) {
     const section = content.match(/## When to Use\s+([\s\S]*?)(?=\n## |\n---\s*$|$)/i);
     if (!section) return [];
@@ -177,6 +242,10 @@ function readSkill(skillId, options = {}) {
         path: skillMdPath,
         meta,
         tokenPolicy: normalizeTokenPolicy(meta.tokenPolicy),
+        support: deriveSkillSupportState(meta.support, {
+            now: options.now,
+            evalSuiteStatusById: options.evalSuiteStatusById,
+        }),
     };
 }
 
@@ -202,6 +271,7 @@ function listSkills(options = {}) {
             description: skill.description,
             path: skill.path,
             tokenPolicy: skill.tokenPolicy,
+            support: skill.support,
         }));
 }
 
@@ -231,6 +301,7 @@ function findBestSkill(task, options = {}) {
             description: skill.description,
             score: 0,
             tokenPolicy: skill.tokenPolicy,
+            support: skill.support,
         });
 
         const triggers = extractTriggers(skill.content);
@@ -247,6 +318,7 @@ function findBestSkill(task, options = {}) {
                 description: skill.description,
                 score,
                 tokenPolicy: skill.tokenPolicy,
+                support: skill.support,
             };
         }
     }
@@ -269,7 +341,9 @@ export {
     parseFrontmatter,
     readSkill,
     normalizeTokenPolicy,
+    normalizeSupportMetadata,
     scoreSkill,
+    deriveSkillSupportState,
 };
 
 export default {
@@ -281,5 +355,7 @@ export default {
     parseFrontmatter,
     readSkill,
     normalizeTokenPolicy,
+    normalizeSupportMetadata,
     scoreSkill,
+    deriveSkillSupportState,
 };

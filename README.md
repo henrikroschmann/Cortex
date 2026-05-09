@@ -6,7 +6,7 @@ Run it once against a repo and any compatible AI agent gains structured repo con
 
 ## Current Boundary
 
-Cortex v0.1.5 adds verification hardening to the existing preview runtime surface: bounded proposal verification execution, durable `verification-result.json` artifacts, generated `review-evidence.json` packets, richer proposal status summaries, and tighter MCP/session visibility into verification state.
+Cortex v0.1.6 adds verification hardening to the existing preview runtime surface: bounded proposal verification execution, durable `verification-result.json` artifacts, generated `review-evidence.json` packets, richer proposal status summaries, and tighter MCP/session visibility into verification state.
 
 It is not yet a complete autonomous development runtime. Full tool invocation enforcement, patch generation/application, generated tool activation, signed review identity, PR merge gates, and production MCP server integration remain target architecture.
 
@@ -44,6 +44,8 @@ tier-5-full      -> + full repomix
 ```
 
 `src/tools/context-select` uses the same tiering heuristics as the CLI wrappers.
+
+These tiers are logical bundles, not the default load shape for every runtime. On constrained local inference, `tier-3-implement`, `tier-4-review`, and `tier-5-full` normally route through budgeted repo-map slices, while the static review/full bundles remain explicit escalation paths.
 
 ## Installation
 
@@ -120,6 +122,8 @@ cortex skills route "map service relationships" --repo . --mode plan
 cortex skills get service-relationship-mapping --task "map service relationships" --repo . --mode plan
 ```
 
+`cortex skills list` now exposes per-skill support metadata. `cortex skills route` and `cortex skills get` return additive `routingMetadata` so callers can inspect the selected skill, support tier, stale-state, selected context strategy, and escalation path without scraping free-form text.
+
 Report current runtime capabilities:
 
 ```bash
@@ -151,6 +155,12 @@ Run a golden evaluation suite:
 ```bash
 cortex eval run --suite .cortex/eval/suite --out .cortex/eval/results.json
 ```
+
+The first runnable Layer 1 proof benchmark is TS-only and lives under `test/fixtures/eval-proof-ts/suite`. It exercises `architecture-aware implementation planning`, runs the proof path with RepoMix skipped, and writes both the JSON result and a sibling `scorecard.md`.
+
+The harness also supports a reviewed `supported-core` skill set. Scorecards report per-skill pass/fail, stale/not-stale, selected context strategy, and normalized `outcome_status` values so maintainers can see when a skill has drifted or dropped out of the latest benchmark run.
+
+`route_task`, `load_context`, and `get_context_budget` now surface explicit downgrade and escalation guidance alongside the selected context strategy. MCP workflow packets also carry the same `routingMetadata` contract so local-runtime workflows can stay on repo-map-first slices by default.
 
 ## Runtime Capability Status
 
@@ -199,7 +209,7 @@ npm test
 
 Cortex provides a preview MCP (Model Context Protocol) server for integration with agents like Claude Code, Cline, Claude Desktop, and Roo Code.
 
-The same MCP surface is suitable for Claude Code workflows. See [docs/claude-code-workflow.md](docs/claude-code-workflow.md) and [docs/05-mcp-integration.md](docs/05-mcp-integration.md).
+The same MCP surface is suitable for external coding-agent workflows. Stable routing defaults live in [docs/current/README.md](docs/current/README.md), and preview MCP setup plus tool groups live in [docs/preview/README.md](docs/preview/README.md).
 
 Start the server:
 
@@ -213,7 +223,7 @@ Or run it directly from source:
 node src/mcp-server/index.js
 ```
 
-See [docs/05-mcp-integration.md](docs/05-mcp-integration.md) for configuration examples and tool details.
+See [docs/preview/README.md](docs/preview/README.md) for configuration examples and preview tool details.
 
 For local-runtime and benchmark guidance, see:
 

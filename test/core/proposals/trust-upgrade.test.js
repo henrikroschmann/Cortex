@@ -160,7 +160,7 @@ test("compliance check uses v2 detector results", () => {
   assert.equal(report.summary.detectorFail, 1);
 });
 
-test("evaluation harness runs golden task files", () => {
+test("evaluation harness runs golden task files", async () => {
   const root = mkdtempSync(join(tmpdir(), "cortex-eval-"));
   makeGraph(root);
   writeCap(join(root, "cap.json"));
@@ -175,8 +175,9 @@ test("evaluation harness runs golden task files", () => {
     expect: { minFiles: 1 },
   });
 
-  const result = runEvaluationSuite({ suiteDir: suite, out: join(root, ".cortex", "eval", "results.json") });
+  const result = await runEvaluationSuite({ suiteDir: suite, out: join(root, ".cortex", "eval", "results.json") });
   assert.equal(result.summary.total, 1);
   assert.equal(result.summary.failed, 0);
   assert.equal(fs.existsSync(join(root, ".cortex", "eval", "results.json")), true);
+  assert.equal(fs.existsSync(join(root, ".cortex", "eval", "scorecard.md")), true);
 });

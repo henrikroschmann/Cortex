@@ -13,16 +13,13 @@ export async function routeTask(task, repoPath = ".", mode, options = {}) {
 }
 
 export async function listSkills(repoPath = ".") {
-  const resolvedRepo = path.resolve(repoPath);
-  // Scan installed Cortex skills/playbooks from core
-  const skills = await coreListSkills({ repoPath: resolvedRepo });
+  void repoPath;
+  const skills = await coreListSkills();
   return skills.map(skill => ({
-    id: skill.id,
+    ...skill,
     name: skill.displayName,
-    description: skill.description,
-    tier: skill.tier || "tier-3-implement",
-    keywords: skill.keywords || [],
-    tokenPolicy: skill.tokenPolicy || null,
+    supportTier: skill.support?.tier || null,
+    stale: skill.support?.isStale === true,
   }));
 }
 

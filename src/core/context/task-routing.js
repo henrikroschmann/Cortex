@@ -166,33 +166,37 @@ function classifyTaskIntent(task) {
 }
 
 function getTierArtifacts(manifest, tier, options = {}) {
-    const tierData = manifest.contextTiers?.[tier];
-    const artifacts = (tierData?.artifacts || [])
-        .map(key => ({
-            key,
-            path: manifest.artifacts[key]?.path,
+  const tierData = manifest.contextTiers?.[tier];
+  const requestedArtifacts = (tierData?.artifacts || [])
+    .map(key => ({
+      key,
+      path: manifest.artifacts[key]?.path,
             estimatedTokens: manifest.artifacts[key]?.estimatedTokens ?? 0,
             sizeBytes: manifest.artifacts[key]?.sizeBytes ?? 0,
             category: manifest.artifacts[key]?.category || "unknown",
             flags: manifest.artifacts[key]?.flags || [],
         }))
-        .filter(artifact => artifact.path);
-    const budget = buildTierBudget(manifest, tier, options);
-    const selectedContextPlan = selectContextPlan(manifest, {
+    .filter(artifact => artifact.path);
+  const budget = buildTierBudget(manifest, tier, options);
+  const selectedContextPlan = selectContextPlan(manifest, {
         requestedTier: tier,
         task: options.task,
         modelProfile: options.modelProfile,
         budgetTokens: options.budgetTokens,
         tokenPolicy: options.tokenPolicy,
         preserveStaticLoad: options.preserveStaticLoad === true,
-    });
+  });
+  const artifacts = Array.isArray(selectedContextPlan?.selectedArtifacts) && options.preserveStaticLoad !== true
+    ? selectedContextPlan.selectedArtifacts
+    : requestedArtifacts;
 
-    return {
-        tierData,
-        artifacts,
-        budget,
-        selectedContextPlan,
-    };
+  return {
+    tierData,
+    artifacts,
+    requestedArtifacts,
+    budget,
+    selectedContextPlan,
+  };
 }
 
 export {

@@ -75,7 +75,12 @@ test("history store upgrades telemetry schema and records budget metadata", () =
     budgetTokens: 8000,
     usableInputTokens: 26624,
     selectedContextPlan: "budgeted-repo-map",
+    strategyReason: "active-flow-default",
     excludedArtifactsJson: JSON.stringify([{ key: "repomixFull" }]),
+    downgradeJson: JSON.stringify({ applied: false }),
+    escalationJson: JSON.stringify({ available: true, requiresRepomix: false }),
+    repomixRequired: false,
+    repomixDecisionJson: JSON.stringify({ status: "not_required" }),
   });
 
   const insert = store.getStatus();

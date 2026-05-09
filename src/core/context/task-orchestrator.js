@@ -22,14 +22,49 @@ function clampBudgetByPolicy(budgetTokens, tokenPolicy) {
     return Math.min(budgetTokens, tokenPolicy.maxBudgetTokens);
 }
 
+function mergeSkillDetails(matchResult, skillDetails) {
+    if (!matchResult && !skillDetails) return null;
+
+    return {
+        ...(matchResult || {}),
+        ...(skillDetails || {}),
+        id: skillDetails?.id || matchResult?.id || null,
+        displayName: skillDetails?.displayName || matchResult?.displayName || null,
+        description: skillDetails?.description || matchResult?.description || "",
+        tokenPolicy: skillDetails?.tokenPolicy || matchResult?.tokenPolicy || null,
+        support: skillDetails?.support || matchResult?.support || null,
+        matchScore: Number.isFinite(matchResult?.score) ? matchResult.score : null,
+    };
+}
+
+function buildRoutingMetadata({ suggestedSkill, requestedTier, selectedTier, selectedContextPlan }) {
+    return {
+        selectedSkillId: suggestedSkill?.id || null,
+        selectedSkillDisplayName: suggestedSkill?.displayName || null,
+        selectedSkillSupportTier: suggestedSkill?.support?.tier || null,
+        selectedSkillWorkflowRole: suggestedSkill?.support?.workflowRole || null,
+        selectedSkillMatchScore: suggestedSkill?.matchScore ?? null,
+        selectedSkillStale: suggestedSkill?.support?.isStale === true,
+        selectedSkillStaleReasons: suggestedSkill?.support?.staleReasons || [],
+        requestedTier: requestedTier || null,
+        selectedTier: selectedTier || null,
+        selectedContextStrategy: selectedContextPlan?.strategy || null,
+        strategyReason: selectedContextPlan?.strategyReason || null,
+        downgrade: selectedContextPlan?.downgrade || null,
+        escalation: selectedContextPlan?.escalation || null,
+        repomixDecision: selectedContextPlan?.repomixDecision || null,
+    };
+}
+
 async function buildTaskEnvelope({ task, repoPath = ".", mode = DEFAULT_TASK_MODE, modelProfile, budgetTokens }, options = {}) {
     const selectedMode = normalizeMode(mode);
     const repoState = await ensureAnalyzedRepo(repoPath, options);
     const classification = classifyTaskIntent(task);
-    const suggestedSkill = findBestSkill(task, options);
-    const suggestedSkillDetails = suggestedSkill?.id ? readSkill(suggestedSkill.id, options) : null;
+    const suggestedSkillMatch = findBestSkill(task, options);
+    const suggestedSkillDetails = suggestedSkillMatch?.id ? readSkill(suggestedSkillMatch.id, options) : null;
+    const suggestedSkill = mergeSkillDetails(suggestedSkillMatch, suggestedSkillDetails);
     const tokenPolicy = normalizeTokenPolicy(
-        options.tokenPolicy || suggestedSkillDetails?.tokenPolicy || suggestedSkill?.tokenPolicy
+        options.tokenPolicy || suggestedSkill?.tokenPolicy
     );
     const requestedTier = classification.tier;
     const effectiveBudgetTokens = clampBudgetByPolicy(budgetTokens, tokenPolicy)
@@ -40,6 +75,13 @@ async function buildTaskEnvelope({ task, repoPath = ".", mode = DEFAULT_TASK_MOD
         modelProfile,
         budgetTokens: effectiveBudgetTokens,
         tokenPolicy,
+    });
+    const selectedTier = selectedContextPlan?.appliedTier || requestedTier;
+    const routingMetadata = buildRoutingMetadata({
+        suggestedSkill,
+        requestedTier,
+        selectedTier,
+        selectedContextPlan,
     });
 
     return {
@@ -54,7 +96,9 @@ async function buildTaskEnvelope({ task, repoPath = ".", mode = DEFAULT_TASK_MOD
         requiredCapabilities: classification.requiredCapabilities,
         tier: requestedTier,
         requestedTier,
+        selectedTier,
         selectedContextPlan,
+        routingMetadata,
         fitsBudget: budget?.fitsBudget ?? true,
         overflowTokens: budget?.overflowTokens ?? 0,
         excludedArtifacts: selectedContextPlan?.excludedArtifacts || [],
@@ -63,10 +107,10 @@ async function buildTaskEnvelope({ task, repoPath = ".", mode = DEFAULT_TASK_MOD
         artifacts,
         budget,
         budgetWarnings: budget?.warnings || [],
-        escalationGuidance: budget?.escalationGuidance || null,
-        suggestedSkill: suggestedSkillDetails || suggestedSkill,
+        escalationGuidance: selectedContextPlan?.escalation?.guidance || budget?.escalationGuidance || null,
+        suggestedSkill,
         tokenPolicy,
-        intentSummary: buildIntentSummary({ mode: selectedMode, task, tier: requestedTier, suggestedSkill: suggestedSkillDetails || suggestedSkill, selectedContextPlan }),
+        intentSummary: buildIntentSummary({ mode: selectedMode, task, tier: requestedTier, suggestedSkill, selectedContextPlan }),
         recommendedNextTool: suggestedSkill ? "get_skill_with_context" : "list_skills",
     };
 }
@@ -93,11 +137,13 @@ async function routeTask(task, modeOrRepoPath, repoPathArg = ".", options = {}) 
             task,
             mode,
             requestedTier: envelope.requestedTier,
+            selectedTier: envelope.selectedTier,
             selectedContextPlan: envelope.selectedContextPlan,
             modelProfile: envelope.budget?.modelProfile,
             budgetTokens: envelope.budget?.budgetTokens,
             usableInputTokens: envelope.budget?.usableInputTokens,
             reason: envelope.classification?.reason,
+            routingMetadata: envelope.routingMetadata,
         });
 
         return {
@@ -108,12 +154,16 @@ async function routeTask(task, modeOrRepoPath, repoPathArg = ".", options = {}) 
             sizeBytes: envelope.sizeBytes,
             suggestedSkill: envelope.suggestedSkill?.id ?? null,
             suggestedSkillDisplay: legacySuggestedSkillDisplay,
+            suggestedSkillSupportTier: envelope.routingMetadata?.selectedSkillSupportTier || null,
+            suggestedSkillStale: envelope.routingMetadata?.selectedSkillStale === true,
             artifacts: envelope.artifacts,
             budget: envelope.budget,
             budgetWarnings: envelope.budgetWarnings,
             escalationGuidance: envelope.escalationGuidance,
             requestedTier: envelope.requestedTier,
+            selectedTier: envelope.selectedTier,
             selectedContextPlan: envelope.selectedContextPlan,
+            routingMetadata: envelope.routingMetadata,
             fitsBudget: envelope.fitsBudget,
             overflowTokens: envelope.overflowTokens,
             excludedArtifacts: envelope.excludedArtifacts,
@@ -124,11 +174,13 @@ async function routeTask(task, modeOrRepoPath, repoPathArg = ".", options = {}) 
         task,
         mode,
         requestedTier: envelope.requestedTier,
+        selectedTier: envelope.selectedTier,
         selectedContextPlan: envelope.selectedContextPlan,
         modelProfile: envelope.budget?.modelProfile,
         budgetTokens: envelope.budget?.budgetTokens,
         usableInputTokens: envelope.budget?.usableInputTokens,
         reason: envelope.classification?.reason,
+        routingMetadata: envelope.routingMetadata,
     });
 
     return envelope;
@@ -198,6 +250,7 @@ async function getSkillWithContext({ skillName, task, repoPath = ".", mode = DEF
             description: skill.description,
             content: skill.content,
             tokenPolicy: skill.tokenPolicy,
+            support: skill.support,
         },
         supplementalSkills,
         mode: selectedMode,
@@ -205,6 +258,7 @@ async function getSkillWithContext({ skillName, task, repoPath = ".", mode = DEF
         selectedArtifacts,
         context,
         contextBudget: context?.budget || taskEnvelope.budget || null,
+        routingMetadata: taskEnvelope.routingMetadata,
         modeInstructions: buildModeInstructions({
             mode: selectedMode,
             task,

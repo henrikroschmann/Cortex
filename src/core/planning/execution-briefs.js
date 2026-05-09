@@ -11,16 +11,19 @@ function buildIntentSummary({ mode, task, tier, suggestedSkill, selectedContextP
     const contextPlanText = selectedContextPlan?.strategy && selectedContextPlan.strategy !== "static-tier"
         ? ` Budget strategy: ${selectedContextPlan.strategy}.`
         : "";
+    const escalationText = selectedContextPlan?.escalation?.available
+        ? ` Static ${selectedContextPlan.escalation.targetTier || tier} bundle remains an explicit escalation path.`
+        : "";
 
     if (mode === "plan") {
-        return `Plan how to "${task}". ${skillText}${contextPlanText} Produce ordered steps, touched areas, risks, and validation guidance.`;
+        return `Plan how to "${task}". ${skillText}${contextPlanText}${escalationText} Produce ordered steps, touched areas, risks, and validation guidance.`;
     }
 
     if (mode === "fix") {
-        return `Diagnose and fix "${task}". ${skillText}${contextPlanText} Prefer the smallest safe correction with clear validation.`;
+        return `Diagnose and fix "${task}". ${skillText}${contextPlanText}${escalationText} Prefer the smallest safe correction with clear validation.`;
     }
 
-    return `Implement "${task}". ${skillText}${contextPlanText} Apply repository conventions in the external MCP agent runtime.`;
+    return `Implement "${task}". ${skillText}${contextPlanText}${escalationText} Apply repository conventions in the external MCP agent runtime.`;
 }
 
 function buildModeInstructions({ mode, task, suggestedSkill, tier, documentationSkill, tokenPolicy, selectedContextPlan }) {
@@ -38,6 +41,9 @@ function buildModeInstructions({ mode, task, suggestedSkill, tier, documentation
     }
     if (selectedContextPlan?.strategy && selectedContextPlan.strategy !== "static-tier") {
         commonConstraints.push(`Stay within the active context strategy: ${selectedContextPlan.strategy}.`);
+    }
+    if (selectedContextPlan?.escalation?.available) {
+        commonConstraints.push(`Treat static ${selectedContextPlan.escalation.targetTier || tier} loading as explicit escalation, not the default baseline path.`);
     }
     const documentationStep = `Finish by updating the target repository documentation for the implemented change, including Mermaid sequence diagrams when the change affects runtime flow, integration flow, or architecture. ${documentationSkillText}`;
     const documentationOutputs = [

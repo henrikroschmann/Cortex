@@ -23,7 +23,7 @@ const CLI_PATH = path.join(__dirname, "..", "..", "cli", "index.js");
 
 const server = new McpServer({
   name: "cortex",
-  version: "0.1.5",
+  version: "0.1.6",
 });
 
 const modeSchema = z.enum(TASK_MODES);

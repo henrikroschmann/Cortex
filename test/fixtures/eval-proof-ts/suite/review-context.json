@@ -1,0 +1,6 @@
+{
+  "id": "architecture-review-context-ts",
+  "type": "review-context-proof",
+  "repo": "../repo",
+  "task": "review planner service architecture evidence and risk surface"
+}

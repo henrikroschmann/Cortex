@@ -1,6 +1,14 @@
 ---
 name: Service Relationship Mapping
 description: This playbook demonstrates how to map cross-service dependencies using the unified repo graph.
+support:
+  tier: supported-core
+  workflowRole: service-relationship-mapping
+  owner: cortex-maintainers
+  lastReviewed: 2026-05-08
+  staleAfterDays: 90
+  evalSuiteIds:
+    - supported-service-relationship-mapping
 ---
 
 # Service Relationship Mapping

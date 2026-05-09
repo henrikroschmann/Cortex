@@ -9,9 +9,9 @@ export function registerEvalCommands(program) {
     .command("run")
     .requiredOption("--suite <dir>", "evaluation suite directory")
     .option("--out <file>", "evaluation result output", ".cortex/eval/results.json")
-    .action((options) => {
+    .action(async (options) => {
       try {
-        const result = runEvaluationSuite({ suiteDir: options.suite, out: options.out });
+        const result = await runEvaluationSuite({ suiteDir: options.suite, out: options.out });
         process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
         if (result.summary.failed > 0) process.exitCode = 1;
       } catch (err) {

@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const DEFAULT_RETENTION_DAYS = 30;
 const DEFAULT_QUERY_LIMIT = 5;
 const MAX_QUERY_LIMIT = 20;
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 4;
 
 function toBoolean(value) {
     if (typeof value === "boolean") return value;
@@ -143,7 +143,12 @@ function initSchema(db) {
             budget_tokens INTEGER,
             usable_input_tokens INTEGER,
             selected_context_plan TEXT,
+            strategy_reason TEXT,
             excluded_artifacts_json TEXT,
+            downgrade_json TEXT,
+            escalation_json TEXT,
+            repomix_required INTEGER,
+            repomix_decision_json TEXT,
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             FOREIGN KEY(session_id) REFERENCES sessions(session_id)
         );
@@ -172,7 +177,12 @@ function initSchema(db) {
     ensureColumn(db, "context_access", "budget_tokens", "INTEGER");
     ensureColumn(db, "context_access", "usable_input_tokens", "INTEGER");
     ensureColumn(db, "context_access", "selected_context_plan", "TEXT");
+    ensureColumn(db, "context_access", "strategy_reason", "TEXT");
     ensureColumn(db, "context_access", "excluded_artifacts_json", "TEXT");
+    ensureColumn(db, "context_access", "downgrade_json", "TEXT");
+    ensureColumn(db, "context_access", "escalation_json", "TEXT");
+    ensureColumn(db, "context_access", "repomix_required", "INTEGER");
+    ensureColumn(db, "context_access", "repomix_decision_json", "TEXT");
 
     db.pragma(`user_version = ${SCHEMA_VERSION}`);
 }
@@ -349,8 +359,13 @@ function createHistoryStore(options = {}) {
                 budget_tokens,
                 usable_input_tokens,
                 selected_context_plan,
-                excluded_artifacts_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                strategy_reason,
+                excluded_artifacts_json,
+                downgrade_json,
+                escalation_json,
+                repomix_required,
+                repomix_decision_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
 
         stmt.run(
@@ -365,7 +380,12 @@ function createHistoryStore(options = {}) {
             Number.isFinite(entry.budgetTokens) ? Math.floor(entry.budgetTokens) : null,
             Number.isFinite(entry.usableInputTokens) ? Math.floor(entry.usableInputTokens) : null,
             entry.selectedContextPlan || null,
+            entry.strategyReason || null,
             entry.excludedArtifactsJson || null,
+            entry.downgradeJson || null,
+            entry.escalationJson || null,
+            toBoolean(entry.repomixRequired) ? 1 : 0,
+            entry.repomixDecisionJson || null,
         );
     }
 

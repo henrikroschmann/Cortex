@@ -43,6 +43,25 @@ test("context and token CLI commands use the budget engine", { skip: !fs.existsS
   ]);
   assert.equal(select.status, 0, select.stderr || select.stdout);
   assert.match(select.stdout, /selectedContextPlan/);
+  const selectResult = JSON.parse(select.stdout);
+  assert.ok(selectResult.selectedContextPlan.strategyReason);
+  assert.ok(selectResult.selectedContextPlan.escalation);
+  assert.ok(selectResult.selectedContextPlan.repomixDecision);
+
+  const tieredAnalyze = run([
+    "analyze",
+    "test/fixtures/simple-ts",
+    "--out",
+    out,
+    "--no-install",
+    "--skip-repomix",
+    "--tier",
+    "review service relationships",
+    "--format",
+    "json",
+  ]);
+  assert.equal(tieredAnalyze.status, 0, tieredAnalyze.stderr || tieredAnalyze.stdout);
+  assert.match(tieredAnalyze.stdout, /repomixDecision/);
 
   const tokens = run([
     "tokens",

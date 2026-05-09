@@ -77,10 +77,10 @@ function buildArtifactMetadata(artifactPaths) {
 function buildContextTiers(artifacts) {
     const contextTiers = {
         "tier-1-orient":    ["manifest", "architecture", "entrypoints"],
-        "tier-2-navigate":  ["manifest", "architecture", "entrypoints", "repoMapCompact", "semanticIndex", "facts"],
-        "tier-3-implement": ["manifest", "architecture", "entrypoints", "repoMapCompact", "repoSymbolsRanked", "semanticIndex", "relations", "mergedAst", "facts"],
-        "tier-4-review":    ["manifest", "architecture", "entrypoints", "repoMapCompact", "repoSymbolsRanked", "semanticIndex", "relations", "mergedAst", "facts", "repomixCompressed"],
-        "tier-5-full":      ["manifest", "architecture", "entrypoints", "repoMapCompact", "repoSymbolsRanked", "semanticIndex", "relations", "mergedAst", "facts", "repomixCompressed", "repomixFull"],
+        "tier-2-navigate":  ["manifest", "architecture", "entrypoints", "repoMapCompact", "repoMap", "repoSymbolsRanked", "repoSymbolEdges", "graphFacts", "facts", "relations", "semanticIndex"],
+        "tier-3-implement": ["manifest", "architecture", "entrypoints", "repoMapCompact", "repoSymbolsRanked", "repoSymbolEdges", "graphFacts", "relations", "mergedAst", "semanticIndex", "facts"],
+        "tier-4-review":    ["manifest", "architecture", "entrypoints", "repoMapCompact", "repoSymbolsRanked", "repoSymbolEdges", "graphFacts", "relations", "mergedAst", "semanticIndex", "facts", "repomixCompressed"],
+        "tier-5-full":      ["manifest", "architecture", "entrypoints", "repoMapCompact", "repoSymbolsRanked", "repoSymbolEdges", "graphFacts", "relations", "mergedAst", "semanticIndex", "facts", "repomixCompressed", "repomixFull"],
     };
 
     function tierTokenTotal(tierKeys) {

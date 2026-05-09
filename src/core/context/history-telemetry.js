@@ -19,12 +19,22 @@ function getStore(repoPath) {
 function logRouteDecision(repoPath, payload) {
   const { store, status } = getStore(repoPath);
   if (!status.enabled) return;
+  const routingMetadata = payload.routingMetadata || {};
 
   store.logDecision({
     decisionType: "route_task",
     queryText: payload.task || null,
     rationale: payload.reason || null,
-    resultJson: payload,
+    resultJson: {
+      ...payload,
+      selectedSkillId: routingMetadata.selectedSkillId || payload.selectedSkillId || null,
+      selectedSkillSupportTier: routingMetadata.selectedSkillSupportTier || payload.selectedSkillSupportTier || null,
+      selectedSkillStale: routingMetadata.selectedSkillStale === true,
+      selectedContextStrategy: routingMetadata.selectedContextStrategy || payload.selectedContextPlan?.strategy || null,
+      strategyReason: routingMetadata.strategyReason || payload.selectedContextPlan?.strategyReason || null,
+      repomixDecision: payload.selectedContextPlan?.repomixDecision || null,
+      repomixRequired: payload.selectedContextPlan?.repomixDecision?.status === "required",
+    },
   });
 }
 
@@ -44,7 +54,12 @@ function logContextLoad(repoPath, payload) {
       budgetTokens: payload.budgetTokens ?? null,
       usableInputTokens: payload.usableInputTokens ?? null,
       selectedContextPlan: payload.selectedContextPlan?.strategy || null,
+      strategyReason: payload.selectedContextPlan?.strategyReason || null,
       excludedArtifactsJson: JSON.stringify(payload.excludedArtifacts || []),
+      downgradeJson: JSON.stringify(payload.selectedContextPlan?.downgrade || null),
+      escalationJson: JSON.stringify(payload.selectedContextPlan?.escalation || null),
+      repomixRequired: payload.selectedContextPlan?.repomixDecision?.status === "required",
+      repomixDecisionJson: JSON.stringify(payload.selectedContextPlan?.repomixDecision || null),
     });
   }
 
@@ -59,6 +74,10 @@ function logContextLoad(repoPath, payload) {
       usableInputTokens: payload.usableInputTokens ?? null,
       selectedContextPlan: payload.selectedContextPlan || null,
       excludedArtifacts: payload.excludedArtifacts || [],
+      downgrade: payload.selectedContextPlan?.downgrade || null,
+      escalation: payload.selectedContextPlan?.escalation || null,
+      repomixDecision: payload.selectedContextPlan?.repomixDecision || null,
+      repomixRequired: payload.selectedContextPlan?.repomixDecision?.status === "required",
     },
   });
 }

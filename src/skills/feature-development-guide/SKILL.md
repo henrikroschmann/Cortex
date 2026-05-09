@@ -1,6 +1,14 @@
 ---
-name: Feature Development
+name: feature-development
 description: This playbook shows how to use Cortex for a complete feature request workflow- from request to implementation to verification to learned memory.
+support:
+  tier: supported-core
+  workflowRole: implementation-planning
+  owner: cortex-maintainers
+  lastReviewed: 2026-05-08
+  staleAfterDays: 90
+  evalSuiteIds:
+    - supported-feature-development-guide
 ---
 
 # Feature Development

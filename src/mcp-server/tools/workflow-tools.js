@@ -29,11 +29,15 @@ export function registerWorkflowTools(server, repoPath) {
         sessionId,
         intentSummary: envelope.intentSummary,
         tier: envelope.tier,
+        selectedTier: envelope.selectedTier,
         suggestedSkill: envelope.suggestedSkill,
+        routingMetadata: envelope.routingMetadata || null,
         relevantFiles: envelope.artifacts.map(a => a.path),
         budget: envelope.budget || null,
+        selectedContextPlan: envelope.selectedContextPlan || null,
+        repomixDecision: envelope.selectedContextPlan?.repomixDecision || null,
         budgetWarnings: envelope.budgetWarnings || [],
-        escalationGuidance: envelope.escalationGuidance || null,
+        escalationGuidance: envelope.selectedContextPlan?.escalation?.guidance || envelope.escalationGuidance || null,
         constraints: [],
         verificationHints: [
           envelope.tier === "tier-4-review"

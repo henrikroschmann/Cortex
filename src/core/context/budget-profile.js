@@ -44,6 +44,28 @@ const TIER_BUDGET_PROFILES = {
 
 const HIGH_TOKEN_WARNING = 50000;
 const HIGH_SIZE_WARNING_BYTES = 200000;
+const ACTIVE_FLOW_REPO_MAP_TIERS = new Set(["tier-3-implement", "tier-4-review", "tier-5-full"]);
+
+function resolveDefaultLoadDecision(tier, budgetWindow, fitsBudget) {
+  if (ACTIVE_FLOW_REPO_MAP_TIERS.has(tier)) {
+    return {
+      defaultLoadStrategy: "budgeted-repo-map",
+      defaultLoadReason: "active-flow-default",
+    };
+  }
+
+  if (fitsBudget) {
+    return {
+      defaultLoadStrategy: "static-tier",
+      defaultLoadReason: "fits-budget-static",
+    };
+  }
+
+  return {
+    defaultLoadStrategy: "budgeted-repo-map",
+    defaultLoadReason: "overflow-fallback",
+  };
+}
 
 export function buildTierBudget(manifest, tier, options = {}) {
   const tierData = manifest?.contextTiers?.[tier];
@@ -75,6 +97,7 @@ export function buildTierBudget(manifest, tier, options = {}) {
   });
   const fitsBudget = estimatedTokens <= budgetWindow.effectiveBudgetTokens;
   const overflowTokens = Math.max(0, estimatedTokens - budgetWindow.effectiveBudgetTokens);
+  const defaultLoadDecision = resolveDefaultLoadDecision(tier, budgetWindow, fitsBudget);
 
   const warnings = [...profile.defaultWarnings, ...budgetWindow.warnings];
   if (!fitsBudget && tier !== "tier-5-full") {
@@ -106,7 +129,9 @@ export function buildTierBudget(manifest, tier, options = {}) {
     overflowTokens,
     recommendedDowngradeTier: profile.recommendedDowngradeTier,
     escalationGuidance: profile.escalationGuidance,
-    recommendedContextStrategy: fitsBudget ? "static-tier" : "budgeted-repo-map",
+    recommendedContextStrategy: defaultLoadDecision.defaultLoadStrategy,
+    defaultLoadStrategy: defaultLoadDecision.defaultLoadStrategy,
+    defaultLoadReason: defaultLoadDecision.defaultLoadReason,
     warnings,
   };
 }

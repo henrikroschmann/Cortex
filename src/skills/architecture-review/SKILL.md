@@ -1,6 +1,14 @@
 ---
-name: Architecture Review
+name: architecture-review
 description: This playbook demonstrates how to use Cortex's relations, entrypoints, and semantic indexing to review and understand system architecture.
+support:
+  tier: supported-core
+  workflowRole: architecture-review
+  owner: cortex-maintainers
+  lastReviewed: 2026-05-08
+  staleAfterDays: 90
+  evalSuiteIds:
+    - supported-architecture-review
 ---
 
 # Architecture Review

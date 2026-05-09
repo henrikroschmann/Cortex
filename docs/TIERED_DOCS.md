@@ -1,253 +1,100 @@
 ---
 status: current
-since: 0.2.0
+since: 0.1.6
 stability: stable
 ---
 
 # Cortex Documentation Tiers
 
-This document explains the four-tier documentation structure for Cortex.
+This document explains how Cortex documentation is classified by maturity.
 
 ## Overview
 
-Cortex documentation is organized into four tiers to make it clear what is shipped, what is experimental, what is planned, and what is obsolete.
+Cortex documentation uses four tiers:
 
-```
-docs/
-├── current/         — Shipped and production-ready features
-├── preview/         — Working features but not yet guaranteed stable
-├── target/          — Future architecture and planned features
-├── deprecated/      — Features being phased out or removed
-└── TIERED_DOCS.md   — This file
-```
+- `docs/current/`: shipped and stable behavior
+- `docs/preview/`: working but still changeable behavior
+- `docs/target/`: planned architecture and roadmap direction
+- `docs/deprecated/`: legacy material being phased out
 
----
+Top-level documents outside those folders may still belong to one of those tiers. They should declare that tier in frontmatter.
 
-## Tier: Current (Shipped & Stable)
+## Current
 
-**Status:** `status: current`
+Use `status: current` for behavior that is implemented, tested, and treated as part of the stable runtime contract.
 
-Features in this tier are:
-- **Implemented and tested** in released versions
-- **Documented and supported** for production use
-- **Stable** — breaking changes require deprecation period
-- **Recommended** for all new development
+Examples:
 
-### Examples
+- `docs/current/README.md`
+- `docs/current-state/implemented-vs-target.md`
 
-- `docs/current/README.md` — stable `analyze` and `trace-impact` CLI surface
-- `docs/current-state/runtime-boundary-v0.1.5.md` — current runtime boundary
-- `docs/current-state/implemented-vs-target.md` — implementation matrix
+## Preview
 
-### Migration Path
+Use `status: preview` for working features or integrations that are useful today but may still change materially.
 
-Features typically graduate to **current** after:
-1. Implemented and tested in 2+ releases
-2. No reported regressions
-3. Community adoption and feedback
-4. Stable API surface
+Examples:
 
----
+- `docs/preview/README.md`
+- preview playbooks and workflow guides
 
-## Tier: Preview (Experimental)
+## Target
 
-**Status:** `status: preview`
+Use `status: target` for design intent and future architecture that is not yet implemented.
 
-Features in this tier are:
-- **Working but not guaranteed** to be stable
-- **Subject to breaking changes** without notice
-- **Feedback encouraged** — help shape the API
-- **Use at your own risk** in critical paths
+Examples:
 
-### Examples
+- `docs/target/README.md`
+- future-facing roadmap and architecture notes
 
-- `docs/preview/README.md` — proposal lifecycle, patch validation, memory refresh, feature planning, compliance detectors, patterns, blueprints, and eval harness
-- `docs/playbooks/cortex-v0.1.1-preview.md` — full preview workflow example
-- `docs/playbooks/README.md` — long-form workflow catalog
+## Deprecated
 
-### Migration Path
-
-Features typically graduate to **preview** after:
-1. Basic implementation is complete
-2. Core workflows are validated
-3. Documented for early adopters
-
-Features typically graduate **from preview to current** after:
-1. 2 minor releases with no reported issues
-2. Adoption by 3+ external projects
-3. Community consensus on API stability
-4. Zero "known issues" in tracker
-
----
-
-## Tier: Target (Future Architecture)
-
-**Status:** `status: target`
-
-Features in this tier are:
-- **Designed but not implemented** yet
-- **Announced direction** for roadmap
-- **Subject to change** based on learnings
-- **For planning purposes** only
-
-### Examples
-
-- `docs/target/README.md` — target architecture roadmap
-- `docs/architecture/system-overview.md` — current implementation mapped to target direction
-- `docs/roadmap/version-roadmap.md` — staged release direction
-
-### Migration Path
-
-Features in this tier typically move to **preview** when:
-1. Spike investigation completed
-2. Design document approved
-3. Implementation branch created
-4. Initial working prototype
-
----
-
-## Tier: Deprecated (Phasing Out)
-
-**Status:** `status: deprecated`  
-**Until:** `until: 0.3.0` (example)
-
-Features in this tier are:
-- **Still working** but scheduled for removal
-- **No longer recommended** for new code
-- **Replacement available** (or coming)
-- **Removal date** specified in frontmatter
-
-### Examples
-
-- Legacy context tier selection (use tier routing instead)
-- Old signature extraction (use new graph facts instead)
-
-### Migration Path
-
-Deprecated features:
-1. Get a major version warning in logs
-2. Removed in next major version
-3. Replacement documented in deprecation notice
-
----
+Use `status: deprecated` for material that still exists for migration reference but should no longer guide new work.
 
 ## Frontmatter Standard
 
-All documentation files should include:
+Documentation that participates in the tier system should declare:
 
 ```markdown
 ---
 status: current | preview | target | deprecated
-since: 0.1.0
-until: 0.3.0 (only for deprecated)
-stability: stable | experimental | deprecated
+since: 0.1.6
+until: 0.3.0
+stability: stable | experimental | planned | deprecated
 ---
-
-# Feature Title
-
-...content...
 ```
 
-### Fields
+Rules:
 
-| Field | Values | Purpose |
-|-------|--------|---------|
-| `status` | `current`, `preview`, `target`, `deprecated` | Tier classification |
-| `since` | version like `0.1.0` | First version with this feature |
-| `until` | version like `0.3.0` | Target removal version (deprecated only) |
-| `stability` | `stable`, `experimental`, `deprecated` | Risk level |
+- `until` is only used for deprecated content.
+- Use `stability: stable` for shipped contracts.
+- Use `stability: experimental` for preview content.
+- Use `stability: planned` for target-architecture documents.
+- Use `stability: deprecated` for deprecated content.
 
----
+## Placement Rules
 
-## Usage Examples
+When adding or editing docs:
 
-### Finding Documentation by Stability
+1. Put stable runtime behavior in `docs/current/` or mark the top-level file as `status: current`.
+2. Put working but unstable behavior in `docs/preview/` or mark the top-level file as `status: preview`.
+3. Put design intent only in `docs/target/`.
+4. Keep README links aligned with the tier decision.
 
-**"Show me only production-ready features"**
-```
-docs/current/
-```
+For Epic 2 specifically:
 
-**"What's new and experimental?"**
-```
-docs/preview/
-```
+- repo-map-first local defaults are current behavior
+- static review and full bundles as escalation paths are current behavior
+- the MCP server remains preview, so its integration guide stays preview even when it documents current routing semantics
 
-**"Where is the project heading?"**
-```
-docs/target/
-```
+## Practical Rule Of Thumb
 
-**"What should I migrate away from?"**
-```
-docs/deprecated/
-```
-
----
-
-## Contributing Documentation
-
-When adding new documentation:
-
-1. **Choose the right tier:**
-   - Implement feature → put in `docs/preview/`
-   - Production release → move to `docs/current/`
-   - Design only → put in `docs/target/`
-
-2. **Add frontmatter:**
-   ```markdown
-   ---
-   status: preview
-   since: 0.2.0
-   stability: experimental
-   ---
-   ```
-
-3. **Link from main README only if `current`**
-   - Preview features get linked from `docs/preview/README.md`
-   - Target gets linked from `docs/target/README.md`
-
----
-
-## Version Numbering
-
-Cortex uses semantic versioning:
-
-- **Major (0.x.0)** — Major features or breaking changes
-- **Minor (0.1.x)** — New features (preview → current)
-- **Patch (0.1.1)** — Bug fixes
-
-### Example Timeline
-
-| Version | What Happens |
-|---------|--------------|
-| 0.1.0 | Initial release with core features (current) |
-| 0.1.1 | Bug fixes to current features |
-| 0.2.0 | Feature-plan v2 promoted to current (previously preview) |
-| 0.2.1 | Blueprint-to-tasks still preview, feedback incorporated |
-| 0.3.0 | Remove v1 compliance detection, promote v2 to current |
-
----
-
-## FAQ
-
-**Q: When should I use preview features in production?**  
-A: Only if you're willing to adapt to breaking changes. Recommend treating preview as "vendor-specific extension."
-
-**Q: How do I request a feature move from preview to current?**  
-A: Open an issue with "ready for stable: feature-x" and provide evidence of 2+ releases of stability.
-
-**Q: Can I propose a target feature?**  
-A: Yes! Open an issue with "target: feature-name" and design document. Architecture decisions welcome at all tiers.
-
-**Q: What if I find a bug in a deprecated feature?**  
-A: Report it, but it won't be fixed. Use the replacement instead.
-
----
+- If the runtime and tests already enforce it, prefer `current`.
+- If the runtime is useful but still explicitly preview, prefer `preview`.
+- If it is roadmap intent only, use `target`.
 
 ## See Also
 
-- [Main README](../README.md) — Top-level overview
-- [Current Features](./current/README.md) — Stable operations
-- [Preview Features](./preview/README.md) — Experimental workflows
-- [Target Architecture](./target/README.md) — Roadmap and design
+- [Main README](../README.md)
+- [Current Features](./current/README.md)
+- [Preview Features](./preview/README.md)
+- [Target Architecture](./target/README.md)
