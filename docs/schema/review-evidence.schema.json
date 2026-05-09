@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Review Evidence Packet",
+  "type": "object",
+  "required": [
+    "proposal_id",
+    "intent",
+    "target",
+    "fileScope",
+    "selectedTier",
+    "budget",
+    "verification",
+    "riskSummary",
+    "approval",
+    "memoryImpact",
+    "generated_at"
+  ],
+  "properties": {
+    "proposal_id": { "type": "string" },
+    "intent": { "type": "string" },
+    "target": { "type": ["string", "null"] },
+    "fileScope": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "selectedTier": { "type": ["string", "null"] },
+    "budget": {
+      "type": ["object", "null"]
+    },
+    "verification": {
+      "type": "object",
+      "required": [
+        "status",
+        "overall",
+        "checks",
+        "passCount",
+        "failCount",
+        "blocked"
+      ],
+      "properties": {
+        "status": { "type": "string" },
+        "overall": { "type": "string" },
+        "checks": { "type": "array" },
+        "passCount": { "type": "number" },
+        "failCount": { "type": "number" },
+        "blocked": { "type": "boolean" },
+        "blockedReason": {
+          "type": ["object", "null"],
+          "properties": {
+            "code": { "type": "string" },
+            "reason": { "type": "string" }
+          },
+          "required": ["code", "reason"],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "riskSummary": { "type": "string" },
+    "approval": {
+      "type": "object",
+      "required": ["status", "decision", "decidedBy", "decidedAt", "notes"],
+      "properties": {
+        "status": { "type": ["string", "null"] },
+        "decision": { "type": ["string", "null"] },
+        "decidedBy": { "type": ["string", "null"] },
+        "decidedAt": { "type": ["string", "null"] },
+        "notes": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "memoryImpact": {
+      "type": "object",
+      "required": ["status", "durable", "entryCount"],
+      "properties": {
+        "status": { "type": ["string", "null"] },
+        "durable": { "type": "boolean" },
+        "entryCount": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "generated_at": { "type": "string" }
+  },
+  "additionalProperties": false
+}

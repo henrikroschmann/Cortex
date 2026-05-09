@@ -8,7 +8,7 @@ This file is retained so older links do not break. It is not the current runtime
 
 Current runtime boundary:
 
-- [runtime-boundary-v0.1.1.md](runtime-boundary-v0.1.1.md)
+- [runtime-boundary-v0.1.5.md](runtime-boundary-v0.1.5.md)
 - [implemented-vs-target.md](implemented-vs-target.md)
 
 ## Historical Note

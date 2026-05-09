@@ -11,4 +11,4 @@ obj/
 *.zip
 .continue/
 publish/
-*.sln
+.sln

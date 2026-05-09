@@ -36,7 +36,7 @@ Features in this tier are:
 ### Examples
 
 - `docs/current/README.md` — stable `analyze` and `trace-impact` CLI surface
-- `docs/current-state/runtime-boundary-v0.1.1.md` — current runtime boundary
+- `docs/current-state/runtime-boundary-v0.1.5.md` — current runtime boundary
 - `docs/current-state/implemented-vs-target.md` — implementation matrix
 
 ### Migration Path

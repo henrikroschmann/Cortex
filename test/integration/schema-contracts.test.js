@@ -258,6 +258,7 @@ test("runtime artifacts validate against documented schemas", () => {
   assertValid("proposal-verification.schema.json", readJson(join(proposalDir, "verification.json")));
   assertValid("approval.schema.json", readJson(join(proposalDir, "approval.json")));
   assertValid("memory-update-proposed.schema.json", readJson(join(proposalDir, "memory-update.proposed.json")));
+  assertValid("review-evidence.schema.json", readJson(join(proposalDir, "review-evidence.json")));
 
   const approvalPath = join(proposalDir, "approval.json");
   writeJson(approvalPath, {
@@ -279,6 +280,38 @@ test("runtime artifacts validate against documented schemas", () => {
     constraints: {},
     status: "pass",
   });
+  writeJson(join(proposalDir, "verification-result.json"), {
+    proposal_id: proposal.proposal_id,
+    success: true,
+    status: "pass",
+    summary: "Verification passed for 1 command(s).",
+    commands: ["npm test"],
+    results: [{
+      command: "npm test",
+      status: 0,
+      signal: null,
+      error: null,
+      outcome: "passed",
+      started_at: "2026-05-01T00:00:00.000Z",
+      duration_ms: 1000,
+      stdout_excerpt: "",
+      stdout_truncated: false,
+      stdout_length: 0,
+      stderr_excerpt: "",
+      stderr_truncated: false,
+      stderr_length: 0,
+      failure: null,
+    }],
+    counts: {
+      total: 1,
+      passed: 1,
+      failed: 0,
+    },
+    total_duration_ms: 1000,
+    failure_reason: null,
+    verified_at: "2026-05-01T00:00:01.000Z",
+  });
+  assertValid("verification-result.schema.json", readJson(join(proposalDir, "verification-result.json")));
 
   acceptMemory({ proposalId: proposal.proposal_id, proposalsDir, memoryDir, capabilityPath: capPath });
   const listed = listMemory({ memoryDir });

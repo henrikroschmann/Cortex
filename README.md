@@ -2,11 +2,11 @@
 
 Repo-native AI engineering control plane that produces a standard `.cortex/` folder for any repository.
 
-Run it once against a repo and any compatible AI agent gains structured repo context. `cortex` does not embed an LLM runtime. It provides analyzer artifacts, graph impact utilities, capability-gated context packs, evidence-first proposal lifecycle artifacts, patch validation, evaluation harnesses, and human-approved memory preview commands.
+Run it once against a repo and any compatible AI agent gains structured repo context. `cortex` does not embed an LLM runtime. It provides analyzer artifacts, graph impact utilities, capability-gated context packs, evidence-first proposal lifecycle artifacts, patch validation, evaluation harnesses, human-approved memory preview commands, and tier budget metadata for constrained local inference workflows.
 
 ## Current Boundary
 
-Cortex v0.1.1 includes the preview runtime surface for package/API integrity, analyzer smoke mode, tighter capability decisions, proposal lifecycle directory output, patch validation, memory refresh, architecture facts v2, detector-backed compliance preview, feature planning preview, service blueprint preview, and a golden-task evaluation harness.
+Cortex v0.1.5 adds verification hardening to the existing preview runtime surface: bounded proposal verification execution, durable `verification-result.json` artifacts, generated `review-evidence.json` packets, richer proposal status summaries, and tighter MCP/session visibility into verification state.
 
 It is not yet a complete autonomous development runtime. Full tool invocation enforcement, patch generation/application, generated tool activation, signed review identity, PR merge gates, and production MCP server integration remain target architecture.
 
@@ -162,7 +162,7 @@ cortex eval run --suite .cortex/eval/suite --out .cortex/eval/results.json
 
 ## Example Workflow
 
-Use the task service example to run the full v0.1.1 preview workflow end to end:
+Use the task service example to run the full preview workflow end to end:
 
 - Example project: [examples/task-service](examples/task-service)
 - Playbook: [docs/playbooks/cortex-v0.1.1-preview.md](docs/playbooks/cortex-v0.1.1-preview.md)
@@ -197,7 +197,9 @@ npm test
 
 ## MCP Server
 
-Cortex provides a production-ready MCP (Model Context Protocol) server for deep integration with agents like Cline, Claude Desktop, and Roo Code.
+Cortex provides a preview MCP (Model Context Protocol) server for integration with agents like Claude Code, Cline, Claude Desktop, and Roo Code.
+
+The same MCP surface is suitable for Claude Code workflows. See [docs/claude-code-workflow.md](docs/claude-code-workflow.md) and [docs/05-mcp-integration.md](docs/05-mcp-integration.md).
 
 Start the server:
 
@@ -212,6 +214,12 @@ node src/mcp-server/index.js
 ```
 
 See [docs/05-mcp-integration.md](docs/05-mcp-integration.md) for configuration examples and tool details.
+
+For local-runtime and benchmark guidance, see:
+
+- [docs/research/local-llm-gateway-contract.md](docs/research/local-llm-gateway-contract.md)
+- [docs/roadmap/3090-first-baseline.md](docs/roadmap/3090-first-baseline.md)
+- [docs/review-evidence-packet.md](docs/review-evidence-packet.md)
 
 ## C# extractor publish modes
 

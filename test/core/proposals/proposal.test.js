@@ -136,6 +136,7 @@ test("proposal directory output writes reviewable lifecycle artifacts", () => {
     "verification.json",
     "approval.json",
     "memory-update.proposed.json",
+    "review-evidence.json",
   ]) {
     assert.equal(fs.existsSync(join(proposalDir, file)), true, `${file} should exist`);
   }
@@ -254,9 +255,14 @@ test("proposal verification requires scope approval and verification capability"
   });
 
   assert.equal(result.status, "pass");
+  assert.equal(result.counts.passed, 1);
+  assert.equal(result.results[0].outcome, "passed");
+  assert.equal(typeof result.results[0].duration_ms, "number");
   const status = getProposalStatus({ proposalsDir, proposalId: proposal.proposal_id });
   assert.equal(status.status, "verified");
   assert.equal(status.verification_status, "pass");
+  assert.equal(status.verification_summary.passCount, 1);
+  assert.ok(typeof status.review_summary.selectedTier === "string");
 });
 
 test("proposal verification blocks shell-denied and disallowed commands", () => {
@@ -316,4 +322,47 @@ test("proposal verification blocks shell-denied and disallowed commands", () => 
   });
   assert.equal(commandDenied.status, "blocked");
   assert.equal(commandDenied.blocked_reason.code, "command_outside_capability");
+});
+
+test("proposal verification writes reviewer evidence for failed checks", () => {
+  const { root, graphDir } = makeGraphDir();
+  const capPath = join(root, "cap.json");
+  const proposalsDir = join(root, ".cortex", "proposals");
+  writeCap(capPath, {
+    verification_required: ["node -e \"process.exit(2)\""],
+    constraints: { shell: "allow", allowed_commands: ["node -e \"process.exit(2)\""] },
+  });
+
+  const proposal = createProposalSkeleton({
+    task: "change a safely",
+    target: "symbol:a",
+    graphDir,
+    capabilityPath: capPath,
+    outDir: proposalsDir,
+  });
+
+  updateProposalApproval({
+    proposalsDir,
+    proposalId: proposal.proposal_id,
+    status: "scope_approved",
+    decision: "approved",
+    decidedBy: "human:reviewer",
+    memoryUpdateAllowed: false,
+  });
+
+  const result = runProposalVerification({
+    proposalsDir,
+    proposalId: proposal.proposal_id,
+    repoPath: root,
+    capabilityPath: capPath,
+  });
+
+  assert.equal(result.status, "fail");
+  assert.equal(result.failure_reason.code, "non_zero_exit");
+  assert.equal(result.results[0].failure.code, "non_zero_exit");
+
+  const reviewEvidence = JSON.parse(fs.readFileSync(join(proposalsDir, proposal.proposal_id, "review-evidence.json"), "utf8"));
+  assert.equal(reviewEvidence.verification.status, "fail");
+  assert.equal(reviewEvidence.verification.failCount, 1);
+  assert.equal(reviewEvidence.approval.status, "scope_approved");
 });

@@ -6,7 +6,7 @@
  * Usage:
  *   node tools/context-select/index.js --manifest .cortex/manifest.json --task "scaffold new NATS consumer"
  *
- * Outputs JSON: { tier, estimatedTokens, artifacts: [path, ...] }
+ * Outputs JSON: { tier, estimatedTokens, sizeBytes, budget, artifacts: [path, ...] }
  */
 
 import fsExtra from "fs-extra";
@@ -39,10 +39,13 @@ if (!tier) {
 const result = {
     tier: tierName,
     estimatedTokens: tier.estimatedTokens,
+    sizeBytes: tier.sizeBytes ?? 0,
+    budget: tier.budget ?? null,
     artifacts: tier.artifacts.map(key => ({
         key,
         path: manifest.artifacts[key]?.path,
         estimatedTokens: manifest.artifacts[key]?.estimatedTokens ?? 0,
+        sizeBytes: manifest.artifacts[key]?.sizeBytes ?? 0,
     })).filter(artifact => artifact.path),
 };
 

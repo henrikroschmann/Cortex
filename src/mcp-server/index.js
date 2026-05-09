@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { routeTask, listSkills, getSkillWithContext } from "./route-task.js";
-import { loadContext } from "./load-context.js";
+import { getContextBudget, loadContext } from "./load-context.js";
 import { registerSessionTools } from "./tools/session-tools.js";
 import { registerWorkflowTools } from "./tools/workflow-tools.js";
 import { registerMemoryTools } from "./tools/memory-tools.js";
@@ -23,7 +23,7 @@ const CLI_PATH = path.join(__dirname, "..", "..", "cli", "index.js");
 
 const server = new McpServer({
   name: "cortex",
-  version: "0.1.2",
+  version: "0.1.5",
 });
 
 const modeSchema = z.enum(TASK_MODES);
@@ -32,7 +32,7 @@ const modeSchema = z.enum(TASK_MODES);
 server.registerTool(
   "route_task",
   {
-    description: "Smart entry point. Checks freshness, auto-analyzes if needed, selects tier, and suggests a skill.",
+        description: "Smart entry point. Checks freshness, auto-analyzes if needed, selects tier, suggests a skill, and returns context budget metadata.",
     inputSchema: {
       task: z.string().describe("Natural-language task"),
       repoPath: z.string().optional().default(".").describe("Path to target repository"),
@@ -86,7 +86,7 @@ server.registerTool(
 server.registerTool(
   "load_context",
   {
-    description: "Reads artifact files for a selected tier. Enforces security and size constraints.",
+        description: "Reads artifact files for a selected tier. Enforces security and size constraints and returns budget metadata.",
     inputSchema: {
       repoPath: z.string().optional().default(".").describe("Path to target repository"),
       tier: z.string().describe("Context tier: tier-1-orient, tier-2-navigate, etc."),
@@ -100,7 +100,25 @@ server.registerTool(
   }
 );
 
-// 4. list_skills
+// 4. get_context_budget
+server.registerTool(
+  "get_context_budget",
+  {
+    description: "Returns machine-readable token/size/safety guidance for a selected context tier.",
+    inputSchema: {
+      repoPath: z.string().optional().default(".").describe("Path to target repository"),
+      tier: z.string().describe("Context tier: tier-1-orient, tier-2-navigate, etc."),
+    },
+  },
+  async ({ repoPath, tier }) => {
+    const result = await getContextBudget(tier, repoPath);
+    return {
+      content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
+    };
+  }
+);
+
+// 5. list_skills
 server.registerTool(
   "list_skills",
   {
@@ -117,7 +135,7 @@ server.registerTool(
   }
 );
 
-// 5. get_skill_with_context
+// 6. get_skill_with_context
 server.registerTool(
   "get_skill_with_context",
   {

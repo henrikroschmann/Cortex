@@ -6,7 +6,7 @@ Implemented for the current package surface; additional supply-chain hardening i
 
 ## Current Runtime Evidence
 
-- Package name and version are declared in `package.json`: `@henrikroschmann/cortex` v0.1.1.
+- Package name and version are declared in `package.json`: `@henrikroschmann/cortex` v0.1.5.
 - CLI binary is declared as `cortex -> cli/index.js`.
 - Package exports are declared for:
   - `.`

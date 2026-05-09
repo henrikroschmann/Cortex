@@ -44,27 +44,82 @@ function makeAnalyzedRepo() {
       "tier-1-orient": {
         description: "orient",
         estimatedTokens: 10,
+        sizeBytes: 15,
         artifacts: ["architecture"],
+        budget: {
+          tier: "tier-1-orient",
+          estimatedTokens: 10,
+          sizeBytes: 15,
+          localInferenceProfile: "safe",
+          safeOnLocalLlm: true,
+          recommendedDowngradeTier: null,
+          escalationGuidance: "Use for architecture overviews and orientation. No downgrade needed.",
+          warnings: [],
+        },
       },
       "tier-2-navigate": {
         description: "navigate",
         estimatedTokens: 15,
+        sizeBytes: 18,
         artifacts: ["architecture", "relations"],
+        budget: {
+          tier: "tier-2-navigate",
+          estimatedTokens: 15,
+          sizeBytes: 18,
+          localInferenceProfile: "safe",
+          safeOnLocalLlm: true,
+          recommendedDowngradeTier: "tier-1-orient",
+          escalationGuidance: "Prefer this tier for symbol lookup and relationship tracing before escalating to implementation or review bundles.",
+          warnings: [],
+        },
       },
       "tier-3-implement": {
         description: "implement",
         estimatedTokens: 15,
+        sizeBytes: 18,
         artifacts: ["architecture", "relations"],
+        budget: {
+          tier: "tier-3-implement",
+          estimatedTokens: 15,
+          sizeBytes: 18,
+          localInferenceProfile: "safe",
+          safeOnLocalLlm: true,
+          recommendedDowngradeTier: "tier-2-navigate",
+          escalationGuidance: "This is the default implementation tier for local-LLM workflows. Escalate only when review evidence requires RepoMix artifacts.",
+          warnings: [],
+        },
       },
       "tier-4-review": {
         description: "review",
         estimatedTokens: 15,
+        sizeBytes: 18,
         artifacts: ["architecture", "relations"],
+        budget: {
+          tier: "tier-4-review",
+          estimatedTokens: 15,
+          sizeBytes: 18,
+          localInferenceProfile: "caution",
+          safeOnLocalLlm: true,
+          recommendedDowngradeTier: "tier-3-implement",
+          escalationGuidance: "Review tier includes compressed RepoMix. Prefer plan/review tasks and sequential tool loops on constrained local inference.",
+          warnings: [],
+        },
       },
       "tier-5-full": {
         description: "full",
         estimatedTokens: 15,
+        sizeBytes: 18,
         artifacts: ["architecture", "relations"],
+        budget: {
+          tier: "tier-5-full",
+          estimatedTokens: 15,
+          sizeBytes: 18,
+          localInferenceProfile: "expensive",
+          safeOnLocalLlm: false,
+          recommendedDowngradeTier: "tier-4-review",
+          escalationGuidance: "Full tier should be used only for explicit cross-cutting or full-source investigations. Try tier-4-review first on a local LLM workflow.",
+          warnings: [],
+        },
       },
     },
     commit: "unknown",
@@ -105,6 +160,8 @@ test("skills CLI lists, routes, and returns skill context", { skip: !fs.existsSy
   assert.ok(route.tier);
   assert.ok(Array.isArray(route.artifacts));
   assert.equal(route.recommendedNextTool, "get_skill_with_context");
+  assert.equal(route.budget.localInferenceProfile, "safe");
+  assert.equal(route.sizeBytes, 18);
 
   const skillContext = await getSkillWithContext({
     skillName: "bug-investigation",
@@ -116,6 +173,7 @@ test("skills CLI lists, routes, and returns skill context", { skip: !fs.existsSy
   assert.match(skillContext.skill.content, /## Cortex Tool Workflow/);
   assert.equal(skillContext.taskEnvelope.suggestedSkill.id, "bug-investigation");
   assert.ok(Array.isArray(skillContext.selectedArtifacts));
+  assert.equal(skillContext.contextBudget.localInferenceProfile, "safe");
 });
 
 test("skills route auto-analyzes stale repositories without requiring repomix", { skip: !fs.existsSync("node_modules/commander") }, async () => {

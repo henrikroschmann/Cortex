@@ -20,7 +20,7 @@ async function buildTaskEnvelope({ task, repoPath = ".", mode = DEFAULT_TASK_MOD
     const repoState = await ensureAnalyzedRepo(repoPath, options);
     const classification = classifyTaskIntent(task);
     const tier = classification.tier;
-    const { tierData, artifacts } = getTierArtifacts(repoState.manifest, tier);
+    const { tierData, artifacts, budget } = getTierArtifacts(repoState.manifest, tier);
     const suggestedSkill = findBestSkill(task, options);
 
     return {
@@ -35,7 +35,11 @@ async function buildTaskEnvelope({ task, repoPath = ".", mode = DEFAULT_TASK_MOD
         requiredCapabilities: classification.requiredCapabilities,
         tier,
         estimatedTokens: tierData?.estimatedTokens ?? 0,
+        sizeBytes: tierData?.sizeBytes ?? budget?.sizeBytes ?? 0,
         artifacts,
+        budget,
+        budgetWarnings: budget?.warnings || [],
+        escalationGuidance: budget?.escalationGuidance || null,
         suggestedSkill,
         intentSummary: buildIntentSummary({ mode: selectedMode, task, tier, suggestedSkill }),
         recommendedNextTool: suggestedSkill ? "get_skill_with_context" : "list_skills",
@@ -60,9 +64,13 @@ async function routeTask(task, modeOrRepoPath, repoPathArg = ".", options = {}) 
             fresh: envelope.fresh,
             tier: envelope.tier,
             estimatedTokens: envelope.estimatedTokens,
+            sizeBytes: envelope.sizeBytes,
             suggestedSkill: envelope.suggestedSkill?.id ?? null,
             suggestedSkillDisplay: legacySuggestedSkillDisplay,
             artifacts: envelope.artifacts,
+            budget: envelope.budget,
+            budgetWarnings: envelope.budgetWarnings,
+            escalationGuidance: envelope.escalationGuidance,
         };
     }
 
@@ -123,6 +131,7 @@ async function getSkillWithContext({ skillName, task, repoPath = ".", mode = DEF
         effectiveTier,
         selectedArtifacts,
         context,
+        contextBudget: context?.budget || taskEnvelope.budget || null,
         modeInstructions: buildModeInstructions({
             mode: selectedMode,
             task,

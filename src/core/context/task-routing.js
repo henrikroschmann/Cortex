@@ -176,6 +176,7 @@ function getTierArtifacts(manifest, tier) {
     return {
         tierData,
         artifacts,
+        budget: tierData?.budget || null,
     };
 }
 

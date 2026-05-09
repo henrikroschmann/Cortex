@@ -1,6 +1,19 @@
 import { z } from "zod";
 import { FileSessionStore } from "../../core/session/file-store.js";
 
+function sessionReviewSummary(session) {
+  const verificationEvents = Array.isArray(session?.events)
+    ? session.events.filter(event => event.type === "verification")
+    : [];
+  const latestVerification = verificationEvents.at(-1) || null;
+  return {
+    eventCount: Array.isArray(session?.events) ? session.events.length : 0,
+    verificationCount: verificationEvents.length,
+    latestVerificationStatus: latestVerification?.verificationStatus || latestVerification?.result?.status || null,
+    latestReviewSummary: latestVerification?.reviewSummary || latestVerification?.result?.proposalStatus?.review_summary || null,
+  };
+}
+
 export function registerSessionTools(server, repoPath) {
   const store = new FileSessionStore(repoPath);
 
@@ -34,7 +47,10 @@ export function registerSessionTools(server, repoPath) {
         throw new Error(`Session ${sessionId} not found`);
       }
       return {
-        content: [{ type: "text", text: JSON.stringify(session, null, 2) }]
+        content: [{ type: "text", text: JSON.stringify({
+          ...session,
+          reviewSummary: sessionReviewSummary(session),
+        }, null, 2) }]
       };
     }
   );
@@ -68,7 +84,10 @@ export function registerSessionTools(server, repoPath) {
       // Resuming might involve updating status or timestamp
       const updated = await store.updateSession(sessionId, { status: "active" });
       return {
-        content: [{ type: "text", text: JSON.stringify(updated, null, 2) }]
+        content: [{ type: "text", text: JSON.stringify({
+          ...updated,
+          reviewSummary: sessionReviewSummary(updated),
+        }, null, 2) }]
       };
     }
   );

@@ -68,5 +68,8 @@ test("cortex analyze smoke test writes core artifacts and valid graph", { skip: 
   const manifest = readJson(join(out, "manifest.json"));
   assert.ok(manifest.contextTiers["tier-1-orient"]);
   assert.ok(manifest.contextTiers["tier-5-full"]);
+  assert.equal(typeof manifest.contextTiers["tier-1-orient"].sizeBytes, "number");
+  assert.equal(typeof manifest.contextTiers["tier-1-orient"].budget.estimatedTokens, "number");
+  assert.equal(typeof manifest.contextTiers["tier-5-full"].budget.safeOnLocalLlm, "boolean");
   assert.ok(manifest.artifacts.graphNodes.path.endsWith("graph/nodes.json"));
 });

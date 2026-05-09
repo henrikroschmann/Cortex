@@ -3,13 +3,19 @@ import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { createCapabilityAuthorizer, loadCapabilityToken } from "../capabilities/authorizer.js";
 import { buildContextPack } from "../context/pack.js";
+import { buildTierBudget } from "../context/budget-profile.js";
 import { readGraphDir } from "../graph/read-graph-dir.js";
 import { traceImpact } from "../../tools/trace-impact/index.js";
 
 const FINAL_APPROVAL_STATES = new Set(["approved", "rejected"]);
+const OUTPUT_EXCERPT_LIMIT = 400;
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, "utf8"));
+}
+
+function readJsonIfExists(path) {
+  return existsSync(path) ? readJson(path) : null;
 }
 
 function nodeFile(node) {
@@ -215,9 +221,145 @@ function loadProposalFiles(proposalsDir, proposalId) {
     dir,
     request: readJson(join(dir, "request.json")),
     approval: readJson(join(dir, "approval.json")),
-    verification: existsSync(join(dir, "verification.json")) ? readJson(join(dir, "verification.json")) : null,
+    contextPack: readJsonIfExists(join(dir, "context-pack.json")),
+    evidence: readJsonIfExists(join(dir, "evidence.json")),
+    verification: readJsonIfExists(join(dir, "verification.json")),
+    verificationResult: readJsonIfExists(join(dir, "verification-result.json")),
     memoryUpdate: readJson(join(dir, "memory-update.proposed.json")),
+    reviewEvidence: readJsonIfExists(join(dir, "review-evidence.json")),
   };
+}
+
+function truncateOutput(text, limit = OUTPUT_EXCERPT_LIMIT) {
+  const normalized = String(text || "");
+  if (normalized.length <= limit) {
+    return { excerpt: normalized, truncated: false, length: normalized.length };
+  }
+  return {
+    excerpt: `${normalized.slice(0, limit)}...(truncated)`,
+    truncated: true,
+    length: normalized.length,
+  };
+}
+
+function classifyFailureReason(result) {
+  if (result.error) {
+    return { code: "spawn_error", reason: result.error };
+  }
+  if (result.signal) {
+    return { code: "terminated_by_signal", reason: `command terminated by signal ${result.signal}` };
+  }
+  if (result.status === null) {
+    return { code: "unknown_failure", reason: "command did not return an exit status" };
+  }
+  if (result.status !== 0) {
+    return { code: "non_zero_exit", reason: `command exited with status ${result.status}` };
+  }
+  return null;
+}
+
+function loadTierBudgetForProposal(request, contextPack, dir) {
+  const selectedTier = contextPack?.tier || null;
+  const manifestPath = resolve(dir, "..", "..", "manifest.json");
+  const manifest = readJsonIfExists(manifestPath);
+  if (!manifest || !selectedTier || !manifest.contextTiers?.[selectedTier]) {
+    return selectedTier ? { tier: selectedTier } : null;
+  }
+  return buildTierBudget(manifest, selectedTier);
+}
+
+function summarizeVerificationForReview(verificationResult, verification) {
+  if (!verificationResult && !verification) {
+    return {
+      status: "not_run",
+      overall: "Verification has not been executed.",
+      checks: [],
+      passCount: 0,
+      failCount: 0,
+      blocked: false,
+    };
+  }
+
+  if (verificationResult?.status === "blocked") {
+    return {
+      status: "blocked",
+      overall: verificationResult.summary || "Verification is blocked.",
+      checks: Array.isArray(verificationResult.commands) ? verificationResult.commands : [],
+      passCount: 0,
+      failCount: 0,
+      blocked: true,
+      blockedReason: verificationResult.blocked_reason || null,
+    };
+  }
+
+  const checks = Array.isArray(verificationResult?.results)
+    ? verificationResult.results.map(item => ({
+      command: item.command,
+      status: item.outcome || (item.status === 0 ? "passed" : "failed"),
+      durationMs: item.duration_ms ?? null,
+      failure: item.failure || null,
+    }))
+    : Array.isArray(verification?.plan)
+      ? verification.plan.map(command => ({ command, status: verification?.status || "not_run" }))
+      : [];
+
+  const passCount = checks.filter(item => item.status === "passed").length;
+  const failCount = checks.filter(item => item.status !== "passed").length;
+  return {
+    status: verificationResult?.status || verification?.status || "not_run",
+    overall: verificationResult?.summary || "Verification has not been executed.",
+    checks,
+    passCount,
+    failCount,
+    blocked: false,
+  };
+}
+
+function buildReviewEvidencePacket(files) {
+  const request = files.request || {};
+  const evidenceFile = files.evidence || {};
+  const approval = files.approval || {};
+  const verification = summarizeVerificationForReview(files.verificationResult, files.verification);
+  const budget = loadTierBudgetForProposal(request, files.contextPack, files.dir);
+  const memoryEntries = Array.isArray(files.memoryUpdate?.entries) ? files.memoryUpdate.entries : [];
+  const fileScope = Array.from(new Set([
+    ...(Array.isArray(files.contextPack?.included?.files) ? files.contextPack.included.files : []),
+    ...memoryEntries.flatMap(entry => Array.isArray(entry.scope) ? entry.scope.filter(item => String(item).includes("/")) : []),
+  ])).sort();
+
+  return {
+    proposal_id: request.proposal_id || approval.proposal_id,
+    intent: request.task || "",
+    target: request.target || null,
+    fileScope,
+    selectedTier: files.contextPack?.tier || null,
+    budget,
+    verification,
+    riskSummary: evidenceFile.type === "policy_blocked"
+      ? "High-risk proposal blocked by capability or policy constraints."
+      : evidenceFile.type === "insufficient_evidence"
+        ? "High-risk proposal due to insufficient graph evidence."
+        : "Scoped proposal based on graph and trace-impact evidence.",
+    approval: {
+      status: approval.status || null,
+      decision: approval.decision || null,
+      decidedBy: approval.decided_by || null,
+      decidedAt: approval.decided_at || null,
+      notes: approval.notes || "",
+    },
+    memoryImpact: {
+      status: files.memoryUpdate?.status || null,
+      durable: files.memoryUpdate?.durable === true,
+      entryCount: memoryEntries.length,
+    },
+    generated_at: new Date().toISOString(),
+  };
+}
+
+function writeReviewEvidencePacket(files) {
+  const packet = buildReviewEvidencePacket(files);
+  writeJson(join(files.dir, "review-evidence.json"), packet);
+  return packet;
 }
 
 function transitionApproval({ approval, verification, status }) {
@@ -260,6 +402,7 @@ function updateProposalApproval({ proposalsDir = ".cortex/proposals", proposalId
   if ((approval.status === "approved" || approval.status === "rejected") && !approval.decided_at) approval.decided_at = now;
 
   writeJson(join(files.dir, "approval.json"), approval);
+  writeReviewEvidencePacket({ ...files, approval });
   return approval;
 }
 
@@ -275,13 +418,16 @@ function blockedVerificationResult({ proposalId, files, reason, code = "verifica
     verified_at: new Date().toISOString(),
   };
   writeJson(join(files.dir, "verification-result.json"), resultSummary);
-  if (files.verification) {
-    writeJson(join(files.dir, "verification.json"), { ...files.verification, status: "blocked" });
+  const verification = files.verification ? { ...files.verification, status: "blocked" } : null;
+  if (verification) {
+    writeJson(join(files.dir, "verification.json"), verification);
   }
+  writeReviewEvidencePacket({ ...files, verification, verificationResult: resultSummary });
   return resultSummary;
 }
 
 function runVerificationCommand(command, repoPath, timeoutMs = 120000) {
+  const startedAt = Date.now();
   const result = spawnSync(command, [], {
     cwd: resolve(repoPath),
     shell: true,
@@ -289,14 +435,26 @@ function runVerificationCommand(command, repoPath, timeoutMs = 120000) {
     timeout: timeoutMs,
     windowsHide: true,
   });
+  const durationMs = Date.now() - startedAt;
+  const stdout = truncateOutput(result.stdout || "");
+  const stderr = truncateOutput(result.stderr || "");
+  const failure = classifyFailureReason(result);
 
   return {
     command,
     status: result.status,
     signal: result.signal || null,
     error: result.error ? String(result.error.message) : null,
-    stdout: result.stdout || "",
-    stderr: result.stderr || "",
+    outcome: failure ? "failed" : "passed",
+    started_at: new Date(startedAt).toISOString(),
+    duration_ms: durationMs,
+    stdout_excerpt: stdout.excerpt,
+    stdout_truncated: stdout.truncated,
+    stdout_length: stdout.length,
+    stderr_excerpt: stderr.excerpt,
+    stderr_truncated: stderr.truncated,
+    stderr_length: stderr.length,
+    failure,
   };
 }
 
@@ -360,6 +518,7 @@ function runProposalVerification({ proposalsDir = ".cortex/proposals", proposalI
   const commandResults = verification.plan.map(command => runVerificationCommand(command, repoPath, timeoutMs));
   const failedCount = commandResults.filter(r => r.status !== 0 || (r.status === null && r.error)).length;
   const status = failedCount === 0 ? "pass" : "fail";
+  const completedAt = new Date().toISOString();
 
   const resultSummary = {
     proposal_id: proposalId,
@@ -370,14 +529,28 @@ function runProposalVerification({ proposalsDir = ".cortex/proposals", proposalI
       : `Verification failed for ${failedCount} of ${commandResults.length} command(s).`,
     commands: verification.plan,
     results: commandResults,
-    verified_at: new Date().toISOString(),
+    counts: {
+      total: commandResults.length,
+      passed: commandResults.length - failedCount,
+      failed: failedCount,
+    },
+    total_duration_ms: commandResults.reduce((sum, result) => sum + (result.duration_ms || 0), 0),
+    failure_reason: commandResults.find(result => result.failure)?.failure || null,
+    verified_at: completedAt,
   };
 
   writeJson(join(files.dir, "verification-result.json"), resultSummary);
-  writeJson(join(files.dir, "verification.json"), { ...verification, status });
+  const updatedVerification = { ...verification, status };
+  writeJson(join(files.dir, "verification.json"), updatedVerification);
   if (status === "pass") {
     writeJson(join(files.dir, "approval.json"), { ...approval, status: "verified" });
   }
+  writeReviewEvidencePacket({
+    ...files,
+    approval: status === "pass" ? { ...approval, status: "verified" } : approval,
+    verification: updatedVerification,
+    verificationResult: resultSummary,
+  });
 
   return resultSummary;
 }
@@ -389,7 +562,8 @@ function readProposal({ proposalsDir = ".cortex/proposals", proposalId } = {}) {
     request: files.request,
     approval: files.approval,
     verification: files.verification,
-    verification_result: existsSync(join(files.dir, "verification-result.json")) ? readJson(join(files.dir, "verification-result.json")) : null,
+    verification_result: files.verificationResult,
+    review_evidence: files.reviewEvidence,
     memory_update: files.memoryUpdate,
     proposal_dir: files.dir,
   };
@@ -397,6 +571,7 @@ function readProposal({ proposalsDir = ".cortex/proposals", proposalId } = {}) {
 
 function getProposalStatus({ proposalsDir = ".cortex/proposals", proposalId } = {}) {
   const files = loadProposalFiles(proposalsDir, proposalId);
+  const verificationSummary = summarizeVerificationForReview(files.verificationResult, files.verification);
   return {
     proposal_id: proposalId,
     status: files.approval.status,
@@ -407,6 +582,13 @@ function getProposalStatus({ proposalsDir = ".cortex/proposals", proposalId } = 
     reason: files.approval.reason || null,
     memory_update_allowed: files.approval.memory_update_allowed ?? false,
     verification_status: files.verification?.status || null,
+    verification_summary: verificationSummary,
+    review_summary: files.reviewEvidence ? {
+      selectedTier: files.reviewEvidence.selectedTier,
+      fileScope: files.reviewEvidence.fileScope,
+      budget: files.reviewEvidence.budget,
+      riskSummary: files.reviewEvidence.riskSummary,
+    } : null,
     proposal_dir: files.dir,
   };
 }
@@ -464,6 +646,7 @@ function writeProposalDirectory({ proposal, outDir, task, target, graphDir, capa
   });
   writeJson(join(proposalDir, "approval.json"), approval);
   writeJson(join(proposalDir, "memory-update.proposed.json"), memoryUpdate);
+  writeReviewEvidencePacket(loadProposalFiles(outDir, proposal.proposal_id));
 
   return proposalDir;
 }

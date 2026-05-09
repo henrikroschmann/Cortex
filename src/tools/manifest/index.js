@@ -2,6 +2,7 @@ import fsExtra from "fs-extra";
 const { statSync, ensureDirSync, writeJsonSync } = fsExtra;
 import { resolve, join, dirname } from "path";
 import { spawnSync } from "child_process";
+import { buildTierBudget } from "../../core/context/budget-profile.js";
 
 function getArg(name) {
     const idx = process.argv.indexOf(name);
@@ -68,6 +69,10 @@ function tierTokenTotal(tierKeys) {
     return tierKeys.reduce((sum, k) => sum + (artifacts[k]?.estimatedTokens ?? 0), 0);
 }
 
+function tierSizeTotal(tierKeys) {
+    return tierKeys.reduce((sum, k) => sum + (artifacts[k]?.sizeBytes ?? 0), 0);
+}
+
 const manifest = {
     commit,
     branch,
@@ -76,10 +81,14 @@ const manifest = {
     contextTiers: Object.fromEntries(
         Object.entries(contextTiers).map(([tier, keys]) => [
             tier,
-            { artifacts: keys, estimatedTokens: tierTokenTotal(keys) }
+            { artifacts: keys, estimatedTokens: tierTokenTotal(keys), sizeBytes: tierSizeTotal(keys) }
         ])
     ),
 };
+
+for (const tier of Object.keys(manifest.contextTiers)) {
+    manifest.contextTiers[tier].budget = buildTierBudget(manifest, tier);
+}
 
 ensureDirSync(dirname(out));
 writeJsonSync(out, manifest, { spaces: 2 });

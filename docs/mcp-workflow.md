@@ -1,6 +1,6 @@
 # Cortex MCP Workflow Guide
 
-This document outlines how an MCP-capable AI agent (like Cline, Roo Code, or Claude Desktop) interacts with Cortex via the MCP server to achieve the same goals as the CLI workflow, but autonomously and efficiently.
+This document outlines how an MCP-capable AI agent such as Claude Code, Cline, Roo Code, or Claude Desktop interacts with Cortex via the MCP server to achieve the same goals as the CLI workflow, but autonomously and efficiently.
 
 ## Core Philosophy
 
@@ -37,6 +37,7 @@ Instead of blindly searching for architecture files, the agent asks Cortex to ro
 }
 ```
 *Result: Cortex selects `tier-1-orient` and suggests the `architecture-review` skill.*
+The returned payload also includes budget metadata that the agent can use to decide whether a tier is safe for constrained local inference.
 
 **Step 2: Load Context**
 **Tool Call:**
@@ -49,6 +50,18 @@ Instead of blindly searching for architecture files, the agent asks Cortex to ro
 }
 ```
 *Result: The server returns the parsed contents of `repo_architecture.md`, `manifest.json`, and `repo_entrypoints.json`. The agent now understands the system without blowing out its context window.*
+
+**Optional Step: Check Context Budget**
+**Tool Call:**
+```json
+{
+  "method": "get_context_budget",
+  "params": {
+    "tier": "tier-4-review"
+  }
+}
+```
+*Result: Cortex returns token, size, downgrade, and escalation guidance for the selected tier.*
 
 ## 3. Find Feature Flags
 
@@ -137,3 +150,10 @@ Before finalizing, the agent can pause and request human sign-off via the MCP pr
   }
 }
 ```
+
+## 3090-First Notes
+
+- Prefer routed tiers over manual full-pack reads.
+- Treat `tier-4-review` as a deliberate review bundle, not the default implementation path.
+- Treat `tier-5-full` as explicit escalation only.
+- In local workflows, favor sequential tool execution and bounded context over large prompt bundles.

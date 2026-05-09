@@ -1,6 +1,6 @@
 # Implemented vs Target Architecture
 
-Runtime source of truth: package `@henrikroschmann/cortex` v0.1.1, `src/cli.mjs`, `src/index.mjs`, `src/core`, `src/tools`, and tests under `test/`.
+Runtime source of truth: package `@henrikroschmann/cortex` v0.1.5, `src/cli.mjs`, `src/index.mjs`, `src/core`, `src/tools`, and tests under `test/`.
 
 ## Implemented
 
@@ -21,6 +21,9 @@ Runtime source of truth: package `@henrikroschmann/cortex` v0.1.1, `src/cli.mjs`
 | Capability-gated context packs | `src/core/context-pack.js`, `cortex context`, `test/capability-context.test.js` |
 | Authorization audit log entries | `src/core/context-pack.js`, `docs/schema/authorization-audit-entry.schema.json` |
 | Skill listing/routing/get APIs and CLI | `src/core/task-orchestrator.js`, `src/skills`, `test/skills-routing.test.js` |
+| Preview MCP server and MCP smoke coverage | `src/mcp-server`, `test/mcp-smoke.test.js` |
+| Tier budget metadata and local-LLM guidance | `src/core/context/budget-profile.js`, `src/tools/manifest`, `src/mcp-server/load-context.js`, `test/mcp/load-context-budget.test.js` |
+| Proposal verification execution and reviewer evidence packets | `src/core/proposals/proposal.js`, `src/mcp-server/tools/proposal-tools.js`, `src/mcp-server/tools/workflow-tools.js`, `test/core/proposals/proposal.test.js` |
 | Runtime schema contract tests for preview artifacts | `test/schema-contracts.test.js` |
 
 ## Partially Implemented
@@ -29,10 +32,10 @@ Runtime source of truth: package `@henrikroschmann/cortex` v0.1.1, `src/cli.mjs`
 |---|---|
 | Capability-oriented control plane | Context read, proposal operation, verification, memory write, and patch validation checks exist. Universal tool, shell, MCP, generated tool, and patch apply enforcement is not implemented. |
 | Evidence-first proposals | `cortex propose` creates skeletons, evidence, assumptions, trace-impact, policy context, and proposal directories. It does not create or apply patches. |
-| Proposal lifecycle | Request, context, evidence, verification-plan, approval, and memory-update files are generated. Scope approval, verification execution, plan approval, rejection, and memory acceptance are lifecycle-gated. Review-system routing and merge gates are not implemented. |
+| Proposal lifecycle | Request, context, evidence, verification-plan, verification-result, review-evidence, approval, and memory-update files are generated. Scope approval, verification execution, plan approval, rejection, and memory acceptance are lifecycle-gated. Review-system routing and merge gates are not implemented. |
 | Human-approved memory | `memory accept/reject/list/invalidate/review` can persist JSONL records after lifecycle approval and passing verification. This is still a file-backed preview, not a hardened memory service. |
 | Scoped memory in context packs | Approved memory can be included when scoped and authorized. Invalidated and refreshed stale memory is excluded with warnings. There is no background scheduler or memory service. |
-| Policy and verification | Policy context, verification execution, verification results, and capability gates exist for context, proposal, verification, and memory write paths. There is no production policy engine enforcing every tool or patch operation. |
+| Policy and verification | Policy context, verification execution, normalized verification results, review evidence packets, and capability gates exist for context, proposal, verification, and memory write paths. There is no production policy engine enforcing every tool or patch operation. |
 | Multi-language analysis | C# and JS/TS paths exist. Extraction quality depends on language/tool support and repository shape. |
 | Architecture facts v2 | `.cortex/graph/facts.json` normalizes architectural claims. It is now consumed by graph/compliance/feature/blueprint previews, but extractor coverage is still expanding. |
 | Detector-backed compliance | `cortex compliance check` routes ADR/NFR detector IDs through the v2 detector registry. Markdown-only contracts still produce manual-review `unknown` results. |
@@ -56,7 +59,7 @@ Runtime source of truth: package `@henrikroschmann/cortex` v0.1.1, `src/cli.mjs`
 ## Known Gaps
 
 - `docs/Cortex Current Version Deep Analysis.md` is currently deleted in the working tree, so it could not be used as a source of truth.
-- Existing documentation contained stale v0.0.6 current-state claims; runtime version is v0.1.1.
+- Existing documentation contained stale v0.0.6 and v0.1.1 current-state claims; runtime version is v0.1.5.
 - Schemas cover both runtime-used preview artifacts and target-only concepts. See [../schema/README.md](../schema/README.md).
 - Playbooks are guidance and skill documentation, not proof that the runtime executes those workflows end to end.
 

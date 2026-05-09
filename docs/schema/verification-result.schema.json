@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cortex Proposal Verification Result",
+  "type": "object",
+  "required": [
+    "proposal_id",
+    "success",
+    "status",
+    "summary",
+    "commands",
+    "results",
+    "verified_at"
+  ],
+  "properties": {
+    "proposal_id": { "type": "string" },
+    "success": { "type": "boolean" },
+    "status": {
+      "type": "string",
+      "enum": ["pass", "fail", "blocked"]
+    },
+    "summary": { "type": "string" },
+    "commands": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "command",
+          "status",
+          "signal",
+          "error",
+          "outcome",
+          "started_at",
+          "duration_ms",
+          "stdout_excerpt",
+          "stdout_truncated",
+          "stdout_length",
+          "stderr_excerpt",
+          "stderr_truncated",
+          "stderr_length",
+          "failure"
+        ],
+        "properties": {
+          "command": { "type": "string" },
+          "status": { "type": ["number", "null"] },
+          "signal": { "type": ["string", "null"] },
+          "error": { "type": ["string", "null"] },
+          "outcome": { "type": "string", "enum": ["passed", "failed"] },
+          "started_at": { "type": "string" },
+          "duration_ms": { "type": "number" },
+          "stdout_excerpt": { "type": "string" },
+          "stdout_truncated": { "type": "boolean" },
+          "stdout_length": { "type": "number" },
+          "stderr_excerpt": { "type": "string" },
+          "stderr_truncated": { "type": "boolean" },
+          "stderr_length": { "type": "number" },
+          "failure": {
+            "type": ["object", "null"],
+            "properties": {
+              "code": { "type": "string" },
+              "reason": { "type": "string" }
+            },
+            "required": ["code", "reason"],
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "counts": {
+      "type": "object",
+      "properties": {
+        "total": { "type": "number" },
+        "passed": { "type": "number" },
+        "failed": { "type": "number" }
+      },
+      "required": ["total", "passed", "failed"],
+      "additionalProperties": false
+    },
+    "total_duration_ms": { "type": "number" },
+    "failure_reason": {
+      "type": ["object", "null"],
+      "properties": {
+        "code": { "type": "string" },
+        "reason": { "type": "string" }
+      },
+      "required": ["code", "reason"],
+      "additionalProperties": false
+    },
+    "blocked_reason": {
+      "type": ["object", "null"],
+      "properties": {
+        "code": { "type": "string" },
+        "reason": { "type": "string" }
+      },
+      "required": ["code", "reason"],
+      "additionalProperties": false
+    },
+    "verified_at": { "type": "string" }
+  },
+  "additionalProperties": false
+}

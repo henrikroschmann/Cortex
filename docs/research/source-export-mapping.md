@@ -24,7 +24,7 @@ The file `docs/Cortex Current Version Deep Analysis.md` is currently deleted in 
 
 Current replacement anchors:
 
-- [../current-state/runtime-boundary-v0.1.1.md](../current-state/runtime-boundary-v0.1.1.md)
+- [../current-state/runtime-boundary-v0.1.5.md](../current-state/runtime-boundary-v0.1.5.md)
 - [../current-state/implemented-vs-target.md](../current-state/implemented-vs-target.md)
 
 ## Capability Oriented Language.md

@@ -2,7 +2,7 @@
 
 Cortex is a repository intelligence generator evolving into a capability-oriented control plane for human-approved AI-assisted software engineering.
 
-As of `@henrikroschmann/cortex` v0.1.1, the runtime is a Node.js CLI and ESM package that generates `.cortex/` repository artifacts, builds a resource graph, traces impact, produces capability-gated context packs, creates evidence-first proposal skeletons, and provides preview human-approved memory commands.
+As of `@henrikroschmann/cortex` v0.1.5, the runtime is a Node.js CLI and ESM package that generates `.cortex/` repository artifacts, builds a resource graph, traces impact, produces capability-gated context packs, creates evidence-first proposal skeletons, executes bounded proposal verification plans, emits reviewer evidence packets, provides preview human-approved memory commands, and exposes preview MCP and context-budget metadata surfaces.
 
 It is not yet a complete autonomous agent runtime, production MCP server, generated tool lifecycle, or production-grade policy enforcement system.
 
@@ -22,10 +22,10 @@ Cortex documentation is organized by stability and maturity. Choose the right ti
 ## Current Runtime
 
 - Package: `@henrikroschmann/cortex`
-- Version: `0.1.1`
+- Version: `0.1.5`
 - Runtime target: Node.js `>=18.0.0`
 - CLI binary: `cortex`
-- Primary runtime boundary: [current-state/runtime-boundary-v0.1.1.md](current-state/runtime-boundary-v0.1.1.md)
+- Primary runtime boundary: [current-state/runtime-boundary-v0.1.5.md](current-state/runtime-boundary-v0.1.5.md)
 - Implemented vs target matrix: [current-state/implemented-vs-target.md](current-state/implemented-vs-target.md)
 
 ## Commands
@@ -39,6 +39,7 @@ Cortex documentation is organized by stability and maturity. Choose the right ti
 | `cortex context "<task>"` | Implemented | Build a capability-gated context pack from a graph and capability token. |
 | `cortex propose "<task>" --target <symbol>` | Partially implemented | Create an evidence-first proposal skeleton and optional proposal directory. |
 | `cortex skills list/route/get` | Implemented | Route tasks to bundled Cortex skills and selected context tiers. |
+| `cortex mcp` | Preview | Start the preview Cortex MCP server for agent integrations. |
 | `cortex memory accept/reject/list` | Partially implemented | Preview human-approved memory acceptance, rejection, listing, and scoped context inclusion. |
 
 ## Generated Artifacts
@@ -61,18 +62,23 @@ Cortex documentation is organized by stability and maturity. Choose the right ti
 - `graph/indexes.json`
 - `graph/manifest.json`
 
-`cortex context` writes context packs and authorization audit logs. `cortex propose --out-dir` writes proposal request, context, evidence, verification, approval, and proposed memory artifacts.
+`cortex context` writes context packs and authorization audit logs. `cortex propose --out-dir` writes proposal request, context, evidence, verification, approval, proposed memory, review evidence, and verification result artifacts.
 
 ## Documentation Map
 
 - [current-state](current-state/implemented-vs-target.md): runtime boundary, known gaps, package integrity notes.
+- [current-state/runtime-boundary-v0.1.5.md](current-state/runtime-boundary-v0.1.5.md): current runtime boundary for package `0.1.5`.
 - [architecture](architecture/system-overview.md): staged target architecture and current implementation mapping.
+- [claude-code-workflow.md](claude-code-workflow.md): first-class Claude Code operating loop for Cortex.
 - [decisions](decisions/ADR-0001-capability-oriented-agent-control-plane.md): ADRs with explicit implementation status.
 - [doctrine](doctrine/principles.md): stable product principles and non-goals.
 - [playbooks](playbooks/README.md): evidence-first workflows for humans and LLM-routed skills.
 - [prompts](prompts/extractor.prompt.md): structured prompt contracts for target role separation.
 - [schema](schema/README.md): runtime-used, target-only, draft, and historical schema labels.
 - [roadmap](roadmap/version-roadmap.md): staged implementation direction.
+- [research/local-llm-gateway-contract.md](research/local-llm-gateway-contract.md): operational contract for local reasoning backends.
+- [roadmap/3090-first-baseline.md](roadmap/3090-first-baseline.md): benchmark and acceptance baseline for a single-3090 workflow.
+- [review-evidence-packet.md](review-evidence-packet.md): reviewer-facing summary shape and runtime packet contract for Cortex-guided agent work.
 - [raw-sources](raw-sources/overview.md): provenance only, not canonical runtime documentation.
 
 ## Capabilities
@@ -91,7 +97,7 @@ Runtime-routable skill versions live under [../src/skills](../src/skills).
 
 - MCP server integration is not a production runtime surface.
 - Proposal generation produces skeletons and lifecycle files, not patches.
-- Verification plans are recorded but not executed by an end-to-end verifier.
+- Verification execution is preview-only and bounded by explicit command allowlists rather than a full sandboxed runtime.
 - Memory is file-backed preview behavior gated by edited approval artifacts, not a hardened memory service.
 - Tool generation is target architecture.
 - Capability enforcement is meaningful for context and proposal operations, but not universal.

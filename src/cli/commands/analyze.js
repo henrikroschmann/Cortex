@@ -47,8 +47,10 @@ export function registerAnalyzeCommands(program) {
             task: options.tier,
             selectedTier: tier,
             estimatedTokens: totalTokens,
+            sizeBytes: tierData?.sizeBytes ?? artifacts.reduce((sum, a) => sum + (a.sizeBytes ?? 0), 0),
             artifacts,
             tierDefinition: tierData,
+            budget: tierData?.budget ?? null,
           };
 
           const format = options.format || "both";
@@ -72,7 +74,11 @@ export function registerAnalyzeCommands(program) {
           process.stdout.write(`Task: ${options.tier}\n`);
           process.stdout.write(`Selected Tier: ${tier}\n`);
           process.stdout.write(`Estimated Tokens: ${totalTokens.toLocaleString()}\n`);
+          process.stdout.write(`Estimated Size: ${(result.sizeBytes || 0).toLocaleString()} bytes\n`);
           process.stdout.write(`Artifacts: ${artifacts.length}\n`);
+          if (result.budget?.localInferenceProfile) {
+            process.stdout.write(`Local Profile: ${result.budget.localInferenceProfile}\n`);
+          }
           for (const artifact of artifacts) {
             process.stdout.write(`  - ${artifact.key}: ${artifact.estimatedTokens.toLocaleString()} tokens\n`);
           }

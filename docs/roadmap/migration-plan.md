@@ -11,7 +11,7 @@ The current runtime includes analyzer artifacts, graph/trace-impact, capability-
 Historical v0.0.3 and v0.0.6 documents may remain if clearly labeled historical. Current guidance should point to:
 
 ```txt
-docs/current-state/runtime-boundary-v0.1.1.md
+docs/current-state/runtime-boundary-v0.1.5.md
 docs/current-state/implemented-vs-target.md
 ```
 

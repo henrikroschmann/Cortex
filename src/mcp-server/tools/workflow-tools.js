@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { FileSessionStore } from "../../core/session/file-store.js";
 import { buildTaskEnvelope } from "../../core/task-orchestrator.js";
+import { getProposalStatus, runProposalVerification } from "../../core/proposal.js";
+import path from "node:path";
 
 export function registerWorkflowTools(server, repoPath) {
   const store = new FileSessionStore(repoPath);
@@ -29,9 +31,15 @@ export function registerWorkflowTools(server, repoPath) {
         tier: envelope.tier,
         suggestedSkill: envelope.suggestedSkill,
         relevantFiles: envelope.artifacts.map(a => a.path),
-        // Placeholder for policy/verification hints if core supports it
+        budget: envelope.budget || null,
+        budgetWarnings: envelope.budgetWarnings || [],
+        escalationGuidance: envelope.escalationGuidance || null,
         constraints: [],
-        verificationHints: []
+        verificationHints: [
+          envelope.tier === "tier-4-review"
+            ? "Prefer review and verification loops before escalating further."
+            : "Stay on the routed tier unless verification evidence requires broader review context.",
+        ],
       };
 
       await store.addEvent(sessionId, {
@@ -76,21 +84,40 @@ export function registerWorkflowTools(server, repoPath) {
       inputSchema: {
         sessionId: z.string().describe("The session ID"),
         proposalId: z.string().describe("The ID of the proposal to verify"),
-        diffPath: z.string().describe("Path to the diff/patch file")
+        diffPath: z.string().optional().describe("Optional path to the diff/patch file"),
+        proposalsDir: z.string().optional().default(".cortex/proposals").describe("Proposal directory root"),
+        repoPath: z.string().optional().describe("Path to target repository"),
+        timeoutMs: z.number().optional().default(120000).describe("Command timeout in milliseconds"),
+        capabilityPath: z.string().optional().describe("Path to capability token JSON file"),
+        actor: z.string().optional().describe("Actor ID (defaults to token actor)")
       },
     },
-    async ({ sessionId, proposalId, diffPath }) => {
-      // Logic would normally call validatePatch or similar
+    async ({ sessionId, proposalId, diffPath, proposalsDir, repoPath: requestedRepoPath, timeoutMs, capabilityPath, actor }) => {
+      const resolvedRepo = path.resolve(requestedRepoPath || repoPath);
+      const resolvedProposalsDir = path.resolve(resolvedRepo, proposalsDir);
+      const verificationResult = runProposalVerification({
+        proposalsDir: resolvedProposalsDir,
+        proposalId,
+        repoPath: resolvedRepo,
+        timeoutMs,
+        capabilityPath: capabilityPath ? path.resolve(resolvedRepo, capabilityPath) : undefined,
+        actor,
+      });
+      const proposalStatus = getProposalStatus({ proposalsDir: resolvedProposalsDir, proposalId });
       const result = {
-        status: "passed",
-        findings: []
+        proposalId,
+        status: verificationResult.status,
+        verification: verificationResult,
+        proposalStatus,
       };
 
       await store.addEvent(sessionId, {
         type: "verification",
         proposalId,
         diffPath,
-        result
+        result,
+        verificationStatus: verificationResult.status,
+        reviewSummary: proposalStatus.review_summary || null,
       });
 
       return {
