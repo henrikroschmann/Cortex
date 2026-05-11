@@ -101,23 +101,24 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
   try {
     const repomixConfig = join(ROOT_DIR, "repomix.config.json");
     const artifactPaths = {
-      manifest: join(out, "manifest.json"),
-      repomixFull: join(out, "repo-full.xml"),
-      repomixCompressed: join(out, "repo-compressed.xml"),
-      csharpAst: join(out, "repo_signatures_csharp.json"),
-      tsAst: join(out, "repo_signatures_ts.json"),
-      mergedAst: join(out, "repo_signatures_all.json"),
-      facts: join(out, "repo_facts.json"),
-      entrypoints: join(out, "repo_entrypoints.json"),
-      relations: join(out, "repo_relations.json"),
-      semanticIndex: join(out, "repo_index.json"),
-      architecture: join(out, "repo_architecture.md"),
-      graphNodes: join(out, "graph", "nodes.json"),
-      graphEdges: join(out, "graph", "edges.json"),
-      graphIndexes: join(out, "graph", "indexes.json"),
-      graphFacts: join(out, "graph", "facts.json"),
-      graphManifest: join(out, "graph", "manifest.json"),
-    };
+     manifest: join(out, "manifest.json"),
+     repomixFull: join(out, "repo-full.xml"),
+     repomixCompressed: join(out, "repo-compressed.xml"),
+     csharpAst: join(out, "repo_signatures_csharp.json"),
+     tsAst: join(out, "repo_signatures_ts.json"),
+     pythonAst: join(out, "repo_signatures_python.json"),
+     mergedAst: join(out, "repo_signatures_all.json"),
+     facts: join(out, "repo_facts.json"),
+     entrypoints: join(out, "repo_entrypoints.json"),
+     relations: join(out, "repo_relations.json"),
+     semanticIndex: join(out, "repo_index.json"),
+     architecture: join(out, "repo_architecture.md"),
+     graphNodes: join(out, "graph", "nodes.json"),
+     graphEdges: join(out, "graph", "edges.json"),
+     graphIndexes: join(out, "graph", "indexes.json"),
+     graphFacts: join(out, "graph", "facts.json"),
+     graphManifest: join(out, "graph", "manifest.json"),
+   };
     const resume = !hasFile(artifactPaths.manifest)
       && Object.values(artifactPaths).some(filePath => filePath !== artifactPaths.manifest && hasFile(filePath));
 
