@@ -132,8 +132,9 @@ def get_string_value(node: ast.expr | None) -> str | None:
         return None
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
-    # Fallback for older Python versions
-    if isinstance(node, ast.Str):  # type: ignore
+    # Fallback for older Python versions where string literals use ast.Str.
+    ast_str = getattr(ast, "Str", None)
+    if ast_str is not None and isinstance(node, ast_str):
         return node.s
     return None
 
