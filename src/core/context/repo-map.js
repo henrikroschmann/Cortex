@@ -12,6 +12,8 @@ function listKnownFiles({ signatures, facts, semanticIndex }) {
   return [...new Set([
     ...Object.keys(signatures?.typescript || {}),
     ...Object.keys(signatures?.csharp || {}),
+    ...Object.keys(signatures?.python || {}),
+    ...Object.keys(signatures?.cpp || {}),
     ...Object.keys(facts?.byFile || {}),
     ...Object.keys(semanticIndex || {}),
   ].map(normalizePath).filter(Boolean))];
@@ -41,6 +43,24 @@ function collectSymbolEntries(signatures = {}) {
       for (const method of entry.methods || []) {
         symbols.push({ file: normalizePath(file), name: method.name, kind: "method", language: "csharp" });
       }
+    }
+  }
+
+  for (const [file, pythonSig] of Object.entries(signatures.python || {})) {
+    for (const entry of pythonSig.functions || []) {
+      symbols.push({ file: normalizePath(file), name: entry.name, kind: entry.is_method ? "method" : "function", language: "python" });
+    }
+    for (const entry of pythonSig.classes || []) {
+      symbols.push({ file: normalizePath(file), name: entry.name, kind: "class", language: "python" });
+    }
+  }
+
+  for (const [file, cppSig] of Object.entries(signatures.cpp || {})) {
+    for (const entry of cppSig.functions || []) {
+      symbols.push({ file: normalizePath(file), name: entry.name, kind: entry.is_method ? "method" : "function", language: "cpp" });
+    }
+    for (const entry of cppSig.classes || []) {
+      symbols.push({ file: normalizePath(file), name: entry.name, kind: "class", language: "cpp" });
     }
   }
 

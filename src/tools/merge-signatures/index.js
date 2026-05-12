@@ -9,15 +9,21 @@ function getArg(name) {
 
 const csharpPath = resolve(getArg("--csharp"));
 const tsPath = resolve(getArg("--ts"));
+const pythonPath = resolve(getArg("--python"));
+const cppPath = resolve(getArg("--cpp"));
 const out = resolve(getArg("--out"));
 
 const csharp = existsSync(csharpPath) ? readJsonSync(csharpPath) : {};
 const ts = existsSync(tsPath) ? readJsonSync(tsPath) : {};
+const python = existsSync(pythonPath) ? readJsonSync(pythonPath) : {};
+const cpp = existsSync(cppPath) ? readJsonSync(cppPath) : {};
 
 const merged = {
     generatedAtUtc: new Date().toISOString(),
     csharp,
-    typescript: ts
+    typescript: ts,
+    python,
+    cpp,
 };
 
 ensureDirSync(dirname(out));

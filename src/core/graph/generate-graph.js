@@ -19,7 +19,14 @@ import {
 } from "./identity.js";
 
 function isRepoSourceFile(file) {
-  return /\.(cs|js|jsx|ts|tsx|sql)$/i.test(String(file || ""));
+  return /\.(cs|js|jsx|ts|tsx|sql|py|cpp|cc|cxx|h|hpp|hh|hxx)$/i.test(String(file || ""));
+}
+
+function languageForFile(file) {
+  if (/\.cs$/i.test(file)) return "csharp";
+  if (/\.py$/i.test(file)) return "python";
+  if (/\.(cpp|cc|cxx|h|hpp|hh|hxx)$/i.test(file)) return "cpp";
+  return "typescript";
 }
 
 function memberName(signature) {
@@ -136,6 +143,8 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
   const files = new Set([
     ...Object.keys(signatures.typescript || {}).filter(isRepoSourceFile),
     ...Object.keys(signatures.csharp || {}).filter(isRepoSourceFile),
+    ...Object.keys(signatures.python || {}).filter(isRepoSourceFile),
+    ...Object.keys(signatures.cpp || {}).filter(isRepoSourceFile),
     ...Object.keys(factsByFile).filter(isRepoSourceFile),
   ]);
 
@@ -172,7 +181,7 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
     addUnique(nodes, {
       id: fileNodeId(file),
       type: NodeTypes.FILE,
-      language: file.endsWith(".cs") ? "csharp" : "typescript",
+      language: languageForFile(file),
       name: file,
       file,
       version: repoCommit,
@@ -233,6 +242,70 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
         { crossBoundary: true }
       ));
     }
+  }
+
+  for (const [file, pySig] of Object.entries(signatures.python || {}).sort(([a], [b]) => a.localeCompare(b))) {
+    const fileId = fileNodeId(file);
+    const semantic = semanticRoleForFacts(factsByFile[file] || []);
+    const addSymbol = (name, kind, attributes = {}) => {
+      const nodeId = tsSymbolId(file, `${kind}:${name}`);
+      addUnique(nodes, {
+        id: nodeId,
+        type: NodeTypes.SYMBOL,
+        symbolKind: kind,
+        language: "python",
+        name,
+        container: fileId,
+        file,
+        version: repoCommit,
+        location: { file },
+        hashes: { signature: hash(`${file}:${kind}:${name}`), body: hash(`${file}:${kind}:${name}`) },
+        attributes,
+        semantic,
+      });
+      addUnique(edges, makeEdge(
+        `edge:contains:${fileId}:${nodeId}`,
+        EdgeTypes.CONTAINS,
+        fileId,
+        nodeId,
+        evidence("ast", file, "Symbol belongs to file from Python extractor.", 1)
+      ));
+    };
+
+    for (const fn of pySig.functions || []) addSymbol(fn.name, fn.is_method ? "method" : "function", fn);
+    for (const classDecl of pySig.classes || []) addSymbol(classDecl.name, "class", classDecl);
+  }
+
+  for (const [file, cppSig] of Object.entries(signatures.cpp || {}).sort(([a], [b]) => a.localeCompare(b))) {
+    const fileId = fileNodeId(file);
+    const semantic = semanticRoleForFacts(factsByFile[file] || []);
+    const addSymbol = (name, kind, attributes = {}) => {
+      const nodeId = tsSymbolId(file, `${kind}:${name}`);
+      addUnique(nodes, {
+        id: nodeId,
+        type: NodeTypes.SYMBOL,
+        symbolKind: kind,
+        language: "cpp",
+        name,
+        container: fileId,
+        file,
+        version: repoCommit,
+        location: { file },
+        hashes: { signature: hash(`${file}:${kind}:${name}`), body: hash(`${file}:${kind}:${name}`) },
+        attributes,
+        semantic,
+      });
+      addUnique(edges, makeEdge(
+        `edge:contains:${fileId}:${nodeId}`,
+        EdgeTypes.CONTAINS,
+        fileId,
+        nodeId,
+        evidence("ast", file, "Symbol belongs to file from C++ extractor.", 1)
+      ));
+    };
+
+    for (const fn of cppSig.functions || []) addSymbol(fn.name, fn.is_method ? "method" : "function", fn);
+    for (const classDecl of cppSig.classes || []) addSymbol(classDecl.name, "class", classDecl);
   }
 
   for (const fact of normalizedArchitectureFacts.facts || []) {

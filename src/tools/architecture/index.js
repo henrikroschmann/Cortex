@@ -80,6 +80,8 @@ ${bulletList([...new Set(externalLines)].slice(0, 6))}
 
 - C# files with extracted signatures: ${Object.keys(signatures.csharp || {}).length}
 - JS/TS/React files with extracted signatures: ${Object.keys(signatures.typescript || {}).length}
+- Python files with extracted signatures: ${Object.keys(signatures.python || {}).length}
+- C++ files with extracted signatures: ${Object.keys(signatures.cpp || {}).length}
 - Files with semantic tags: ${Object.keys(index).length}
 
 # Confidence And Gaps

@@ -1,6 +1,6 @@
 import fsExtra from "fs-extra";
 const { existsSync, readJsonSync, ensureDirSync, writeJsonSync } = fsExtra;
-import { resolve, basename, dirname } from "path";
+import { resolve, basename, dirname } from "node:path";
 import { csharpMemberId, csharpTypeId, tsSymbolId } from "../../core/graph/identity.js";
 
 function getArg(name) {
@@ -239,6 +239,164 @@ for (const [file, csharpSig] of Object.entries(signatures.csharp || {})) {
                 line: item.line,
                 typed: true,
             });
+        });
+    });
+}
+
+for (const [file, pySig] of Object.entries(signatures.python || {})) {
+    const imports = pySig.imports || [];
+    const functions = pySig.functions || [];
+    const classes = pySig.classes || [];
+    const routes = pySig.routes || [];
+    const events = pySig.events || {};
+    const config = pySig.config || {};
+    const detections = pySig.detections || {};
+
+    if (detections.cli_entrypoint || detections.likely_main) {
+        addFact(result, file, "entrypoint", basename(file), 0.88, "python-entrypoint", "Python entrypoint patterns detected.");
+    }
+
+    if (detections.flask_app || detections.fastapi_app || detections.django_view) {
+        addFact(result, file, "route-handler", basename(file), 0.84, "python-framework", "Python web framework patterns detected.");
+    }
+
+    routes.forEach(route => {
+        addFact(result, file, "api-endpoint", `${route.method || "ANY"} ${route.path}`, 0.9, "python-route", "Framework route declaration detected.", {
+            route,
+            line: route.line,
+            typed: true,
+            language: "python",
+        });
+    });
+
+    functions.forEach(fn => {
+        if (hasNameMatch(fn.name, ["service"])) {
+            addFact(result, file, "service", fn.name, 0.76, "python-function-name", "Function name indicates service behavior.");
+        }
+        if (hasNameMatch(fn.name, ["handler", "middleware"])) {
+            addFact(result, file, "request-handler", fn.name, 0.72, "python-function-name", "Function name indicates handler behavior.");
+        }
+    });
+
+    classes.forEach(classDecl => {
+        if (hasNameMatch(classDecl.name, ["service"])) {
+            addFact(result, file, "service", classDecl.name, 0.82, "python-class-name", "Class name indicates service behavior.");
+        }
+        if (hasNameMatch(classDecl.name, ["repository", "store", "query"])) {
+            addFact(result, file, "data-access", classDecl.name, 0.84, "python-class-name", "Class name indicates data access behavior.");
+        }
+    });
+
+    imports
+        .filter(entry => entry.source && !entry.source.startsWith("."))
+        .slice(0, 8)
+        .forEach(entry => {
+            addFact(result, file, "external-integration", entry.source, 0.55, "python-import", "External Python package import detected.");
+        });
+
+    (events.publishes || []).forEach(item => {
+        addFact(result, file, "event-publisher", item.name, 0.78, "python-event-publish", "Publish-like Python invocation detected.", {
+            event: item,
+            line: item.line,
+            typed: true,
+            language: "python",
+        });
+    });
+
+    (events.subscribes || []).forEach(item => {
+        addFact(result, file, "event-subscriber", item.name, 0.78, "python-event-subscribe", "Subscribe-like Python invocation detected.", {
+            event: item,
+            line: item.line,
+            typed: true,
+            language: "python",
+        });
+    });
+
+    (config.config_keys || []).forEach(item => {
+        addFact(result, file, "config-key", item.key, 0.82, "python-config", "Python configuration key access detected.", {
+            config: item,
+            line: item.line,
+            typed: true,
+        });
+    });
+
+    (config.feature_flags || []).forEach(item => {
+        addFact(result, file, "feature-flag", item.key, 0.76, "python-feature-flag", "Python feature-flag-style key access detected.", {
+            featureFlag: item,
+            line: item.line,
+            typed: true,
+        });
+    });
+}
+
+for (const [file, cppSig] of Object.entries(signatures.cpp || {})) {
+    const imports = cppSig.imports || [];
+    const functions = cppSig.functions || [];
+    const classes = cppSig.classes || [];
+    const events = cppSig.events || {};
+    const config = cppSig.config || {};
+    const detections = cppSig.detections || {};
+
+    if (detections.cli_entrypoint || detections.likely_main) {
+        addFact(result, file, "entrypoint", basename(file), 0.87, "cpp-entrypoint", "C++ main entrypoint detected.");
+    }
+
+    functions.forEach(fn => {
+        if (hasNameMatch(fn.name, ["service"])) {
+            addFact(result, file, "service", fn.name, 0.74, "cpp-function-name", "Function name indicates service behavior.");
+        }
+        if (hasNameMatch(fn.name, ["handler", "middleware"])) {
+            addFact(result, file, "request-handler", fn.name, 0.7, "cpp-function-name", "Function name indicates handler behavior.");
+        }
+    });
+
+    classes.forEach(classDecl => {
+        if (hasNameMatch(classDecl.name, ["service"])) {
+            addFact(result, file, "service", classDecl.name, 0.8, "cpp-class-name", "Class name indicates service behavior.");
+        }
+        if (hasNameMatch(classDecl.name, ["repository", "store", "query"])) {
+            addFact(result, file, "data-access", classDecl.name, 0.82, "cpp-class-name", "Class name indicates data access behavior.");
+        }
+    });
+
+    imports
+        .filter(entry => entry.source)
+        .slice(0, 8)
+        .forEach(entry => {
+            addFact(result, file, "external-integration", entry.source, 0.52, "cpp-include", "C++ include dependency detected.");
+        });
+
+    (events.publishes || []).forEach(item => {
+        addFact(result, file, "event-publisher", item.name, 0.74, "cpp-event-publish", "Publish-like C++ invocation detected.", {
+            event: item,
+            line: item.line,
+            typed: true,
+            language: "cpp",
+        });
+    });
+
+    (events.subscribes || []).forEach(item => {
+        addFact(result, file, "event-subscriber", item.name, 0.74, "cpp-event-subscribe", "Subscribe-like C++ invocation detected.", {
+            event: item,
+            line: item.line,
+            typed: true,
+            language: "cpp",
+        });
+    });
+
+    (config.config_keys || []).forEach(item => {
+        addFact(result, file, "config-key", item.key, 0.8, "cpp-config", "C++ configuration key access detected.", {
+            config: item,
+            line: item.line,
+            typed: true,
+        });
+    });
+
+    (config.feature_flags || []).forEach(item => {
+        addFact(result, file, "feature-flag", item.key, 0.74, "cpp-feature-flag", "C++ feature-flag-style key access detected.", {
+            featureFlag: item,
+            line: item.line,
+            typed: true,
         });
     });
 }

@@ -1,6 +1,6 @@
 import fsExtra from "fs-extra";
 const { existsSync, readJsonSync, ensureDirSync, writeJsonSync } = fsExtra;
-import { dirname, join, resolve, relative } from "path";
+import { dirname, join, resolve, relative } from "node:path";
 
 function getArg(name) {
     const idx = process.argv.indexOf(name);
@@ -28,10 +28,17 @@ function resolveImport(repo, fromFile, source) {
         `${candidate}.jsx`,
         `${candidate}.ts`,
         `${candidate}.tsx`,
+        `${candidate}.py`,
+        `${candidate}.cpp`,
+        `${candidate}.cc`,
+        `${candidate}.cxx`,
+        `${candidate}.h`,
+        `${candidate}.hpp`,
         join(candidate, "index.js"),
         join(candidate, "index.jsx"),
         join(candidate, "index.ts"),
         join(candidate, "index.tsx"),
+        join(candidate, "__init__.py"),
     ];
 
     const resolved = candidates.find(item => existsSync(item));
@@ -126,6 +133,50 @@ for (const [file, tsSig] of Object.entries(signatures.typescript || {})) {
                 },
             });
         }
+    }
+}
+
+for (const [file, pySig] of Object.entries(signatures.python || {})) {
+    for (const entry of pySig.imports || []) {
+        const source = entry.source || "";
+        const target = resolveImport(repo, file, source);
+        const isInternal = source.startsWith(".");
+        const relation = {
+            from: file,
+            to: target,
+            type: isInternal ? "imports-internal" : "imports-external",
+            confidence: isInternal ? 0.9 : 0.72,
+            provenance: {
+                file,
+                symbol: entry.local || null,
+                reason: `Python import source "${source}" detected in language extractor.`,
+                detector: "python-import-graph",
+                confidence: isInternal ? 0.9 : 0.72,
+            },
+        };
+        relations.push(relation);
+        indexRelation(relation);
+    }
+}
+
+for (const [file, cppSig] of Object.entries(signatures.cpp || {})) {
+    for (const entry of cppSig.imports || []) {
+        const source = entry.source || "";
+        const relation = {
+            from: file,
+            to: source,
+            type: "imports-external",
+            confidence: entry.kind === "local" ? 0.68 : 0.6,
+            provenance: {
+                file,
+                symbol: null,
+                reason: `C++ include "${source}" detected in language extractor.`,
+                detector: "cpp-include-graph",
+                confidence: entry.kind === "local" ? 0.68 : 0.6,
+            },
+        };
+        relations.push(relation);
+        indexRelation(relation);
     }
 }
 

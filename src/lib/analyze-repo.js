@@ -3,14 +3,15 @@
 import { execa } from "execa";
 import fsExtra from "fs-extra";
 const { existsSync, mkdtemp, ensureDir, readJson, writeJson } = fsExtra;
-import { tmpdir } from "os";
-import { join, resolve, dirname } from "path";
+import { tmpdir } from "node:os";
+import { join, resolve, dirname } from "node:path";
+import { spawnSync } from "node:child_process";
 import simpleGit from "simple-git";
 import { normalizeArchitectureFacts } from "../core/architecture-facts.js";
 import { resolveCsharpTool, getRuntimeIdentifier } from "../core/csharp-analyzer-runtime.js";
 import { generateGraph } from "../core/graph/generate-graph.js";
 
-import { fileURLToPath } from "url";
+import { fileURLToPath } from "node:url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, "..");
 
@@ -42,7 +43,7 @@ async function resolveRepoPath(repoPath) {
       // Skip depth flag for file:// URLs since they're local and already small
       const cloneOptions = isFileUrl ? [] : ["--depth", "1"];
       await simpleGit().clone(repoPath, tmpDir, cloneOptions);
-    } catch (cloneError) {
+    } catch {
       // If clone fails, try without depth limit
       try {
         await simpleGit().clone(repoPath, tmpDir);
@@ -76,6 +77,35 @@ function hasFile(filePath) {
   return existsSync(filePath);
 }
 
+function commandExists(command, args = ["--version"]) {
+  try {
+    const result = spawnSync(command, args, { stdio: "ignore" });
+    return result.status === 0;
+  } catch {
+    return false;
+  }
+}
+
+function resolvePythonRuntime() {
+  const candidates = process.platform === "win32"
+    ? [
+        { command: "py", args: ["-3"] },
+        { command: "python", args: [] },
+      ]
+    : [
+        { command: "python3", args: [] },
+        { command: "python", args: [] },
+      ];
+
+  for (const candidate of candidates) {
+    if (commandExists(candidate.command)) {
+      return candidate;
+    }
+  }
+
+  return null;
+}
+
 async function runGeneratedStep(name, outputPath, runner, options = {}) {
   const log = options.log || (() => { });
   const resume = options.resume === true;
@@ -86,6 +116,97 @@ async function runGeneratedStep(name, outputPath, runner, options = {}) {
   }
 
   await runStep(name, runner, log);
+}
+
+async function runLanguageAstSteps({
+  resolvedRepo,
+  artifactPaths,
+  run,
+  log,
+  resume,
+  hasCsharp,
+  hasScript,
+  hasPython,
+  hasCpp,
+  pythonRuntime,
+}) {
+  const astTasks = [];
+
+  if (hasCsharp) {
+    astTasks.push(
+      runGeneratedStep("C# AST", artifactPaths.csharpAst, async () => {
+        const tool = resolveCsharpTool();
+        await run(tool.command, [
+          ...tool.args,
+          "--repo",
+          resolvedRepo,
+          "--out",
+          artifactPaths.csharpAst,
+        ]);
+      }, { log, resume })
+    );
+  } else {
+    log("-> C# AST skipped (no .cs files)");
+    astTasks.push(writeJson(artifactPaths.csharpAst, {}));
+  }
+
+  if (hasScript) {
+    astTasks.push(
+      runGeneratedStep("TS AST", artifactPaths.tsAst, async () => {
+        await run("node", [
+          join(ROOT_DIR, "tools", "ast-ts", "index.js"),
+          "--repo",
+          resolvedRepo,
+          "--out",
+          artifactPaths.tsAst,
+        ]);
+      }, { log, resume })
+    );
+  } else {
+    log("-> TS AST skipped (no .js/.jsx/.ts/.tsx files)");
+    astTasks.push(writeJson(artifactPaths.tsAst, {}));
+  }
+
+  if (hasPython && pythonRuntime) {
+    astTasks.push(
+      runGeneratedStep("Python AST", artifactPaths.pythonAst, async () => {
+        await run(pythonRuntime.command, [
+          ...pythonRuntime.args,
+          join(ROOT_DIR, "tools", "ast-python", "index.py"),
+          "--repo",
+          resolvedRepo,
+          "--out",
+          artifactPaths.pythonAst,
+        ]);
+      }, { log, resume })
+    );
+  } else {
+    if (hasPython) {
+      log("-> Python AST skipped (python runtime unavailable)");
+    } else {
+      log("-> Python AST skipped (no .py files)");
+    }
+    astTasks.push(writeJson(artifactPaths.pythonAst, {}));
+  }
+
+  if (hasCpp) {
+    astTasks.push(
+      runGeneratedStep("C++ AST", artifactPaths.cppAst, async () => {
+        await run("node", [
+          join(ROOT_DIR, "tools", "ast-cpp", "index.js"),
+          "--repo",
+          resolvedRepo,
+          "--out",
+          artifactPaths.cppAst,
+        ]);
+      }, { log, resume })
+    );
+  } else {
+    log("-> C++ AST skipped (no C/C++ source files)");
+    astTasks.push(writeJson(artifactPaths.cppAst, {}));
+  }
+
+  await Promise.all(astTasks);
 }
 
 async function analyzeRepo(repoPath, outDir, options = {}) {
@@ -101,24 +222,25 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
   try {
     const repomixConfig = join(ROOT_DIR, "repomix.config.json");
     const artifactPaths = {
-     manifest: join(out, "manifest.json"),
-     repomixFull: join(out, "repo-full.xml"),
-     repomixCompressed: join(out, "repo-compressed.xml"),
-     csharpAst: join(out, "repo_signatures_csharp.json"),
-     tsAst: join(out, "repo_signatures_ts.json"),
-     pythonAst: join(out, "repo_signatures_python.json"),
-     mergedAst: join(out, "repo_signatures_all.json"),
-     facts: join(out, "repo_facts.json"),
-     entrypoints: join(out, "repo_entrypoints.json"),
-     relations: join(out, "repo_relations.json"),
-     semanticIndex: join(out, "repo_index.json"),
-     architecture: join(out, "repo_architecture.md"),
-     graphNodes: join(out, "graph", "nodes.json"),
-     graphEdges: join(out, "graph", "edges.json"),
-     graphIndexes: join(out, "graph", "indexes.json"),
-     graphFacts: join(out, "graph", "facts.json"),
-     graphManifest: join(out, "graph", "manifest.json"),
-   };
+      manifest: join(out, "manifest.json"),
+      repomixFull: join(out, "repo-full.xml"),
+      repomixCompressed: join(out, "repo-compressed.xml"),
+      csharpAst: join(out, "repo_signatures_csharp.json"),
+      tsAst: join(out, "repo_signatures_ts.json"),
+      pythonAst: join(out, "repo_signatures_python.json"),
+      cppAst: join(out, "repo_signatures_cpp.json"),
+      mergedAst: join(out, "repo_signatures_all.json"),
+      facts: join(out, "repo_facts.json"),
+      entrypoints: join(out, "repo_entrypoints.json"),
+      relations: join(out, "repo_relations.json"),
+      semanticIndex: join(out, "repo_index.json"),
+      architecture: join(out, "repo_architecture.md"),
+      graphNodes: join(out, "graph", "nodes.json"),
+      graphEdges: join(out, "graph", "edges.json"),
+      graphIndexes: join(out, "graph", "indexes.json"),
+      graphFacts: join(out, "graph", "facts.json"),
+      graphManifest: join(out, "graph", "manifest.json"),
+    };
     const resume = !hasFile(artifactPaths.manifest)
       && Object.values(artifactPaths).some(filePath => filePath !== artifactPaths.manifest && hasFile(filePath));
 
@@ -165,33 +287,30 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       ignore: ["**/node_modules/**", "**/dist/**", "**/build/**"]
     }).length > 0;
 
-    // C# AST and TS AST are independent — run in parallel.
-    await Promise.all([
-      hasCsharp
-        ? runGeneratedStep("C# AST", artifactPaths.csharpAst, async () => {
-            const tool = resolveCsharpTool();
-            await run(tool.command, [
-              ...tool.args,
-              "--repo",
-              resolvedRepo,
-              "--out",
-              artifactPaths.csharpAst
-            ]);
-          }, { log, resume })
-        : (log("-> C# AST skipped (no .cs files)"), writeJson(artifactPaths.csharpAst, {})),
+    const hasPython = (await import("glob")).glob.sync("**/*.py", {
+      cwd: resolvedRepo,
+      ignore: ["**/.venv/**", "**/venv/**", "**/build/**", "**/dist/**", "**/tests/**", "**/test/**"]
+    }).length > 0;
 
-      hasScript
-        ? runGeneratedStep("TS AST", artifactPaths.tsAst, async () => {
-            await run("node", [
-              join(ROOT_DIR, "tools", "ast-ts", "index.js"),
-              "--repo",
-              resolvedRepo,
-              "--out",
-              artifactPaths.tsAst
-            ]);
-          }, { log, resume })
-        : (log("-> TS AST skipped (no .js/.jsx/.ts/.tsx files)"), writeJson(artifactPaths.tsAst, {})),
-    ]);
+    const hasCpp = (await import("glob")).glob.sync("**/*.{cpp,cc,cxx,h,hpp,hh,hxx}", {
+      cwd: resolvedRepo,
+      ignore: ["**/node_modules/**", "**/dist/**", "**/build/**"]
+    }).length > 0;
+
+    const pythonRuntime = resolvePythonRuntime();
+
+    await runLanguageAstSteps({
+      resolvedRepo,
+      artifactPaths,
+      run,
+      log,
+      resume,
+      hasCsharp,
+      hasScript,
+      hasPython,
+      hasCpp,
+      pythonRuntime,
+    });
 
     await runGeneratedStep("Merge signatures", artifactPaths.mergedAst, async () => {
       await run("node", [
@@ -200,6 +319,10 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
         artifactPaths.csharpAst,
         "--ts",
         artifactPaths.tsAst,
+        "--python",
+        artifactPaths.pythonAst,
+        "--cpp",
+        artifactPaths.cppAst,
         "--out",
         artifactPaths.mergedAst
       ]);

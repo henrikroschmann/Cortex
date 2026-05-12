@@ -40,6 +40,8 @@ test("cortex analyze smoke test writes core artifacts and valid graph", { skip: 
     "repo-full.xml",
     "repo-compressed.xml",
     "repo_signatures_ts.json",
+    "repo_signatures_python.json",
+    "repo_signatures_cpp.json",
     "repo_signatures_all.json",
     "repo_facts.json",
     "repo_entrypoints.json",

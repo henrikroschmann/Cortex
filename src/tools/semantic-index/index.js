@@ -1,6 +1,6 @@
 import fsExtra from "fs-extra";
 const { existsSync, readJsonSync, ensureDirSync, writeJsonSync } = fsExtra;
-import { resolve, basename, dirname } from "path";
+import { resolve, basename, dirname } from "node:path";
 import { sync } from "glob";
 
 function getArg(name) {
@@ -56,7 +56,7 @@ const sigPath = getResolvedArg("--signatures");
 const factsPath = getResolvedArg("--facts");
 const out = getResolvedArg("--out", resolve(process.cwd(), "repo_index.json"));
 
-const files = sync("**/*.{cs,ts,tsx,js,jsx,sql}", {
+const files = sync("**/*.{cs,ts,tsx,js,jsx,sql,py,cpp,cc,cxx,h,hpp,hh,hxx}", {
     cwd: repo,
     ignore: ["**/node_modules/**", "**/bin/**", "**/obj/**", "**/dist/**", "**/build/**"],
 });
@@ -70,6 +70,8 @@ for (const rawFile of files) {
     const tags = classify(file);
     const csharpSig = signatures.csharp?.[file];
     const tsSig = signatures.typescript?.[file];
+    const pythonSig = signatures.python?.[file];
+    const cppSig = signatures.cpp?.[file];
 
     if (csharpSig?.types?.some(t => t.name?.includes("Controller"))) tags.push("http api");
     if (csharpSig?.types?.some(t => t.name?.includes("Repository"))) tags.push("persistence");
@@ -80,6 +82,16 @@ for (const rawFile of files) {
     if (tsSig?.detections?.nodeEntrypoint) tags.push("entrypoint");
     if (tsSig?.detections?.httpBootstrap) tags.push("http api");
     if (tsSig?.detections?.likelyPage) tags.push("page module");
+
+    if (pythonSig?.detections?.cli_entrypoint || pythonSig?.detections?.likely_main) tags.push("entrypoint");
+    if (pythonSig?.detections?.flask_app || pythonSig?.detections?.fastapi_app || pythonSig?.detections?.django_view) tags.push("http api");
+    if ((pythonSig?.routes || []).length) tags.push("request handling");
+    if ((pythonSig?.classes || []).some(item => /service/i.test(item.name || ""))) tags.push("application service");
+
+    if (cppSig?.detections?.cli_entrypoint || cppSig?.detections?.likely_main) tags.push("entrypoint");
+    if (cppSig?.detections?.header_only) tags.push("header-only");
+    if ((cppSig?.classes || []).some(item => /service/i.test(item.name || ""))) tags.push("application service");
+    if ((cppSig?.imports || []).length) tags.push("external integration");
 
     for (const fact of facts.byFile?.[file] || []) {
         const tag = factToTag(fact.kind);

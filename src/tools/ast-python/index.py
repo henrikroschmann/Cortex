@@ -202,6 +202,13 @@ class FunctionVisitor(ast.NodeVisitor):
     def __init__(self) -> None:
         self.functions: list[dict[str, Any]] = []
         self.current_class: str | None = None
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        """Track class scope for correct method classification."""
+        previous_class = self.current_class
+        self.current_class = node.name
+        self.generic_visit(node)
+        self.current_class = previous_class
     
     def _args_to_list(self, args: ast.arguments) -> list[dict[str, Any]]:
         """Convert arguments AST to list of arg info dicts."""
