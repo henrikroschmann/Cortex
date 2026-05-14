@@ -6,9 +6,11 @@ import { z } from "zod";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import fs from "node:fs";
 
 import { routeTask, listSkills, getSkillWithContext } from "./route-task.js";
 import { getContextBudget, loadContext } from "./load-context.js";
+import { isManifestFresh } from "../core/repo-state.js";
 import { registerSessionTools } from "./tools/session-tools.js";
 import { registerWorkflowTools } from "./tools/workflow-tools.js";
 import { registerMemoryTools } from "./tools/memory-tools.js";
@@ -27,6 +29,7 @@ const server = new McpServer({
 });
 
 const modeSchema = z.enum(TASK_MODES);
+const DEFAULT_MCP_ANALYZE_TIMEOUT_MS = 55_000;
 
 // 1. route_task
 server.registerTool(
@@ -53,31 +56,67 @@ server.registerTool(
 server.registerTool(
   "analyze_repo",
   {
-    description: "Runs the full Cortex analysis pipeline on repoPath.",
+    description: "Runs a bounded Cortex analysis on repoPath. Reuses existing artifacts unless force is true.",
     inputSchema: {
       repoPath: z.string().describe("Path to target repository"),
       outDir: z.string().optional().describe("Optional output directory (defaults to .cortex)"),
-      skipRepomix: z.boolean().optional().default(false).describe("Skip Repomix analysis"),
+      skipRepomix: z.boolean().optional().default(true).describe("Skip Repomix analysis. Defaults to true for MCP clients to avoid long blocking requests."),
+      force: z.boolean().optional().default(false).describe("Run analysis even when a manifest already exists"),
+      timeoutMs: z.number().int().positive().optional().default(DEFAULT_MCP_ANALYZE_TIMEOUT_MS).describe("Maximum time to wait for analysis before returning a timeout result"),
     },
   },
-  async ({ repoPath, outDir, skipRepomix }) => {
+  async ({ repoPath, outDir, skipRepomix, force, timeoutMs }) => {
     const resolvedRepo = path.resolve(repoPath);
+    const resolvedOut = path.resolve(outDir || path.join(resolvedRepo, ".cortex"));
+    const manifestPath = path.join(resolvedOut, "manifest.json");
+
+    if (!force && fs.existsSync(manifestPath)) {
+      const fresh = isManifestFresh(manifestPath, resolvedRepo);
+      return {
+        content: [{
+          type: "text",
+          text: JSON.stringify({
+            success: true,
+            skipped: true,
+            reason: fresh
+              ? "Existing Cortex manifest is fresh; analysis was not rerun."
+              : "Existing Cortex manifest was found; analysis was not rerun because force is false.",
+            fresh,
+            repoPath: resolvedRepo,
+            outDir: resolvedOut,
+            manifestPath,
+            next: "Use load_context/get_skill_with_context, or call analyze_repo with force=true when you intentionally want to refresh artifacts.",
+          }, null, 2),
+        }],
+      };
+    }
+
     const args = ["analyze", resolvedRepo];
-    if (outDir) args.push("--out", outDir);
+    args.push("--out", resolvedOut);
     if (skipRepomix) args.push("--skip-repomix");
 
     const result = spawnSync(process.execPath, [CLI_PATH, ...args], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
+      timeout: timeoutMs,
     });
 
     return {
       content: [{ 
         type: "text", 
         text: JSON.stringify({
-          success: result.status === 0,
+          success: result.status === 0 && !result.error,
+          timedOut: result.error?.code === "ETIMEDOUT",
+          repoPath: resolvedRepo,
+          outDir: resolvedOut,
+          timeoutMs,
+          skippedRepomix: skipRepomix,
           stdout: result.stdout,
-          stderr: result.stderr
+          stderr: result.stderr,
+          error: result.error ? result.error.message : null,
+          next: result.error?.code === "ETIMEDOUT"
+            ? `Analysis exceeded the MCP wait budget. Run the CLI outside MCP for large repositories: cortex analyze "${resolvedRepo}" --out "${resolvedOut}" --skip-repomix`
+            : null,
         }, null, 2) 
       }]
     };

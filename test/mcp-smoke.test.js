@@ -8,6 +8,30 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const MCP_SERVER_PATH = path.join(__dirname, "..", "src", "mcp-server", "index.js");
 
+function waitForOutput(getOutput, predicate, timeoutMs = 5000) {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+
+    const check = () => {
+      const output = getOutput();
+
+      if (predicate(output)) {
+        resolve(output);
+        return;
+      }
+
+      if (Date.now() - started > timeoutMs) {
+        reject(new Error(`Timed out waiting for MCP output. Received:\n${output}`));
+        return;
+      }
+
+      setTimeout(check, 50);
+    };
+
+    check();
+  });
+}
+
 test("MCP server smoke test", async (t) => {
   await t.test("server starts and responds to list_tools", async () => {
     const child = spawn(process.execPath, [MCP_SERVER_PATH], {
@@ -37,8 +61,14 @@ test("MCP server smoke test", async (t) => {
     };
     child.stdin.write(JSON.stringify(initRequest) + "\n");
 
-    // Wait for response
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await waitForOutput(() => stdout, output => output.includes("\"id\":1"));
+
+    const initializedNotification = {
+      jsonrpc: "2.0",
+      method: "notifications/initialized",
+      params: {},
+    };
+    child.stdin.write(JSON.stringify(initializedNotification) + "\n");
 
     // Send list_tools request
     const listToolsRequest = {
@@ -49,8 +79,7 @@ test("MCP server smoke test", async (t) => {
     };
     child.stdin.write(JSON.stringify(listToolsRequest) + "\n");
 
-    // Wait for response
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await waitForOutput(() => stdout, output => output.includes("\"id\":2"));
 
     child.kill();
 

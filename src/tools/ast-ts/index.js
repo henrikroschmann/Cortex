@@ -59,6 +59,19 @@ function normalizeImportKind(declaration) {
     return "side-effect";
 }
 
+function getImportSource(declaration) {
+    const moduleSpecifier = declaration.compilerNode?.moduleSpecifier;
+    if (moduleSpecifier && typeof moduleSpecifier.text === "string") {
+        return moduleSpecifier.text;
+    }
+
+    try {
+        return declaration.getModuleSpecifierValue();
+    } catch {
+        return null;
+    }
+}
+
 function collectRequireImports(file) {
     const imports = [];
 
@@ -370,10 +383,17 @@ for (const file of project.getSourceFiles()) {
     const language = ext === ".ts" || ext === ".tsx" ? "typescript" : "javascript";
 
     const imports = [
-        ...file.getImportDeclarations().map(declaration => ({
-            source: declaration.getModuleSpecifierValue(),
-            kind: normalizeImportKind(declaration),
-        })),
+        ...file.getImportDeclarations()
+            .map(declaration => {
+                const source = getImportSource(declaration);
+                if (!source) return null;
+
+                return {
+                    source,
+                    kind: normalizeImportKind(declaration),
+                };
+            })
+            .filter(Boolean),
         ...collectRequireImports(file),
     ];
 
