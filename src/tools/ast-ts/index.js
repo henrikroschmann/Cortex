@@ -1,8 +1,20 @@
 import fsExtra from "fs-extra";
 const { readdirSync, ensureDirSync, writeJsonSync } = fsExtra;
-import { join, extname, basename, resolve, sep, relative, dirname } from "path";
+import { join, extname, basename, resolve, relative, dirname } from "path";
 import { JsxEmit, ScriptTarget, ModuleKind } from "typescript";
 import { Node, Project, SyntaxKind } from "ts-morph";
+
+const IGNORED_DIRS = new Set([
+    ".cortex",
+    ".git",
+    "bin",
+    "build",
+    "coverage",
+    "dist",
+    "node_modules",
+    "obj",
+    "out",
+]);
 
 function getArg(name) {
     const idx = process.argv.indexOf(name);
@@ -23,7 +35,7 @@ function collectSourceFilePaths(rootDir) {
             const fullPath = join(currentDir, entry.name);
 
             if (entry.isDirectory()) {
-                if (entry.name === "node_modules" || entry.name === "dist" || entry.name === "build") {
+                if (IGNORED_DIRS.has(entry.name)) {
                     continue;
                 }
                 walk(fullPath);
@@ -361,11 +373,6 @@ const project = new Project({
     },
 });
 
-project.addSourceFilesAtPaths(join(repo, "**/*.js"));
-project.addSourceFilesAtPaths(join(repo, "**/*.jsx"));
-project.addSourceFilesAtPaths(join(repo, "**/*.ts"));
-project.addSourceFilesAtPaths(join(repo, "**/*.tsx"));
-
 for (const sourcePath of collectSourceFilePaths(repo)) {
     project.addSourceFileAtPathIfExists(sourcePath);
 }
@@ -374,7 +381,8 @@ const result = {};
 
 for (const file of project.getSourceFiles()) {
     const filePath = file.getFilePath();
-    if (filePath.includes("node_modules") || filePath.includes(`${sep}dist${sep}`) || filePath.includes(`${sep}build${sep}`)) {
+    const relativeParts = relative(repo, filePath).split(/[\\/]/);
+    if (relativeParts.some(part => IGNORED_DIRS.has(part))) {
         continue;
     }
 
