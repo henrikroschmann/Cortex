@@ -2,6 +2,7 @@ import fsExtra from "fs-extra";
 const { statSync, ensureDirSync, writeJsonSync, readJsonSync, existsSync, writeFileSync } = fsExtra;
 import { resolve, join, dirname } from "path";
 import { spawnSync } from "child_process";
+import { getWorktreeStatus } from "../../core/repo-state.js";
 import { buildTierBudget } from "../../core/context/budget-profile.js";
 import { buildRepoMap } from "../../core/context/repo-map.js";
 import {
@@ -67,6 +68,7 @@ function classifyArtifact(key) {
 function buildArtifactMetadata(artifactPaths) {
     const artifacts = {};
     for (const [key, filePath] of Object.entries(artifactPaths)) {
+        if (process.argv.includes("--skip-repomix") && (key === "repomixFull" || key === "repomixCompressed")) continue;
         artifacts[key] = {
             path: filePath.replaceAll("\\", "/"),
             ...estimateArtifact(filePath),
@@ -94,7 +96,7 @@ function buildContextTiers(artifacts) {
     }
 
     return Object.fromEntries(
-        Object.entries(contextTiers).map(([tier, keys]) => [
+        Object.entries(contextTiers).map(([tier, allKeys]) => [tier, allKeys.filter(key => Object.hasOwn(artifacts, key))]).map(([tier, keys]) => [
             tier,
             { artifacts: keys, estimatedTokens: tierTokenTotal(keys), sizeBytes: tierSizeTotal(keys) }
         ])
@@ -106,6 +108,7 @@ function buildManifest({ repo, commit, branch, artifacts, repoMapSummary }) {
     const manifest = {
         commit,
         branch,
+        worktreeStatus: getArg("--source-commit") === commit && getArg("--source-status") === "clean" && getWorktreeStatus(repo) === "clean" ? "clean" : "unverified",
         generatedAtUtc: new Date().toISOString(),
         tokenEstimator: getTokenEstimatorMetadata(),
         artifacts,

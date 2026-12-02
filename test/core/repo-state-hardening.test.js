@@ -16,9 +16,12 @@ test("same HEAD is insufficient when tracked or untracked sources change", t => 
   git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "baseline");
   mkdirSync(join(root, ".cortex"));
   const manifest = join(root, ".cortex", "manifest.json");
-  writeFileSync(manifest, JSON.stringify({commit: getCurrentCommit(root)}));
+  writeFileSync(manifest, JSON.stringify({commit: getCurrentCommit(root), worktreeStatus: "clean"}));
   assert.equal(getWorktreeStatus(root), "clean");
   assert.equal(isManifestFresh(manifest, root), true);
+  writeFileSync(manifest, JSON.stringify({commit: getCurrentCommit(root), worktreeStatus: "unverified"}));
+  assert.equal(isManifestFresh(manifest, root), false);
+  writeFileSync(manifest, JSON.stringify({commit: getCurrentCommit(root), worktreeStatus: "clean"}));
   writeFileSync(join(root, "source.js"), "export const n = 2;");
   assert.equal(isManifestFresh(manifest, root), false);
   git("checkout", "--", "source.js");

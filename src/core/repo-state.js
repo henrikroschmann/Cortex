@@ -35,7 +35,7 @@ function isManifestFresh(manifestPath, repoPath, options = {}) {
         if (manifest.commit !== head) return false;
         // A custom commit reader may represent a synthetic repository in tests.
         const readStatus = options.getWorktreeStatus || (options.getCurrentCommit ? null : getWorktreeStatus);
-        return readStatus ? readStatus(repoPath) === "clean" : true;
+        return readStatus ? manifest.worktreeStatus === "clean" && readStatus(repoPath) === "clean" : true;
     } catch {
         return false;
     }
