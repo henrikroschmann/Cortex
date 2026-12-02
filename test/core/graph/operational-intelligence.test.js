@@ -61,3 +61,28 @@ test("small discovery budget bounds long query envelope",()=>{
  assert.ok(result.estimatedTokens<=256);
  assert.ok(Buffer.byteLength(JSON.stringify(result))<=1024);
 });
+
+test("discovery preserves E2E and ranks unique files with rare identifier boosts",()=>{
+ const nodes=[
+ {id:"symbol:a",type:"symbol",name:"E2ECheckoutCapability",file:"e2e/checkout.ts"},
+ {id:"file:e2e/checkout.ts",type:"file",name:"e2e/checkout.ts",file:"e2e/checkout.ts"},
+ {id:"symbol:b",type:"symbol",name:"CheckoutCapabilityProvider",file:"src/provider.ts"},
+ {id:"symbol:c",type:"symbol",name:"CheckoutService",file:"src/service.ts"}
+ ];
+ const result=discoverTargets({nodes},"E2E CheckoutCapability",{maxResults:10});
+ assert.ok(result.terms.includes("e2e"));
+ assert.equal(result.targets[0].nodeId,"symbol:a");
+ assert.equal(new Set(result.targets.map(x=>x.file)).size,result.targets.length);
+ assert.equal(result.matchedFiles,3);
+});
+test("empty impact is unknown risk, repeated validation messages are aggregated",()=>{
+ const graph=fixture(0);
+ graph.validation={errors:[{code:"missing-edge-from"}]};
+ for(let i=0;i<20;i++)graph.edges.push({id:"dangling:"+i,type:"calls",from:"missing:"+i,to:"symbol:gateway",confidence:0.5});
+ graph.indexes=buildIndexes(graph.nodes,graph.edges);
+ const result=compactImpact(graph,"symbol:gateway",{direction:"reverse"});
+ assert.equal(result.riskLevel,"unknown");
+ assert.equal(result.directImpact.length,0);
+ assert.ok(result.warnings.some(w=>w.includes("20 occurrences")));
+ assert.ok(result.coverage.warningCount>result.coverage.distinctWarnings);
+});

@@ -39,3 +39,17 @@ test("TS AST ignores dependency and generated directories before loading files",
   assert.deepEqual(Object.keys(signatures), ["src/index.ts"]);
   assert.equal(signatures["src/index.ts"].functions[0].name, "app");
 });
+
+test("flag extraction distinguishes explicit flag APIs from test names and log messages", {skip:!fs.existsSync("node_modules/ts-morph")}, t=>{
+ const repo=mkdtempSync(join(tmpdir(),"cortex-flag-fixture-"));t.after(()=>fs.rmSync(repo,{recursive:true,force:true}));
+ const out=join(repo,".cortex","ast.json");
+ writeFile(join(repo,"feature.test.ts"),[
+  'test("shows feature flag when enabled",()=>{});',
+  'console.log("feature-flag-text");',
+  'isFeatureEnabled("synthetic-feature");',
+  'isFeatureEnabled("not a real key");'
+ ].join("\n"));
+ const result=spawnSync("node",["src/tools/ast-ts/index.js","--repo",repo,"--out",out],{encoding:"utf8"});
+ assert.equal(result.status,0,result.stderr||result.stdout);
+ assert.deepEqual(readJson(out)["feature.test.ts"].config.featureFlags.map(x=>x.key),["synthetic-feature"]);
+});

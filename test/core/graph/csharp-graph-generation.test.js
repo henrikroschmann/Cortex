@@ -134,3 +134,23 @@ test("generateGraph binds C# endpoint facts to handler symbols", () => {
     && edge.to === "endpoint:POST /items/{id}/complete"
   ));
 });
+
+test("private, overloaded and cross-type syntactic invocation sources never invent edges",()=>{
+ const graph=generateGraph({signatures:{csharp:{"src/Example.cs":{namespace:"Example",types:[
+   {name:"First",members:["void Run()","void Save(int x)","void Save(string x)","void Helper()"],invocations:[
+     {name:"Helper",sourceMember:"PrivateMethod",line:4},
+     {name:"Helper",sourceMember:"Save",line:5},
+     {name:"Save",sourceMember:"Run",line:6},
+     {name:"Helper",sourceMember:"Run",line:7}
+   ]},
+   {name:"Second",members:["void Other()"],invocations:[{name:"Helper",sourceMember:"Other",line:8}]}
+ ]}}}});
+ assert.equal(validateGraph(graph).valid,true);
+ const calls=graph.edges.filter(e=>e.type==="calls");
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].from,"csharp:Example.First.Run");
+ assert.equal(calls[0].to,"csharp:Example.First.Helper");
+ assert.equal(graph.coverage.csharpCalls.total,5);
+ assert.equal(graph.coverage.csharpCalls.unresolved,4);
+ assert.equal(graph.coverage.droppedDanglingEdges,0);
+});

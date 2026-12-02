@@ -296,7 +296,10 @@ function collectConfigSignals(file) {
         const firstArg = literalText(call.getArguments()[0]);
         if (!firstArg) continue;
 
-        if (/feature|flag/i.test(expressionText) || /feature|flag/i.test(firstArg)) {
+        // Require an explicit flag-like API and a key-shaped string, not
+        // an arbitrary test description, log message or assertion literal.
+        if (/(?:^|\.)(?:useFeatureFlag|isFeatureEnabled|isFeatureFlagEnabled|getFeatureFlag|evaluateFeatureFlag|useFlag|isFlagEnabled|getFlag|variation|boolVariation)$/i.test(expressionText) &&
+            /^[A-Za-z0-9_][A-Za-z0-9_.:\/-]{0,127}$/.test(firstArg)) {
             featureFlags.push({ key: firstArg, invocation: expressionText, line: lineForNode(call) });
         }
     }

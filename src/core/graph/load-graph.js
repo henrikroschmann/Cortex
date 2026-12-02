@@ -42,6 +42,9 @@ export function loadGraph(graphDir = ".cortex/graph", options = {}) {
   } else if (manifest.coverage.typescriptCalls.unresolved > 0) {
     lifecycle.warnings.push(`TypeScript direct-call coverage is partial: ${manifest.coverage.typescriptCalls.unresolved} unresolved call sites (including external/dynamic calls)`);
   }
+  const csharp = manifest.coverage?.csharpCalls;
+  if(csharp?.files) lifecycle.warnings.push(`C# call coverage is syntactic only: ${csharp.heuristic} local name matches; ${csharp.unresolved} unresolved invocation sites. Cross-file semantic dispatch is not resolved.`);
+  if(manifest.coverage?.droppedDanglingEdges) lifecycle.warnings.push(`Graph generation excluded ${manifest.coverage.droppedDanglingEdges} edges with missing endpoints.`);
   if (worktreeStatus === "unknown") {
     lifecycle.warnings.push("Repository worktree freshness could not be established");
   }

@@ -157,7 +157,8 @@ for (const [file, tsSig] of Object.entries(signatures.typescript || {})) {
         });
     });
     (config.featureFlags || []).forEach(item => {
-        addFact(result, file, "feature-flag", item.key, 0.76, "ts-feature-flag-call", "Feature flag style invocation detected.", {
+        if(!/^[A-Za-z0-9_][A-Za-z0-9_.:\/-]{0,127}$/.test(item.key || "")) return;
+        addFact(result, file, "feature-flag", item.key, 0.76, "ts-feature-flag-call", "Feature flag style invocation detected (syntactic candidate).", {
             featureFlag: item,
             line: item.line,
             typed: true,

@@ -429,13 +429,14 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
     }
   }
 
+  const csharpCalls = {files:0,total:0,heuristic:0,unresolved:0};
   for (const [file, csharpSig] of Object.entries(signatures.csharp || {}).sort(([a], [b]) => a.localeCompare(b))) {
+    csharpCalls.files++;
     const fileId = fileNodeId(file);
     const namespaceName = csharpSig.namespace || "";
     const semantic = semanticRoleForFacts(factsByFile[file] || []);
-    const localMethodIdsByName = new Map();
-
     for (const typeDecl of csharpSig.types || []) {
+      const localMethodIdsByName = new Map();
       const baseTypeId = csharpTypeId(namespaceName, typeDecl.name);
       const typeId = csharpDeclarationTypeId(namespaceName, typeDecl.name, file, ambiguousCsharpTypeIds);
       addUnique(nodes, {
@@ -497,20 +498,26 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
       }
 
       for (const invocation of typeDecl.invocations || []) {
+        csharpCalls.total++;
         const invocationName = typeof invocation === "string" ? invocation : invocation.name;
-        const sourceId = typeof invocation === "string" || !invocation.sourceMember
-          ? typeId
-          : csharpMemberId(typeId, invocation.sourceMember);
-        for (const targetId of localMethodIdsByName.get(invocationName) || []) {
-          if (targetId === typeId) continue;
-          addUnique(edges, makeEdge(
-            `edge:calls:${sourceId || typeId}:${targetId}:${hashId(`${file}:${typeDecl.name}:${invocationName}:${invocation.line || ""}`)}`,
-            EdgeTypes.CALLS,
-            sourceId || typeId,
-            targetId,
-            evidence("ast", file, `C# invocation "${invocationName}" matched a public method declaration.`, 0.55)
-          ));
+        const sources = typeof invocation === "string" || !invocation.sourceMember
+          ? [typeId] : localMethodIdsByName.get(invocation.sourceMember) || [];
+        const targets = localMethodIdsByName.get(invocationName) || [];
+        // Never invent an ID for an unindexed private member or overloaded
+        // method. Receiver resolution is still syntactic, not semantic.
+        if (sources.length !== 1 || targets.length !== 1 ||
+            !nodes.has(sources[0]) || !nodes.has(targets[0])) {
+          csharpCalls.unresolved++;
+          continue;
         }
+        const sourceId=sources[0],targetId=targets[0];
+        csharpCalls.heuristic++;
+        addUnique(edges, makeEdge(
+          `edge:calls:${sourceId}:${targetId}:${hashId(`${file}:${typeDecl.name}:${invocationName}:${invocation.line || ""}`)}`,
+          EdgeTypes.CALLS, sourceId, targetId,
+          [{type:"naming",file,line:invocation.line??null,reason:"C# syntactic invocation matched a unique local indexed member; receiver not resolved",weight:0.55}],
+          {resolution:"csharp-local-name-heuristic"}
+        ));
       }
     }
   }
@@ -623,14 +630,16 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
   }
 
   const nodeList = [...nodes.values()].sort((a, b) => a.id.localeCompare(b.id));
-  const edgeList = [...edges.values()].sort((a, b) => a.id.localeCompare(b.id));
+  const allEdges = [...edges.values()];
+  const edgeList = allEdges.filter(edge=>nodes.has(edge.from)&&nodes.has(edge.to)).sort((a,b)=>a.id.localeCompare(b.id));
+  const droppedDanglingEdges = allEdges.length-edgeList.length;
   return {
     version: GRAPH_VERSION,
     commit: repoCommit,
     generatedAtUtc: new Date().toISOString(),
     dirty: false,
     dirtyNodes: [],
-    coverage: { typescriptCalls: callCoverage },
+    coverage: { typescriptCalls: callCoverage, csharpCalls, droppedDanglingEdges },
     nodes: nodeList,
     edges: edgeList,
     indexes: buildIndexes(nodeList, edgeList),
