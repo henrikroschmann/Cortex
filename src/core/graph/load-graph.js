@@ -1,5 +1,6 @@
 import { dirname, join, resolve } from "path";
 import { getCurrentCommit, getWorktreeStatus } from "../repo-state.js";
+import { captureAnalysisSubject, sameAnalysisSubject } from "../analysis-subject.js";
 import { readGraphSnapshot } from "./snapshot.js";
 import { validateGraph } from "./validate-graph.js";
 
@@ -18,16 +19,20 @@ export function loadGraph(graphDir = ".cortex/graph", options = {}) {
   const commit = getCurrentCommit(repoRoot) || "unknown";
   const worktreeStatus = commit === "unknown" ? "unknown" : getWorktreeStatus(repoRoot);
 
+  const bound = Boolean(manifest.sourceSubject);
+  const subjectMatches = bound && sameAnalysisSubject(manifest.sourceSubject, captureAnalysisSubject(repoRoot));
+
   const lifecycle = {
     version: manifest.version || "unknown",
     commit: manifest.commit || "unknown",
     currentCommit: commit,
     generatedAtUtc: manifest.generatedAtUtc || null,
-    dirty: manifest.dirty === true || worktreeStatus === "dirty",
+    dirty: manifest.dirty === true || (bound ? !subjectMatches : worktreeStatus === "dirty"),
+    subjectMatches,
     worktreeStatus,
     integrity,
     dirtyNodes: Array.isArray(manifest.dirtyNodes) ? manifest.dirtyNodes : [],
-    stale: commit !== "unknown" && manifest.commit !== commit,
+    stale: (commit !== "unknown" && manifest.commit !== commit) || (bound && !subjectMatches),
     confidencePenalty: 0,
     warnings: [],
   };
@@ -41,8 +46,9 @@ export function loadGraph(graphDir = ".cortex/graph", options = {}) {
     lifecycle.warnings.push("Repository worktree freshness could not be established");
   }
   if (worktreeStatus === "dirty") {
-    lifecycle.warnings.push("Repository has uncommitted changes; graph is advisory");
+    lifecycle.warnings.push(subjectMatches ? "Graph is bound to the current uncommitted source snapshot; advisory only" : "Repository has uncommitted changes; graph is advisory");
   }
+  if (bound && !subjectMatches) lifecycle.warnings.push("Source snapshot changed or could not be verified; rebuild analysis");
   if (lifecycle.stale) {
     lifecycle.confidencePenalty += 0.2;
     lifecycle.warnings.push(`Graph was built for commit ${lifecycle.commit} but current HEAD is ${commit}`);

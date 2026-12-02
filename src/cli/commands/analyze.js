@@ -2,11 +2,16 @@ import fsExtra from "fs-extra";
 const { existsSync, readJsonSync, writeFileSync } = fsExtra;
 import { resolve } from "path";
 import { analyzeRepo } from "../../lib/analyze-repo.js";
+import { captureAnalysisSubject } from "../../core/analysis-subject.js";
 import { ensureRepomix } from "../../core/tool-installer.js";
 import { selectTier, getTierArtifacts } from "../../core/task-routing.js";
 import { generateMarkdown } from "./shared.js";
 
 export function registerAnalyzeCommands(program) {
+  program.command("worktree-subject")
+    .description("Compute bounded local source fingerprint; no source content returned")
+    .option("--repo <path>", "repository root", ".")
+    .action(options => process.stdout.write(JSON.stringify(captureAnalysisSubject(options.repo))+"\n"));
   program
     .command("analyze <repoPath>")
     .option("-o, --out <dir>", "output directory", ".cortex")

@@ -17,8 +17,8 @@ function git(root,args) {
 // attested. Concurrent mutation and local record forgery are not prevented.
 export function captureSubject(repoPath) {
   try {
-    const root=realpathSync(resolve(repoPath));
-    if(realpathSync(git(root,["rev-parse","--show-toplevel"]).trim())!==root) throw Error("repository root required");
+    const root=realpathSync.native(resolve(repoPath));
+    if(realpathSync.native(git(root,["rev-parse","--show-toplevel"]).trim())!==root) throw Error("repository root required");
     const head=git(root,["rev-parse","HEAD"]).trim();
     if(!/^[a-f0-9]{40,64}$/.test(head)) throw Error("unknown HEAD");
     const paths=[...new Set(git(root,["ls-files","-z","--cached","--others","--exclude-standard"]).split("\0").filter(p=>p&&p!==".cortex"&&!p.startsWith(".cortex/")))].sort();
@@ -33,7 +33,7 @@ export function captureSubject(repoPath) {
       if(stat.isSymbolicLink()){
         hash.update(JSON.stringify([path,"symlink",readlinkSync(full)]));continue;
       }
-      if(!stat.isFile() || !isWithin(root,realpathSync(full))) throw Error("unsupported subject entry");
+      if(!stat.isFile() || !isWithin(root,realpathSync.native(full))) throw Error("unsupported subject entry");
       bytes+=stat.size;
       if(bytes>256*1024*1024) throw Error("subject exceeds 256 MiB digest limit");
       const content=readFileSync(full);

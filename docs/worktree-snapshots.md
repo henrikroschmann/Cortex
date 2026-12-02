@@ -1,0 +1,7 @@
+# Dirty worktree analysis (experimental)
+
+Normal clean-worktree behavior is unchanged. For a dirty Git root, analysis captures a bounded fingerprint of tracked and nonignored untracked source bytes before and after generation, while holding the existing publication lock. Matching fingerprints bind the root and graph manifests to the worktree snapshot; strict impact accepts a matching snapshot rather than rejecting all edits. Subsequent changes invalidate the snapshot even at the same HEAD. Rebuild explicitly to refresh. Never reset, stash or commit automatically.
+
+The existing evidence subject algorithm is reused with a 256 MiB content limit, and rejects unsupported entries such as Git submodule directories. Ignored dependencies, generated/external inputs and symlink targets are not attested. Concurrent mutation followed by restoration can escape before/after checks. This is local advisory freshness, not an immutable snapshot, sandbox, or trusted execution attestation. When binding is unavailable, the dirty analysis remains unverified. Only .cortex output is excluded from fingerprinting; other in-repository nonignored generated outputs can invalidate a binding. The CLI worktree-subject returns digest metadata, not content.
+
+Regression fixture: modified tracked TypeScript, untracked source, actual analysis and strict impact, then a later edit that invalidates both manifest and strict impact. No customer data used.

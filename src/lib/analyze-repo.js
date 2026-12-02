@@ -11,6 +11,7 @@ import { normalizeArchitectureFacts } from "../core/architecture-facts.js";
 import { resolveCsharpTool, getRuntimeIdentifier } from "../core/csharp-analyzer-runtime.js";
 import { generateGraph } from "../core/graph/generate-graph.js";
 import { getCurrentCommit, getWorktreeStatus } from "../core/repo-state.js";
+import { captureAnalysisSubject, sameAnalysisSubject } from "../core/analysis-subject.js";
 import { acquireAnalysisLock, publishJson, contentDigest, finishParallel } from "../core/analysis-snapshot.js";
 
 import { fileURLToPath } from "node:url";
@@ -208,6 +209,8 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
   const publication = acquireAnalysisLock(out);
 
   try {
+    const sourceSubject = sourceStatus === "dirty" ? captureAnalysisSubject(resolvedRepo) : null;
+    let graphIntrinsicDirty = false;
     const repomixConfig = join(ROOT_DIR, "repomix.config.json");
     const artifactPaths = {
       manifest: join(out, "manifest.json"),
@@ -373,6 +376,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       const relations = await readJson(artifactPaths.relations);
       const architectureFacts = normalizeArchitectureFacts({ facts, relations });
       const graph = generateGraph({ repoRoot: resolvedRepo, signatures, facts, relations, architectureFacts });
+      graphIntrinsicDirty = graph.dirty === true;
       const graphDir = join(out, "graph");
 
       await ensureDir(graphDir);
@@ -429,6 +433,25 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
         ...(skipRepomix ? ["--skip-repomix"] : [])
       ]);
     }, log);
+
+    // All writers are still under the publication lock. Bind a dirty snapshot
+    // only when the captured source bytes agree before and after the full build.
+    if (sourceSubject?.status === "bound" &&
+        sourceSubject.head === sourceCommit &&
+        sameAnalysisSubject(sourceSubject, captureAnalysisSubject(resolvedRepo))) {
+      const manifest = await readJson(artifactPaths.manifest);
+      const graphManifest = await readJson(artifactPaths.graphManifest);
+      if (manifest.commit === sourceCommit && graphManifest.commit === sourceCommit &&
+          manifest.generationId === publication.generationId &&
+          graphManifest.generationId === publication.generationId) {
+        manifest.sourceSubject = sourceSubject;
+        manifest.worktreeStatus = "dirty";
+        graphManifest.sourceSubject = sourceSubject;
+        graphManifest.dirty = graphIntrinsicDirty;
+        publishJson(artifactPaths.graphManifest, graphManifest);
+        publishJson(artifactPaths.manifest, manifest);
+      }
+    }
   } catch (err) {
     await fsExtra.remove(join(out,"manifest.json"));
     await fsExtra.remove(join(out,"graph","manifest.json"));

@@ -7,6 +7,7 @@ import { fileURLToPath } from "url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 import { spawnSync } from "child_process";
 import { readPublishedManifest } from "./analysis-snapshot.js";
+import { captureAnalysisSubject, sameAnalysisSubject } from "./analysis-subject.js";
 
 const CLI_PATH = join(__dirname, "..", "..", "cli", "index.js");
 
@@ -36,6 +37,9 @@ function isManifestFresh(manifestPath, repoPath, options = {}) {
         if (manifest.commit !== head) return false;
         // A custom commit reader may represent a synthetic repository in tests.
         const readStatus = options.getWorktreeStatus || (options.getCurrentCommit ? null : getWorktreeStatus);
+        if (manifest.sourceSubject) {
+            return sameAnalysisSubject(manifest.sourceSubject, captureAnalysisSubject(repoPath));
+        }
         return readStatus ? manifest.worktreeStatus === "clean" && readStatus(repoPath) === "clean" : true;
     } catch {
         return false;

@@ -24,6 +24,7 @@ export function readGraphSnapshot(graphDir) {
     }
     const rootManifest=read(join(root,"manifest.json"),null);
     if(rootManifest?.generationId!==metadata.generationId)throw Error("Graph generation is not published by root manifest");
+    if(contentDigest(rootManifest.sourceSubject??null)!==contentDigest(metadata.sourceSubject??null))throw Error("Graph and root subject binding mismatch");
     assertAnalysisReadable(root);
   }
   return {nodes,edges,indexes,manifest:metadata,integrity:metadata.generationId?"checked":"legacy-unverified"};

@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { isManifestFresh } from "../../src/core/repo-state.js";
+import { loadGraph } from "../../src/core/graph/load-graph.js";
+import { traceImpact } from "../../src/tools/trace-impact/index.js";
+
+test("dirty analysis is bound to edited bytes and rejects later changes",{timeout:120000},t=>{
+ const root=mkdtempSync(join(tmpdir(),"cortex-dirty-"));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const run=(command,args)=>{
+   const r=spawnSync(command,args,{cwd:root,encoding:"utf8",timeout:60000});
+   assert.equal(r.status,0,r.stderr||r.stdout||r.error?.message);
+   return r.stdout;
+ };
+ run("git",["init","-q"]);
+ writeFileSync(join(root,"source.ts"),"export function add(x:number){return x+1;}");
+ run("git",["add","source.ts"]);
+ run("git",["-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","-qm","fixture"]);
+ writeFileSync(join(root,"source.ts"),"export function add(x:number){return x+2;}\nexport function sum(){return add(3);}");
+ writeFileSync(join(root,"extra.ts"),"export const extra=1;");
+ const cli=fileURLToPath(new URL("../../cli/index.js",import.meta.url));
+ run(process.execPath,[cli,"analyze",root,"--out",join(root,".cortex"),"--no-install"]);
+ const path=join(root,".cortex","manifest.json");
+ const manifest=JSON.parse(readFileSync(path,"utf8"));
+ assert.equal(manifest.worktreeStatus,"dirty");
+ assert.equal(manifest.sourceSubject.status,"bound");
+ assert.equal(JSON.parse(run(process.execPath,[cli,"worktree-subject","--repo",root])).digest,manifest.sourceSubject.digest);
+ assert.equal(isManifestFresh(path,root),true);
+ const graph=loadGraph(join(root,".cortex","graph"),{repoRoot:root});
+ assert.equal(graph.lifecycle.subjectMatches,true);
+ assert.equal(graph.lifecycle.dirty,false);
+ const impact=traceImpact(graph,"typescript:source.ts:add",{direction:"reverse",strict:true});
+ assert.equal(impact.errors.length,0);
+ assert.ok(impact.directImpact.some(x=>x.nodeId==="typescript:source.ts:sum"));
+ writeFileSync(join(root,"extra.ts"),"export const extra=2;");
+ assert.equal(isManifestFresh(path,root),false);
+ const stale=loadGraph(join(root,".cortex","graph"),{repoRoot:root});
+ assert.equal(stale.lifecycle.stale,true);
+ assert.ok(traceImpact(stale,"typescript:source.ts:add",{direction:"reverse",strict:true}).errors.length);
+});
