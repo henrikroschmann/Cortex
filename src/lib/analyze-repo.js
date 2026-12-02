@@ -215,7 +215,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
   const log = options.log || (() => { });
   const stdio = options.stdio || "inherit";
   const run = createRunner(stdio);
-  const skipRepomix = options.skipRepomix === true;
+  const skipRepomix = options.skipRepomix !== false;
 
   await ensureDir(out);
 
@@ -241,8 +241,9 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       graphFacts: join(out, "graph", "facts.json"),
       graphManifest: join(out, "graph", "manifest.json"),
     };
-    const resume = !hasFile(artifactPaths.manifest)
-      && Object.values(artifactPaths).some(filePath => filePath !== artifactPaths.manifest && hasFile(filePath));
+    // Partial artifacts have no verified input fingerprint. Always rebuild.
+    const resume = false;
+    await fsExtra.remove(artifactPaths.manifest);
 
     if (skipRepomix) {
       log("-> RepoMix full skipped (--skip-repomix)");
@@ -253,8 +254,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       // RepoMix full and compressed are independent — run in parallel.
       await Promise.all([
         runGeneratedStep("RepoMix full", artifactPaths.repomixFull, async () => {
-          await run("npx", [
-            "repomix",
+          await run("repomix", [
             resolvedRepo,
             "--config",
             repomixConfig,
@@ -264,8 +264,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
         }, { log, resume }),
 
         runGeneratedStep("RepoMix compressed", artifactPaths.repomixCompressed, async () => {
-          await run("npx", [
-            "repomix",
+          await run("repomix", [
             resolvedRepo,
             "--config",
             repomixConfig,

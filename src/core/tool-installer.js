@@ -73,7 +73,7 @@ async function checkTool(toolName) {
     }
 
     try {
-        await execa(config.binary.split(" ")[0], config.versionCheck.slice(1), {
+        await execa(config.versionCheck[0], config.versionCheck.slice(1), {
             stdio: "ignore",
         });
         return true;

@@ -14,6 +14,14 @@ function getCurrentCommit(repoPath) {
     return result.status === 0 ? result.stdout.trim() : null;
 }
 
+// Generated Cortex artifacts do not represent source edits. Other visible
+// tracked and untracked changes invalidate a HEAD-only analysis cache.
+function getWorktreeStatus(repoPath) {
+    const result = spawnSync("git", ["-C", repoPath, "status", "--porcelain", "--untracked-files=normal", "--", ".", ":(exclude).cortex"], { encoding: "utf8", timeout: 5000 });
+    if (result.status !== 0 || result.error) return "unknown";
+    return result.stdout.trim() ? "dirty" : "clean";
+}
+
 function isManifestFresh(manifestPath, repoPath, options = {}) {
     if (!existsSync(manifestPath)) return false;
 
@@ -24,7 +32,10 @@ function isManifestFresh(manifestPath, repoPath, options = {}) {
 
         if (!head) return true;
         if (!manifest.commit || manifest.commit === "unknown") return false;
-        return manifest.commit === head;
+        if (manifest.commit !== head) return false;
+        // A custom commit reader may represent a synthetic repository in tests.
+        const readStatus = options.getWorktreeStatus || (options.getCurrentCommit ? null : getWorktreeStatus);
+        return readStatus ? readStatus(repoPath) === "clean" : true;
     } catch {
         return false;
     }
@@ -83,6 +94,7 @@ export {
     defaultRunAnalysis,
     ensureAnalyzedRepo,
     getCurrentCommit,
+    getWorktreeStatus,
     isManifestFresh,
 };
 
@@ -90,5 +102,6 @@ export default {
     defaultRunAnalysis,
     ensureAnalyzedRepo,
     getCurrentCommit,
+    getWorktreeStatus,
     isManifestFresh,
 };
