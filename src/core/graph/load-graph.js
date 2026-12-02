@@ -3,6 +3,7 @@ import { getCurrentCommit, getWorktreeStatus } from "../repo-state.js";
 import { captureAnalysisSubject, sameAnalysisSubject } from "../analysis-subject.js";
 import { readGraphSnapshot } from "./snapshot.js";
 import { validateGraph } from "./validate-graph.js";
+import { analyzerIdentity, sameAnalyzerIdentity } from "../analyzer-identity.js";
 
 function repoRootFromGraphDir(graphDir) {
   const absolute = resolve(graphDir);
@@ -22,6 +23,7 @@ export function loadGraph(graphDir = ".cortex/graph", options = {}) {
   const bound = Boolean(manifest.sourceSubject);
   const subjectMatches = bound && sameAnalysisSubject(manifest.sourceSubject, captureAnalysisSubject(repoRoot));
 
+  const analyzerMismatch=Boolean(manifest.generationId)&&!sameAnalyzerIdentity(manifest.analyzer,analyzerIdentity());
   const lifecycle = {
     version: manifest.version || "unknown",
     commit: manifest.commit || "unknown",
@@ -32,7 +34,8 @@ export function loadGraph(graphDir = ".cortex/graph", options = {}) {
     worktreeStatus,
     integrity,
     dirtyNodes: Array.isArray(manifest.dirtyNodes) ? manifest.dirtyNodes : [],
-    stale: (commit !== "unknown" && manifest.commit !== commit) || (bound && !subjectMatches),
+    stale: analyzerMismatch || (commit !== "unknown" && manifest.commit !== commit) || (bound && !subjectMatches),
+    analyzerMismatch,
     confidencePenalty: 0,
     warnings: [],
   };
@@ -53,6 +56,7 @@ export function loadGraph(graphDir = ".cortex/graph", options = {}) {
     lifecycle.warnings.push(subjectMatches ? "Graph is bound to the current uncommitted source snapshot; advisory only" : "Repository has uncommitted changes; graph is advisory");
   }
   if (bound && !subjectMatches) lifecycle.warnings.push("Source snapshot changed or could not be verified; rebuild analysis");
+  if(analyzerMismatch)lifecycle.warnings.push("Analysis analyzer identity is missing or incompatible; rebuild the snapshot.");
   if (lifecycle.stale) {
     lifecycle.confidencePenalty += 0.2;
     lifecycle.warnings.push(`Graph was built for commit ${lifecycle.commit} but current HEAD is ${commit}`);

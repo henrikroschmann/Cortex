@@ -4,6 +4,7 @@ import { resolve } from "path";
 import { loadGraph } from "../../core/graph/load-graph.js";
 import { discoverTargets } from "../../core/context/discovery.js";
 import { readPublishedManifest } from "../../core/analysis-snapshot.js";
+import { analyzerIdentity,sameAnalyzerIdentity } from "../../core/analyzer-identity.js";
 import { buildContextAuditReport, buildTokenLedger } from "../../core/context/reporting.js";
 import { classifyTaskIntent, getTierArtifacts } from "../../core/task-routing.js";
 
@@ -12,7 +13,9 @@ function readManifest(repoPath, outDir = ".cortex") {
   if (!existsSync(manifestPath)) {
     throw new Error(`manifest.json not found at ${manifestPath}`);
   }
-  return { manifestPath, manifest: readPublishedManifest(manifestPath) };
+  const manifest=readPublishedManifest(manifestPath);
+  if(manifest.generationId&&!sameAnalyzerIdentity(manifest.analyzer,analyzerIdentity()))throw Error("Analysis analyzer identity missing or incompatible; rebuild analysis");
+  return { manifestPath, manifest };
 }
 
 export function registerContextCommands(program) {

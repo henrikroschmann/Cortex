@@ -8,6 +8,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 import { spawnSync } from "child_process";
 import { readPublishedManifest } from "./analysis-snapshot.js";
 import { captureAnalysisSubject, sameAnalysisSubject } from "./analysis-subject.js";
+import { analyzerIdentity, sameAnalyzerIdentity } from "./analyzer-identity.js";
 
 const CLI_PATH = join(__dirname, "..", "..", "cli", "index.js");
 
@@ -29,6 +30,7 @@ function isManifestFresh(manifestPath, repoPath, options = {}) {
 
     try {
         const manifest = readPublishedManifest(manifestPath);
+        if(manifest.generationId&&!sameAnalyzerIdentity(manifest.analyzer,analyzerIdentity()))return false;
         const readCurrentCommit = options.getCurrentCommit || getCurrentCommit;
         const head = readCurrentCommit(repoPath);
 

@@ -13,6 +13,7 @@ import { generateGraph } from "../core/graph/generate-graph.js";
 import { getCurrentCommit, getWorktreeStatus } from "../core/repo-state.js";
 import { captureAnalysisSubject, sameAnalysisSubject } from "../core/analysis-subject.js";
 import { finalizeManifestAccounting } from "../core/context/manifest-accounting.js";
+import { analyzerIdentity, sameAnalyzerIdentity } from "../core/analyzer-identity.js";
 import { acquireAnalysisLock, publishJson, contentDigest, finishParallel } from "../core/analysis-snapshot.js";
 
 import { fileURLToPath } from "node:url";
@@ -207,6 +208,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
   const skipRepomix = options.skipRepomix !== false;
   const sourceCommit = getCurrentCommit(resolvedRepo) || "unknown";
   const sourceStatus = getWorktreeStatus(resolvedRepo);
+  const analyzer = analyzerIdentity();
 
   await ensureDir(out);
   const publication = acquireAnalysisLock(out);
@@ -391,6 +393,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       await writeJson(artifactPaths.graphIndexes, graph.indexes);
       publishJson(artifactPaths.graphManifest, {
         generationId: publication.generationId,
+        analyzer,
         artifactDigests: {nodes:contentDigest(graph.nodes),edges:contentDigest(graph.edges),indexes:contentDigest(graph.indexes)},
         version: graph.version,
         commit: graph.commit,
@@ -439,24 +442,26 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       ]);
     }, log);
 
-    // All writers are still under the publication lock. Bind a dirty snapshot
-    // only when the captured source bytes agree before and after the full build.
+    // Publish analyzer provenance in both manifests under the existing lock.
+    // The pinned Git revision identifies the analyzer source, not a signed
+    // attestation of the native executable or external build dependencies.
+    if(!sameAnalyzerIdentity(analyzer,analyzerIdentity()))throw Error("Analyzer revision changed during analysis");
+    const manifest = await readJson(artifactPaths.manifest);
+    const graphManifest = await readJson(artifactPaths.graphManifest);
+    if(manifest.generationId!==publication.generationId||graphManifest.generationId!==publication.generationId)throw Error("Analysis generation changed");
+    manifest.analyzer=analyzer;
+    manifest.analysisOptions={semanticCsharp:options.semanticCsharp===true,repomix:!skipRepomix};
     if (sourceSubject?.status === "bound" &&
         sourceSubject.head === sourceCommit &&
-        sameAnalysisSubject(sourceSubject, captureAnalysisSubject(resolvedRepo))) {
-      const manifest = await readJson(artifactPaths.manifest);
-      const graphManifest = await readJson(artifactPaths.graphManifest);
-      if (manifest.commit === sourceCommit && graphManifest.commit === sourceCommit &&
-          manifest.generationId === publication.generationId &&
-          graphManifest.generationId === publication.generationId) {
-        manifest.sourceSubject = sourceSubject;
-        manifest.worktreeStatus = "dirty";
-        graphManifest.sourceSubject = sourceSubject;
-        graphManifest.dirty = graphIntrinsicDirty;
-        publishJson(artifactPaths.graphManifest, graphManifest);
-        publishJson(artifactPaths.manifest, finalizeManifestAccounting(manifest));
-      }
+        sameAnalysisSubject(sourceSubject, captureAnalysisSubject(resolvedRepo)) &&
+        manifest.commit === sourceCommit && graphManifest.commit === sourceCommit) {
+      manifest.sourceSubject = sourceSubject;
+      manifest.worktreeStatus = "dirty";
+      graphManifest.sourceSubject = sourceSubject;
+      graphManifest.dirty = graphIntrinsicDirty;
     }
+    publishJson(artifactPaths.graphManifest, graphManifest);
+    publishJson(artifactPaths.manifest, finalizeManifestAccounting(manifest));
   } catch (err) {
     await fsExtra.remove(join(out,"manifest.json"));
     await fsExtra.remove(join(out,"graph","manifest.json"));

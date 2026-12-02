@@ -18,6 +18,9 @@ test("writer lock and atomic manifest publication prevent mixed graph generation
  assert.throws(()=>readPublishedManifest(join(root,"manifest.json")),/publication in progress/);
  lock.release();
  assert.equal(readGraphSnapshot(graph).integrity,"checked");
+ publishJson(join(root,"manifest.json"),{generationId:lock.generationId,analyzer:{revision:"different"}});
+ assert.throws(()=>readGraphSnapshot(graph),/analyzer identity mismatch/);
+ publishJson(join(root,"manifest.json"),{generationId:lock.generationId});
  publishJson(join(graph,"nodes.json"),[{id:"unexpected"}]);
  assert.throws(()=>readGraphSnapshot(graph),/integrity mismatch/);
  publishJson(join(graph,"nodes.json"),nodes);
