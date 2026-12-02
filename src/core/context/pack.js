@@ -131,6 +131,7 @@ export function buildContextPack({
   }));
   const memory = findScopedMemoryEntries({
     memoryDir,
+    query: task,
     files,
     symbols,
     authorizer,
@@ -156,6 +157,7 @@ export function buildContextPack({
       tests: files.filter(file => /(^|[./\\])test|spec/i.test(file)),
       rules: [],
       memory: memory.included,
+      memory_omitted_count: memory.omitted_count || 0,
       memory_warnings: memoryWarnings,
     },
     excluded: {

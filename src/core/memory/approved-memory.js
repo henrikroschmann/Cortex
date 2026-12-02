@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join, resolve } from "node:path";
 import { recordDirectory } from "../security/paths.js";
 import { assertFreshEvidence, digest } from "../proposals/subject.js";
+import { rankMemory } from "./retrieval.js";
 import { createCapabilityAuthorizer, loadCapabilityToken } from "../capabilities/authorizer.js";
 
 const ACCEPTED_FILE = "accepted-memory.jsonl";
@@ -181,8 +182,12 @@ export function acceptMemory({
 
   mkdirSync(resolve(memoryDir), { recursive: true });
   const acceptedPath = join(resolve(memoryDir), ACCEPTED_FILE);
+  const previous = new Map(readJsonl(acceptedPath).map(entry => [entry.id, entry]));
   for (const entry of accepted) {
-    appendJsonl(acceptedPath, entry);
+    const prior = previous.get(entry.id);
+    if (prior && (prior.claim !== entry.claim || prior.evidence_subject !== entry.evidence_subject)) throw Error(`memory entry ${entry.id} conflicts with accepted evidence`);
+    if (!prior) appendJsonl(acceptedPath, entry);
+    previous.set(entry.id, entry);
   }
 
   writeFileSync(join(files.dir, "memory-accepted.json"), JSON.stringify({
@@ -396,6 +401,8 @@ export function findScopedMemoryEntries({
   authorizer,
   token,
   actor,
+  query = "",
+  limit = 20,
 } = {}) {
   if (!memoryDir) return { included: [], excluded: [] };
 
@@ -460,7 +467,8 @@ export function findScopedMemoryEntries({
     });
   }
 
-  return { included, excluded };
+  const ranked = rankMemory(included, {query,limit});
+  return { included: ranked, excluded, omitted_count: included.length-ranked.length };
 }
 
 export default {

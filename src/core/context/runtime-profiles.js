@@ -10,6 +10,14 @@ const CONTEXT_WINDOW_PROFILES = {
     reserveOutputTokens: 2_048,
     reserveToolTokens: 4_096,
   },
+  "local-96k": {
+    id: "local-96k", displayName: "Local 96k", maxContextTokens: 98_304,
+    reserveOutputTokens: 8_192, reserveToolTokens: 8_192,
+  },
+  "local-175k": {
+    id: "local-175k", displayName: "Local 175k", maxContextTokens: 175_000,
+    reserveOutputTokens: 12_000, reserveToolTokens: 16_000,
+  },
   "cloud-200k": {
     id: "cloud-200k",
     displayName: "Hosted 200k",
@@ -45,7 +53,7 @@ function listContextWindowProfiles() {
 }
 
 function getContextWindowProfile(profileId = DEFAULT_CONTEXT_WINDOW_PROFILE) {
-  const selected = CONTEXT_WINDOW_PROFILES[profileId] || CONTEXT_WINDOW_PROFILES[DEFAULT_CONTEXT_WINDOW_PROFILE];
+  const selected = Object.hasOwn(CONTEXT_WINDOW_PROFILES, profileId) ? CONTEXT_WINDOW_PROFILES[profileId] : CONTEXT_WINDOW_PROFILES[DEFAULT_CONTEXT_WINDOW_PROFILE];
   return withUsableInputTokens(selected);
 }
 
@@ -56,6 +64,7 @@ function resolveBudgetWindow({
 } = {}) {
   const profile = getContextWindowProfile(modelProfile);
   const warnings = [];
+  if (!Object.hasOwn(CONTEXT_WINDOW_PROFILES, modelProfile)) warnings.push(`Unknown context profile "${modelProfile}"; using ${DEFAULT_CONTEXT_WINDOW_PROFILE}.`);
   const policyDefaultBudget = normalizePositiveInteger(tokenPolicy?.defaultBudgetTokens);
   const policyMaxBudget = normalizePositiveInteger(tokenPolicy?.maxBudgetTokens);
   const requestedBudgetTokens = normalizePositiveInteger(budgetTokens);
