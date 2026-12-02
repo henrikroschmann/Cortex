@@ -290,9 +290,11 @@ function buildBudgetedRepoMapPlan({
     excludedArtifacts,
     estimatedTokens: sumTokens(manifest, selectedKeys),
     fitsBudget: usedTokens <= budgetWindow.effectiveBudgetTokens,
-    overflowTokens: requestedBudget.overflowTokens,
+    overflowTokens: Math.max(0,usedTokens-budgetWindow.effectiveBudgetTokens),
+    requestedOverflowTokens: requestedBudget.overflowTokens,
     requestedFitsBudget: requestedBudget.fitsBudget,
-    warnings,
+    requestedTierWarnings: requestedBudget.warnings,
+    warnings: [...budgetWindow.warnings,...(selectedKeys.length===0?["No artifact fits the active token budget; request a smaller slice or increase the budget."]:[])],
     rationale: strategyReason === "active-flow-default"
       ? `Using graph-first repo-map loading as the default active-flow path on ${appliedTier}.`
       : `Requested ${appliedTier} tier exceeded budget; selected a repo-map-first slice instead.`,

@@ -1,6 +1,8 @@
 import fsExtra from "fs-extra";
 const { existsSync } = fsExtra;
 import { resolve } from "path";
+import { loadGraph } from "../../core/graph/load-graph.js";
+import { discoverTargets } from "../../core/context/discovery.js";
 import { readPublishedManifest } from "../../core/analysis-snapshot.js";
 import { buildContextAuditReport, buildTokenLedger } from "../../core/context/reporting.js";
 import { classifyTaskIntent, getTierArtifacts } from "../../core/task-routing.js";
@@ -39,6 +41,17 @@ export function registerContextCommands(program) {
         selectedContextPlan,
         budget,
       }, null, 2)}\n`);
+    });
+
+  context
+    .command("discover <task>")
+    .option("--repo <path>", "repository path", ".")
+    .option("--brain <dir>", "analysis output directory", ".cortex")
+    .option("--max-results <n>", "maximum ranked graph targets", Number, 10)
+    .option("--budget <tokens>", "estimated response budget", Number, 1200)
+    .action((task,options)=>{
+      const graph=loadGraph(resolve(options.repo,options.brain,"graph"),{repoRoot:options.repo});
+      process.stdout.write(JSON.stringify(discoverTargets(graph,task,{maxResults:options.maxResults,budgetTokens:options.budget}))+"\n");
     });
 
   context

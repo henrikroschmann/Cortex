@@ -2,6 +2,7 @@ import { loadGraph } from "../../core/graph/load-graph.js";
 import { buildContextPack } from "../../core/context-pack.js";
 import { buildTaskEnvelope, getSkillWithContext, listSkills } from "../../core/task-orchestrator.js";
 import { traceImpact } from "../../tools/trace-impact/index.js";
+import { compactImpact } from "../../tools/trace-impact/compact.js";
 
 export function registerGraphContextCommands(program) {
   program
@@ -11,17 +12,25 @@ export function registerGraphContextCommands(program) {
     .option("--min-confidence <n>", "minimum path confidence", value => Number.parseFloat(value), 0.1)
     .option("--direction <mode>", "traversal direction: forward, reverse, or both", "forward")
     .option("--strict", "refuse stale or dirty graph data", false)
+    .option("--compact", "bounded ranked response for agent use", false)
+    .option("--max-results <n>", "compact result count", Number, 20)
+    .option("--budget-tokens <n>", "compact estimated response token budget", Number, 2000)
+    .option("--max-edges <n>", "maximum edge examinations", Number)
+    .option("--no-evidence", "omit compact evidence paths")
     .action((symbol, options) => {
       try {
         const graph = loadGraph(options.graph);
-        const result = traceImpact(graph, symbol, {
+        const trace = options.compact ? compactImpact : traceImpact;
+        const result = trace(graph, symbol, {
+          maxResults:options.maxResults,budgetTokens:options.budgetTokens,includeEvidence:options.evidence,
+          maxEdges:options.maxEdges ?? (options.compact ? 3000 : 20000),
           maxDepth: options.maxDepth,
           minConfidence: options.minConfidence,
           direction: options.direction,
           strict: options.strict,
         });
 
-        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+        process.stdout.write(`${JSON.stringify(result, null, options.compact ? 0 : 2)}\n`);
         if (result.errors.length > 0) {
           process.exit(1);
         }

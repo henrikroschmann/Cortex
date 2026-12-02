@@ -4,6 +4,7 @@ import { resolve, join, dirname } from "path";
 import { spawnSync } from "child_process";
 import { getWorktreeStatus } from "../../core/repo-state.js";
 import { publishJson } from "../../core/analysis-snapshot.js";
+import { finalizeManifestAccounting } from "../../core/context/manifest-accounting.js";
 import { buildTierBudget } from "../../core/context/budget-profile.js";
 import { buildRepoMap } from "../../core/context/repo-map.js";
 import {
@@ -257,4 +258,4 @@ manifest = buildManifest({
 });
 
 ensureDirSync(dirname(out));
-publishJson(out, manifest);
+publishJson(out, finalizeManifestAccounting(manifest));

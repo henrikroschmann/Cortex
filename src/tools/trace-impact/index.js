@@ -7,6 +7,7 @@ const DEFAULT_OPTIONS = {
   minConfidence: 0.1,
   direction: "forward",
   strict: false,
+  maxEdges: 20000,
 };
 
 function nodeFile(node) {
@@ -271,6 +272,9 @@ function strictLifecycleErrors(graph, startNodeId) {
 
 export function traceImpact(inputGraph, startNodeId, options = {}) {
   const opts = { ...DEFAULT_OPTIONS, ...options };
+  if (!Number.isInteger(opts.maxDepth) || opts.maxDepth < 1 || opts.maxDepth > 8 ||
+      !Number.isInteger(opts.maxEdges) || opts.maxEdges < 1 || opts.maxEdges > 100000 ||
+      !["forward","reverse","both"].includes(opts.direction) || !Number.isFinite(opts.minConfidence) || opts.minConfidence < 0 || opts.minConfidence > 1) throw Error("Invalid impact traversal limits");
   const result = resultBase(startNodeId);
   const graph = graphWithIndexes(inputGraph || {});
   const validation = validateGraph(graph);
@@ -325,7 +329,8 @@ export function traceImpact(inputGraph, startNodeId, options = {}) {
     return result;
   }
 
-  const impacts = [];
+  const bestImpacts = new Map();
+  let examinedEdges = 0, traversalTruncated = false;
   const queue = [{
     nodeId: startNodeId,
     depth: 0,
@@ -335,11 +340,14 @@ export function traceImpact(inputGraph, startNodeId, options = {}) {
   const bestByNodeDepth = new Map();
   const dirtyNodes = new Set(graph.lifecycle?.dirtyNodes || []);
 
-  while (queue.length > 0) {
-    const current = queue.shift();
+  traversal: for (let cursor = 0; cursor < queue.length; cursor++) {
+    const current = queue[cursor];
+    if (current.depth && (bestByNodeDepth.get(`${current.nodeId}:${current.depth}`) || 0) > current.confidence) continue;
     if (current.depth >= opts.maxDepth) continue;
 
     for (const { edge, nextNodeId, traversal } of edgesFor(graph, current.nodeId, opts.direction)) {
+      if (examinedEdges >= opts.maxEdges) { traversalTruncated = true; break traversal; }
+      examinedEdges++;
       if (!ImpactEdgeTypes.has(edge.type)) continue;
       if (!graph.indexes.nodesById[nextNodeId]) continue;
       if (nextNodeId === startNodeId || pathHasNode(current.path, nextNodeId)) continue;
@@ -371,7 +379,10 @@ export function traceImpact(inputGraph, startNodeId, options = {}) {
       const depth = current.depth + 1;
       const via = edge.type;
 
-      impacts.push({ nodeId: nextNodeId, depth, via, confidence, path });
+      const previous = bestImpacts.get(nextNodeId);
+      if (!previous || depth < previous.depth || (depth === previous.depth && confidence > previous.confidence)) {
+        bestImpacts.set(nextNodeId, { nodeId: nextNodeId, depth, via, confidence, path });
+      }
 
       const key = `${nextNodeId}:${depth}`;
       if ((bestByNodeDepth.get(key) || 0) >= confidence) continue;
@@ -380,6 +391,9 @@ export function traceImpact(inputGraph, startNodeId, options = {}) {
     }
   }
 
+  const impacts = [...bestImpacts.values()].sort((a,b)=>a.depth-b.depth || b.confidence-a.confidence || a.nodeId.localeCompare(b.nodeId));
+  result.traversal = {examinedEdges,maxEdges:opts.maxEdges,maxDepth:opts.maxDepth,truncated:traversalTruncated};
+  if(traversalTruncated) result.warnings.push("Edge examination limit reached; impact result is partial.");
   if (impacts.length === 0) {
     result.warnings.push("No impact edges found. Graph may be incomplete.");
   }

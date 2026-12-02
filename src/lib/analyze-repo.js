@@ -12,6 +12,7 @@ import { resolveCsharpTool, getRuntimeIdentifier } from "../core/csharp-analyzer
 import { generateGraph } from "../core/graph/generate-graph.js";
 import { getCurrentCommit, getWorktreeStatus } from "../core/repo-state.js";
 import { captureAnalysisSubject, sameAnalysisSubject } from "../core/analysis-subject.js";
+import { finalizeManifestAccounting } from "../core/context/manifest-accounting.js";
 import { acquireAnalysisLock, publishJson, contentDigest, finishParallel } from "../core/analysis-snapshot.js";
 
 import { fileURLToPath } from "node:url";
@@ -449,7 +450,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
         graphManifest.sourceSubject = sourceSubject;
         graphManifest.dirty = graphIntrinsicDirty;
         publishJson(artifactPaths.graphManifest, graphManifest);
-        publishJson(artifactPaths.manifest, manifest);
+        publishJson(artifactPaths.manifest, finalizeManifestAccounting(manifest));
       }
     }
   } catch (err) {
