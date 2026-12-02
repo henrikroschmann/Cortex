@@ -40,7 +40,7 @@ function typeOf(value) {
 function validateType(schemaType, value) {
   const actual = typeOf(value);
   const allowed = Array.isArray(schemaType) ? schemaType : [schemaType];
-  if (allowed.includes("number") && actual === "number" && Number.isFinite(value)) return true;
+  if (actual === "number") return (allowed.includes("number") && Number.isFinite(value)) || (allowed.includes("integer") && Number.isInteger(value));
   return allowed.includes(actual);
 }
 
@@ -53,6 +53,11 @@ function validate(schema, value, path = "$") {
 
   if (schema.type && !validateType(schema.type, value)) {
     return [`${path} expected ${JSON.stringify(schema.type)} but got ${typeOf(value)}`];
+  }
+
+  if (typeof value === "number") {
+    if (schema.minimum !== undefined && value < schema.minimum) errors.push(`${path} below minimum ${schema.minimum}`);
+    if (schema.maximum !== undefined && value > schema.maximum) errors.push(`${path} above maximum ${schema.maximum}`);
   }
 
   if (schema.enum && !schema.enum.some(item => Object.is(item, value))) {
@@ -145,6 +150,14 @@ function writeCapability(path) {
     human_approval_required: true,
   });
 }
+
+test("schema fixture validates integer bounds without weakening numeric constraints",()=>{
+  const schema={type:"integer",minimum:0,maximum:5};
+  assert.deepEqual(validate(schema,3),[]);
+  assert.ok(validate(schema,1.5).length);
+  assert.ok(validate(schema,-1).length);
+  assert.ok(validate(schema,6).length);
+});
 
 test("runtime artifacts validate against documented schemas", () => {
   const root = mkdtempSync(join(tmpdir(), "cortex-schema-contracts-"));
