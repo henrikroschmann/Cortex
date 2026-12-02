@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { captureSubject, evidenceBinding, assertFreshEvidence } from "../../../src/core/proposals/subject.js";
+test("subject binds worktree bytes and plan, not just HEAD",t=>{
+ const root=mkdtempSync(join(tmpdir(),"cortex-subject-"));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const git=(...args)=>execFileSync("git",["-C",root,...args],{stdio:"ignore"});
+ git("init");writeFileSync(join(root,"code.js"),"const a=1;");git("add","code.js");git("-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","-m","fixture");
+ const before=captureSubject(root);assert.equal(before.status,"bound");
+ mkdirSync(join(root,".cortex"));writeFileSync(join(root,".cortex","output.json"),"{}");
+ assert.equal(captureSubject(root).digest,before.digest);
+ const plan=["node --version"];
+ const binding=evidenceBinding({before,after:captureSubject(root),plan,token:{}});
+ const result={status:"pass",results:[{command:plan[0],status:0,outcome:"passed"}],binding};
+ assert.equal(assertFreshEvidence(result,plan).status,"bound");
+ assert.throws(()=>assertFreshEvidence(result,["npm test"]));
+ writeFileSync(join(root,"code.js"),"const a=2;");
+ assert.throws(()=>assertFreshEvidence(result,plan),/subject changed/);
+ assert.equal(evidenceBinding({before,after:captureSubject(root),plan,token:{}}).status,"stale");
+});

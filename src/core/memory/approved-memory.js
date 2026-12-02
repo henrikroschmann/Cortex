@@ -1,6 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { recordDirectory } from "../security/paths.js";
+import { assertFreshEvidence, digest } from "../proposals/subject.js";
 import { createCapabilityAuthorizer, loadCapabilityToken } from "../capabilities/authorizer.js";
 
 const ACCEPTED_FILE = "accepted-memory.jsonl";
@@ -113,6 +114,7 @@ function loadProposalFiles(proposalsDir, proposalId) {
     approval: readJson(join(dir, "approval.json")),
     memoryUpdate: readJson(join(dir, "memory-update.proposed.json")),
     verification: existsSync(join(dir, "verification.json")) ? readJson(join(dir, "verification.json")) : null,
+    verificationResult: existsSync(join(dir, "verification-result.json")) ? readJson(join(dir, "verification-result.json")) : null,
   };
 }
 
@@ -167,12 +169,15 @@ export function acceptMemory({
     throw new Error(`proposal ${proposalId} verification must pass before memory acceptance`);
   }
 
+  // Legacy approved records can still be inspected but cannot promote new knowledge without bound evidence.
+  const binding = assertFreshEvidence(files.verificationResult, files.verification.plan || []);
+  if (files.approval.scope_digest !== digest({ request: files.request, plan: files.verification.plan, memory: files.memoryUpdate })) throw Error("approved scope changed; create a new proposal");
   const entries = Array.isArray(files.memoryUpdate?.entries) ? files.memoryUpdate.entries : [];
   const accepted = entries.map(entry => validateProposedEntry({
     ...entry,
     human_decision: files.approval.decision_id || files.approval.approval_id || `approval_${proposalId}`,
     verification: entry.verification || files.verification?.plan || null,
-  }, proposalId));
+  }, proposalId)).map(entry => ({ ...entry, evidence_subject: binding.subject.digest, evidence_head: binding.subject.head, evidence_trust: binding.trust }));
 
   mkdirSync(resolve(memoryDir), { recursive: true });
   const acceptedPath = join(resolve(memoryDir), ACCEPTED_FILE);

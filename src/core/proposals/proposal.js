@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { recordDirectory } from "../security/paths.js";
 import { randomUUID, createHash } from "node:crypto";
+import { captureSubject, evidenceBinding, assertFreshEvidence, digest } from "./subject.js";
 import { createCapabilityAuthorizer, loadCapabilityToken } from "../capabilities/authorizer.js";
 import { buildContextPack } from "../context/pack.js";
 import { buildTierBudget } from "../context/budget-profile.js";
@@ -396,6 +397,13 @@ function updateProposalApproval({ proposalsDir = ".cortex/proposals", proposalId
     transitionApproval({ approval, verification: files.verification, status });
   }
 
+  if (status === "scope_approved") {
+    approval.scope_digest = digest({ request: files.request, plan: files.verification?.plan, memory: files.memoryUpdate });
+  }
+  if (status === "approved") {
+    assertFreshEvidence(files.verificationResult, files.verification?.plan || []);
+    if (approval.scope_digest !== digest({ request: files.request, plan: files.verification?.plan, memory: files.memoryUpdate })) throw Error("approved scope changed; create a new proposal");
+  }
   if (status !== undefined) approval.status = status;
   if (decision !== undefined) approval.decision = decision;
   if (decidedBy !== undefined) approval.decided_by = decidedBy;
@@ -527,16 +535,22 @@ function runProposalVerification({ proposalsDir = ".cortex/proposals", proposalI
   if (required.some(command => !verification.plan.includes(command))) {
     return blockedVerificationResult({ proposalId, files, commands: verification.plan, code: "required_check_missing", reason: "Verification plan omits a required check" });
   }
+  if (approval.scope_digest !== digest({ request: files.request, plan: verification.plan, memory: files.memoryUpdate })) {
+    return blockedVerificationResult({proposalId, files, commands: verification.plan, code: "scope_changed", reason: "Approved scope or verification plan changed; create a new proposal"});
+  }
+  const before = captureSubject(repoPath);
   const commandResults = verification.plan.map(command => runVerificationCommand(command, repoPath, timeoutMs));
+  const binding = evidenceBinding({before, after: captureSubject(repoPath), plan: verification.plan, token});
   const failedCount = commandResults.filter(r => r.status !== 0 || (r.status === null && r.error)).length;
-  const status = failedCount === 0 ? "pass" : "fail";
+  const status = failedCount === 0 ? (binding.status === "stale" ? "blocked" : "pass") : "fail";
   const completedAt = new Date().toISOString();
 
   const resultSummary = {
     proposal_id: proposalId,
-    success: failedCount === 0,
+    success: status === "pass",
     status,
-    summary: failedCount === 0
+    binding,
+    summary: binding.status === "stale" ? "Verification changed the source subject; rerun from a stable state." : failedCount === 0
       ? `Verification passed for ${commandResults.length} command(s).`
       : `Verification failed for ${failedCount} of ${commandResults.length} command(s).`,
     commands: verification.plan,
