@@ -116,6 +116,7 @@ async function runLanguageAstSteps({
   hasPython,
   hasCpp,
   pythonRuntime,
+  semanticCsharp,
 }) {
   const astTasks = [];
 
@@ -129,6 +130,7 @@ async function runLanguageAstSteps({
           resolvedRepo,
           "--out",
           artifactPaths.csharpAst,
+          ...(semanticCsharp ? ["--semantic"] : []),
         ]);
       }, log)
     );
@@ -300,6 +302,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       hasPython,
       hasCpp,
       pythonRuntime,
+      semanticCsharp:options.semanticCsharp === true,
     });
 
     await runStep("Merge signatures", async () => {
@@ -373,6 +376,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
 
     await runStep("Graph", async () => {
       const signatures = await readJson(artifactPaths.mergedAst);
+      if(options.semanticCsharp===true&&hasCsharp&&!Object.values(signatures.csharp||{}).some(s=>s.semantic?.mode==="source-only-v1"))throw Error("Semantic C# output missing; rebuild the Cortex native analyzer and retry");
       const facts = await readJson(artifactPaths.facts);
       const relations = await readJson(artifactPaths.relations);
       const architectureFacts = normalizeArchitectureFacts({ facts, relations });

@@ -497,7 +497,7 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
         ));
       }
 
-      for (const invocation of typeDecl.invocations || []) {
+      for (const invocation of (csharpSig.semantic ? [] : typeDecl.invocations || [])) {
         csharpCalls.total++;
         const invocationName = typeof invocation === "string" ? invocation : invocation.name;
         const sources = typeof invocation === "string" || !invocation.sourceMember
@@ -557,6 +557,43 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
         { async: true, crossBoundary: false }
       ));
     }
+  }
+
+  // Semantic methods are keyed by file and compiler documentation identity.
+  // Reuse a unique existing public method only when its declaration signature
+  // and containing type agree; otherwise keep the exact semantic identity.
+  const semanticIds=new Map();
+  const csharpSemantic={mode:"disabled",files:0,total:0,internalResolved:0,interfaceDispatch:0,virtualDispatch:0,externalResolved:0,dynamic:0,unsupported:0,unresolved:0};
+  const legacyMethods=new Map();
+  for(const node of nodes.values()){
+    if(node.language!=="csharp"||node.symbolKind!=="method")continue;
+    const owner=nodes.get(node.container);
+    const key=JSON.stringify([node.file,owner?.attributes?.canonicalId,node.attributes?.signature]);
+    const ids=legacyMethods.get(key)||[];ids.push(node.id);legacyMethods.set(key,ids);
+  }
+  for(const [file,sig] of Object.entries(signatures.csharp||{})){
+    if(sig.semantic?.mode!=="source-only-v1")continue;
+    csharpSemantic.mode="source-only-v1";csharpSemantic.files++;
+    for(const key of ["total","internalResolved","interfaceDispatch","virtualDispatch","externalResolved","dynamic","unsupported","unresolved"])csharpSemantic[key]+=sig.semantic.coverage[key]||0;
+    for(const decl of sig.semantic.declarations||[]){
+      const existing=legacyMethods.get(JSON.stringify([file,csharpTypeId(decl.namespaceName,decl.typeName),decl.signature]))||[];
+      const id=existing.length===1?existing[0]:decl.id;
+      semanticIds.set(decl.id,id);
+      if(nodes.has(id)){
+        const node=nodes.get(id);node.location={file,startLine:decl.line};node.attributes.semanticId=decl.id;
+      }else{
+        addUnique(nodes,{id,type:NodeTypes.SYMBOL,symbolKind:"method",language:"csharp",name:decl.name,file,version:repoCommit,location:{file,startLine:decl.line},attributes:{semanticId:decl.id,signature:decl.signature},semantic:{role:"unknown",confidence:0,tags:[]}});
+        addUnique(edges,makeEdge(`edge:contains:${fileNodeId(file)}:${id}`,EdgeTypes.CONTAINS,fileNodeId(file),id,evidence("typed",file,"Roslyn source declaration",0.9)));
+      }
+    }
+  }
+  for(const [file,sig] of Object.entries(signatures.csharp||{}))for(const call of sig.semantic?.calls||[]){
+    const from=semanticIds.get(call.source),to=semanticIds.get(call.target);
+    if(!from||!to||!nodes.has(from)||!nodes.has(to)){
+      const key=call.dispatch==="interface"?"interfaceDispatch":call.dispatch==="virtual"?"virtualDispatch":"internalResolved";
+      csharpSemantic[key]--;csharpSemantic.unsupported++;continue;
+    }
+    addUnique(edges,makeEdge(`edge:calls:${from}:${to}:${hashId(String(call.line))}`,EdgeTypes.CALLS,from,to,[{type:"typed",file,line:call.line,extractor:"roslyn-source-only",reason:"Compiler-resolved declaration; runtime dispatch not established",weight:0.9}],{resolution:"roslyn-source-only",dispatch:call.dispatch}));
   }
 
   const symbolsByFile = new Map();
@@ -639,7 +676,7 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
     generatedAtUtc: new Date().toISOString(),
     dirty: false,
     dirtyNodes: [],
-    coverage: { typescriptCalls: callCoverage, csharpCalls, droppedDanglingEdges },
+    coverage: { typescriptCalls: callCoverage, csharpCalls, csharpSemantic, droppedDanglingEdges },
     nodes: nodeList,
     edges: edgeList,
     indexes: buildIndexes(nodeList, edgeList),

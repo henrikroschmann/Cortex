@@ -87,6 +87,51 @@
         "droppedDanglingEdges": {
           "type": "integer",
           "minimum": 0
+        },
+        "csharpSemantic": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string"
+            },
+            "files": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "internalResolved": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "interfaceDispatch": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "virtualDispatch": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "externalResolved": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "dynamic": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unsupported": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unresolved": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

@@ -6,10 +6,12 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 var repoOption = new Option<DirectoryInfo>("--repo") { IsRequired = true };
 var outOption = new Option<FileInfo>("--out") { IsRequired = true };
+var semanticOption = new Option<bool>("--semantic", "Opt-in source-only Roslyn compilation (no MSBuild evaluation)");
 
 var rootCommand = new RootCommand("Extract C# signatures");
 rootCommand.AddOption(repoOption);
 rootCommand.AddOption(outOption);
+rootCommand.AddOption(semanticOption);
 
 static string InvocationName(InvocationExpressionSyntax invocation)
 {
@@ -166,7 +168,7 @@ static IEnumerable<object> DbSetSignals(SyntaxTree tree, TypeDeclarationSyntax t
 }
 
 rootCommand.SetHandler(
-    (repo, output) =>
+    (repo, output, semantic) =>
     {
         var files = Directory
             .GetFiles(repo.FullName, "*.cs", SearchOption.AllDirectories)
@@ -179,13 +181,15 @@ rootCommand.SetHandler(
             .ToArray();
 
         var result = new Dictionary<string, object>();
+        var trees = semantic ? files.ToDictionary(file=>file,file=>(SyntaxTree)CSharpSyntaxTree.ParseText(File.ReadAllText(file),path:file)) : null;
+        var semanticAnalyzer = trees is null ? null : new SemanticCalls(repo.FullName,trees.Values.ToArray());
 
         var jsonOptions = new JsonSerializerOptions { WriteIndented = true };
 
         foreach (var file in files)
         {
             var code = File.ReadAllText(file);
-            var tree = CSharpSyntaxTree.ParseText(code);
+            var tree = trees is null ? CSharpSyntaxTree.ParseText(code,path:file) : trees[file];
             var root = tree.GetRoot();
 
             var namespaceName = root.DescendantNodes()
@@ -244,10 +248,10 @@ rootCommand.SetHandler(
                 })
                 .ToArray();
 
-            if (types.Length > 0)
+            if (types.Length > 0 || semanticAnalyzer is not null)
             {
                 var relative = Path.GetRelativePath(repo.FullName, file).Replace("\\", "/");
-                result[relative] = new { @namespace = namespaceName, types };
+                result[relative] = new { @namespace = namespaceName, types, semantic = semanticAnalyzer?.Analyze(tree) };
             }
         }
 
@@ -257,7 +261,8 @@ rootCommand.SetHandler(
         File.WriteAllText(output.FullName, json);
     },
     repoOption,
-    outOption
+    outOption,
+    semanticOption
 );
 
 return await rootCommand.InvokeAsync(args);

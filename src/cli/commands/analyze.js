@@ -19,6 +19,7 @@ export function registerAnalyzeCommands(program) {
     .option("-f, --format <format>", "output format: json, markdown, or both", "both")
     .option("--profile <profile>", "context window profile for tier extraction", "local-32k")
     .option("--budget <tokens>", "optional explicit context budget for tier extraction")
+    .option("--semantic-csharp", "opt-in source-only C# compiler analysis; no MSBuild evaluation")
     .option("--repomix", "explicitly generate full and compressed RepoMix packs")
     .option("--install-tools", "explicitly allow installation of missing RepoMix tools")
     .option("--no-install", "prohibit tool installation (overrides --install-tools)")
@@ -35,6 +36,7 @@ export function registerAnalyzeCommands(program) {
         await analyzeRepo(repoPath, out, {
           stdio: "inherit",
           skipRepomix,
+          semanticCsharp:options.semanticCsharp===true,
           log: message => {
             process.stdout.write(`${message}\n`);
           }

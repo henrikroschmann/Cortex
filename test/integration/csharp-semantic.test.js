@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdtempSync,writeFileSync,readFileSync,rmSync} from "node:fs";
+import {join} from "node:path";
+import {tmpdir} from "node:os";
+import {spawnSync} from "node:child_process";
+import {resolveCsharpTool} from "../../src/core/csharp-analyzer-runtime.js";
+import {generateGraph} from "../../src/core/graph/generate-graph.js";
+import {validateGraph} from "../../src/core/graph/validate-graph.js";
+import {scoreGraphEdges} from "../../src/core/evaluation/graph-accuracy.js";
+
+test("opt-in Roslyn source compiler resolves overload, private, cross-file and interface declarations",{timeout:180000},t=>{
+ const repo=mkdtempSync(join(tmpdir(),"cortex-csharp-semantic-"));t.after(()=>rmSync(repo,{recursive:true,force:true}));
+ writeFileSync(join(repo,"Service.cs"),"namespace Demo; public interface IService { int Run(int x); } public class Service : IService { public int Run(int x)=>Helper(x); public int Run(string x)=>0; private int Helper(int x)=>x+1; }");
+ writeFileSync(join(repo,"Client.cs"),"namespace Demo; public class Client { public int Start(Service s,IService i) { System.Console.WriteLine(1); return s.Run(1)+i.Run(2); } }");
+ const out=join(repo,"ast.json"),tool=resolveCsharpTool();
+ const r=spawnSync(tool.command,[...tool.args,"--repo",repo,"--out",out,"--semantic"],{encoding:"utf8",timeout:170000,maxBuffer:4*1024*1024});
+ assert.equal(r.status,0,r.stderr||r.stdout||r.error?.message);
+ const signatures=JSON.parse(readFileSync(out,"utf8"));
+ const graph=generateGraph({repoRoot:repo,signatures:{csharp:signatures}});
+ assert.equal(validateGraph(graph).valid,true);
+ const calls=graph.edges.filter(e=>e.type==="calls");
+ const find=(file,name,signature)=>graph.nodes.find(n=>n.file===file&&n.name===name&&n.attributes?.signature===signature);
+ const start=find("Client.cs","Start","int Start(Service s, IService i)");
+ const run=find("Service.cs","Run","int Run(int x)");
+ const iface=graph.nodes.find(n=>n.attributes?.semanticId?.includes("M:Demo.IService.Run"));
+ const helper=find("Service.cs","Helper","int Helper(int x)");
+ const concrete=graph.nodes.find(n=>n.attributes?.semanticId?.includes("M:Demo.Service.Run(System.Int32)"));
+ assert.ok(start&&run&&iface&&helper&&concrete);
+ const expected=[{type:"calls",from:start.id,to:concrete.id},{type:"calls",from:start.id,to:iface.id},{type:"calls",from:concrete.id,to:helper.id}];
+ const metrics=scoreGraphEdges(expected,calls);
+ assert.equal(metrics.precision,1,JSON.stringify(metrics));
+ assert.equal(metrics.recall,1,JSON.stringify(metrics));
+ assert.equal(graph.coverage.csharpSemantic.interfaceDispatch,1);
+ assert.equal(graph.coverage.csharpSemantic.externalResolved,1);
+ assert.equal(graph.coverage.csharpSemantic.internalResolved,2);
+ assert.equal(graph.coverage.csharpSemantic.total,4);
+});
