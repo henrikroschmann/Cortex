@@ -576,8 +576,8 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
     const ids=legacyMethods.get(key)||[];ids.push(node.id);legacyMethods.set(key,ids);
   }
   for(const [file,sig] of Object.entries(signatures.csharp||{})){
-    if(sig.semantic?.mode!=="source-only-v1")continue;
-    csharpSemantic.mode="source-only-v1";csharpSemantic.files++;
+    if(!["source-only-v1","msbuild-workspace-v1"].includes(sig.semantic?.mode))continue;
+    csharpSemantic.mode=sig.semantic.mode;csharpSemantic.files++;
     for(const key of ["total","internalResolved","interfaceDispatch","virtualDispatch","externalResolved","dynamic","unsupported","unresolved"])csharpSemantic[key]+=sig.semantic.coverage[key]||0;
     for(const decl of sig.semantic.declarations||[]){
       const existing=legacyMethods.get(JSON.stringify([file,csharpTypeId(decl.namespaceName,decl.typeName),decl.signature]))||[];
@@ -597,7 +597,7 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
       const key=call.dispatch==="interface"?"interfaceDispatch":call.dispatch==="virtual"?"virtualDispatch":"internalResolved";
       csharpSemantic[key]--;csharpSemantic.unsupported++;continue;
     }
-    addUnique(edges,makeEdge(`edge:calls:${from}:${to}:${hashId(String(call.line))}`,EdgeTypes.CALLS,from,to,[{type:"typed",file,line:call.line,extractor:"roslyn-source-only",reason:"Compiler-resolved declaration; runtime dispatch not established",weight:0.9}],{resolution:"roslyn-source-only",dispatch:call.dispatch}));
+    addUnique(edges,makeEdge(`edge:calls:${from}:${to}:${hashId(String(call.line))}`,EdgeTypes.CALLS,from,to,[{type:"typed",file,line:call.line,extractor:sig.semantic.mode==="msbuild-workspace-v1"?"roslyn-msbuild":"roslyn-source-only",reason:"Compiler-resolved declaration; runtime dispatch not established",weight:0.9}],{resolution:sig.semantic.mode==="msbuild-workspace-v1"?"roslyn-msbuild":"roslyn-source-only",dispatch:call.dispatch}));
   }
 
   const symbolsByFile = new Map();

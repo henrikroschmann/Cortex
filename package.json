@@ -29,6 +29,8 @@
     "src",
     "!src/tools/ast-csharp/obj",
     "!src/tools/ast-csharp/bin",
+    "!src/tools/ast-csharp-workspace/bin",
+    "!src/tools/ast-csharp-workspace/obj",
     "!examples",
     "!test",
     "docs",

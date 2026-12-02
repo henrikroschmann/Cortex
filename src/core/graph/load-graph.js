@@ -47,7 +47,8 @@ export function loadGraph(graphDir = ".cortex/graph", options = {}) {
   }
   const csharp = manifest.coverage?.csharpCalls;
   if(manifest.coverage?.csharpSemantic?.mode==="source-only-v1") lifecycle.warnings.push("C# semantic analysis uses source-only compilation; project references, MSBuild configuration and runtime dispatch are not established.");
-  if(csharp?.files && manifest.coverage?.csharpSemantic?.mode!=="source-only-v1") lifecycle.warnings.push(`C# call coverage is syntactic only: ${csharp.heuristic} local name matches; ${csharp.unresolved} unresolved invocation sites. Cross-file semantic dispatch is not resolved.`);
+  if(manifest.coverage?.csharpWorkspace){const w=manifest.coverage.csharpWorkspace;lifecycle.warnings.push(`C# workspace: ${w.projectsLoaded} projects loaded, ${w.projectsFailed} failed, ${w.projectsWithErrors} with compilation errors, ${w.ambiguousFiles} ambiguous source files excluded; runtime dispatch not established.`);}
+  if(csharp?.files) lifecycle.warnings.push(`C# call coverage is syntactic only: ${csharp.heuristic} local name matches; ${csharp.unresolved} unresolved invocation sites. Cross-file semantic dispatch is not resolved.`);
   if(manifest.coverage?.droppedDanglingEdges) lifecycle.warnings.push(`Graph generation excluded ${manifest.coverage.droppedDanglingEdges} edges with missing endpoints.`);
   if (worktreeStatus === "unknown") {
     lifecycle.warnings.push("Repository worktree freshness could not be established");

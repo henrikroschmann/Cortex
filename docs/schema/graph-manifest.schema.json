@@ -160,6 +160,44 @@
             }
           },
           "additionalProperties": false
+        },
+        "csharpWorkspace": {
+          "type": "object",
+          "properties": {
+            "projectsLoaded": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "projectsFailed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "projectsWithErrors": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "workspaceWarnings": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "workspaceFailures": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "ambiguousFiles": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "excludedFiles": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sourceFiles": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

@@ -4,7 +4,8 @@ import { execa } from "execa";
 import fsExtra from "fs-extra";
 const { existsSync, mkdtemp, ensureDir, readJson, writeJson } = fsExtra;
 import { tmpdir } from "node:os";
-import { join, resolve, dirname } from "node:path";
+import { join, resolve, dirname, relative, isAbsolute, sep } from "node:path";
+import { realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import simpleGit from "simple-git";
 import { normalizeArchitectureFacts } from "../core/architecture-facts.js";
@@ -75,7 +76,7 @@ async function runStep(name, runner, log) {
 }
 
 function createRunner(stdio) {
-  return async (command, args) => execa(command, args, { stdio });
+  return async (command, args, extra={}) => execa(command, args, { stdio, ...extra });
 }
 
 function commandExists(command, args = ["--version"]) {
@@ -200,7 +201,14 @@ async function runLanguageAstSteps({
 }
 
 async function analyzeRepo(repoPath, outDir, options = {}) {
+  if(options.msbuildProject && (!options.trustMsbuild || options.semanticCsharp || isRemoteRepo(repoPath)))throw Error("MSBuild mode requires an explicit trusted local project and cannot be combined with source-only mode");
   const resolvedRepo = await resolveRepoPath(repoPath);
+  let msbuildProject=null;
+  if(options.msbuildProject){
+    const root=realpathSync.native(resolvedRepo);msbuildProject=realpathSync.native(resolve(root,options.msbuildProject));
+    const rel=relative(root,msbuildProject);
+    if(!rel||rel===".."||rel.startsWith(".."+sep)||isAbsolute(rel)||!/\.(csproj|sln)$/i.test(rel))throw Error("MSBuild entry must be an in-repository .csproj or .sln");
+  }
   const out = resolve(outDir);
   const log = options.log || (() => { });
   const stdio = options.stdio || "inherit";
@@ -216,12 +224,14 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
   try {
     const sourceSubject = sourceStatus === "dirty" ? captureAnalysisSubject(resolvedRepo) : null;
     let graphIntrinsicDirty = false;
+    let workspaceCoverage=null;
     const repomixConfig = join(ROOT_DIR, "repomix.config.json");
     const artifactPaths = {
       manifest: join(out, "manifest.json"),
       repomixFull: join(out, "repo-full.xml"),
       repomixCompressed: join(out, "repo-compressed.xml"),
       csharpAst: join(out, "repo_signatures_csharp.json"),
+      csharpWorkspace: join(out,"repo_csharp_workspace.json"),
       tsAst: join(out, "repo_signatures_ts.json"),
       pythonAst: join(out, "repo_signatures_python.json"),
       cppAst: join(out, "repo_signatures_cpp.json"),
@@ -306,6 +316,23 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       pythonRuntime,
       semanticCsharp:options.semanticCsharp === true,
     });
+
+    if(msbuildProject){
+      await runStep("Trusted MSBuild workspace (explicit opt-in; target build logic may execute)",async()=>{
+        await fsExtra.remove(artifactPaths.csharpWorkspace);
+        const worker=join(ROOT_DIR,"tools","ast-csharp-workspace","Cortex.Workspace.csproj");
+        await run("dotnet",["run","--project",worker,"--configuration","Release","--","--repo",resolvedRepo,"--project",msbuildProject,"--out",artifactPaths.csharpWorkspace],{timeout:300000});
+        const report=await readJson(artifactPaths.csharpWorkspace);
+        if(report.mode!=="msbuild-workspace-v1"||!report.coverage?.projectsLoaded||!Object.keys(report.files||{}).length)throw Error("MSBuild workspace produced no usable analysis");
+        const syntax=await readJson(artifactPaths.csharpAst);
+        for(const [file,semantic] of Object.entries(report.files)){
+          if(file.startsWith("../")||isAbsolute(file)||semantic.mode!=="msbuild-workspace-v1")throw Error("Invalid workspace source record");
+          syntax[file]={...(syntax[file]||{namespace:null,types:[]}),semantic};
+        }
+        workspaceCoverage=report.coverage;
+        await writeJson(artifactPaths.csharpAst,syntax);
+      },log);
+    }
 
     await runStep("Merge signatures", async () => {
       await run("node", [
@@ -400,7 +427,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
         generatedAtUtc: graph.generatedAtUtc,
         dirty: graph.dirty || sourceStatus === "dirty" || getWorktreeStatus(resolvedRepo) === "dirty" || sourceCommit !== (getCurrentCommit(resolvedRepo) || "unknown"),
         dirtyNodes: graph.dirtyNodes,
-        coverage: graph.coverage,
+        coverage: {...graph.coverage,...(workspaceCoverage?{csharpWorkspace:workspaceCoverage}:{})},
       });
     }, log);
 
@@ -450,7 +477,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
     const graphManifest = await readJson(artifactPaths.graphManifest);
     if(manifest.generationId!==publication.generationId||graphManifest.generationId!==publication.generationId)throw Error("Analysis generation changed");
     manifest.analyzer=analyzer;
-    manifest.analysisOptions={semanticCsharp:options.semanticCsharp===true,repomix:!skipRepomix};
+    manifest.analysisOptions={semanticCsharp:options.semanticCsharp===true||Boolean(msbuildProject),csharpMode:msbuildProject?"msbuild-workspace-v1":options.semanticCsharp===true?"source-only-v1":"syntax",repomix:!skipRepomix};
     if (sourceSubject?.status === "bound" &&
         sourceSubject.head === sourceCommit &&
         sameAnalysisSubject(sourceSubject, captureAnalysisSubject(resolvedRepo)) &&

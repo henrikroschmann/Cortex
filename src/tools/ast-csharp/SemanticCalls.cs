@@ -7,7 +7,10 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 internal sealed class SemanticCalls
 {
     private readonly string root;
-    private readonly CSharpCompilation compilation;
+    private readonly Dictionary<SyntaxTree,SemanticModel> models = new();
+    private readonly string mode;
+    private readonly Func<IMethodSymbol,IMethodSymbol?>? sourceDefinition;
+    private readonly Func<IMethodSymbol,bool>? isWorkspaceSymbol;
     private readonly Dictionary<(string Path,int Start),Declaration> declarations = new();
     private readonly Dictionary<string,List<Declaration>> byFile = new(StringComparer.Ordinal);
 
@@ -28,17 +31,25 @@ internal sealed class SemanticCalls
     private string Relative(string path) => Path.GetRelativePath(root,path).Replace('\\','/');
     private static int Line(SyntaxNode node) => node.SyntaxTree.GetLineSpan(node.Span).StartLinePosition.Line+1;
 
-    public SemanticCalls(string root,IReadOnlyList<SyntaxTree> trees)
+    private static IReadOnlyList<(Compilation Compilation,SyntaxTree Tree)> SourceModels(IReadOnlyList<SyntaxTree> trees)
     {
-        this.root=root;
         var paths=((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")??"")
             .Split(Path.PathSeparator,StringSplitOptions.RemoveEmptyEntries).Distinct();
         var references=paths.Select(path=>MetadataReference.CreateFromFile(path)).ToArray();
-        compilation=CSharpCompilation.Create("Cortex.SourceAnalysis",trees,references,
+        var compilation=CSharpCompilation.Create("Cortex.SourceAnalysis",trees,references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,allowUnsafe:true));
-        foreach(var tree in trees)
+        return trees.Select(tree=>((Compilation)compilation,tree)).ToArray();
+    }
+
+    public SemanticCalls(string root,IReadOnlyList<SyntaxTree> trees):this(root,SourceModels(trees),"source-only-v1"){}
+
+    public SemanticCalls(string root,IReadOnlyList<(Compilation Compilation,SyntaxTree Tree)> inputs,string mode,
+        Func<IMethodSymbol,IMethodSymbol?>? sourceDefinition=null,Func<IMethodSymbol,bool>? isWorkspaceSymbol=null)
+    {
+        this.root=root;this.mode=mode;this.sourceDefinition=sourceDefinition;this.isWorkspaceSymbol=isWorkspaceSymbol;
+        foreach(var (compilation,tree) in inputs)
         {
-            var model=compilation.GetSemanticModel(tree);
+            var model=compilation.GetSemanticModel(tree);models[tree]=model;
             var file=Relative(tree.FilePath);
             var list=new List<Declaration>();
             foreach(var method in tree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>())
@@ -63,6 +74,8 @@ internal sealed class SemanticCalls
     private Declaration? Find(IMethodSymbol symbol)
     {
         var definition=(symbol.ReducedFrom??symbol).OriginalDefinition;
+        if(definition.DeclaringSyntaxReferences.Length==0 && isWorkspaceSymbol?.Invoke(definition)==true)
+            definition=sourceDefinition?.Invoke(definition)??definition;
         var matches=definition.DeclaringSyntaxReferences.Select(r=>r.GetSyntax())
             .Select(n=>declarations.GetValueOrDefault((n.SyntaxTree.FilePath,n.SpanStart)))
             .Where(d=>d is not null).Distinct().ToArray();
@@ -71,7 +84,7 @@ internal sealed class SemanticCalls
 
     public object Analyze(SyntaxTree tree)
     {
-        var model=compilation.GetSemanticModel(tree);
+        var model=models[tree];
         var counts=new Counts();
         var calls=new List<Call>();
         foreach(var invocation in tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>())
@@ -96,7 +109,7 @@ internal sealed class SemanticCalls
             var target=Find(symbol);
             if(target is null)
             {
-                if(symbol.Locations.Any(l=>l.IsInSource))counts.unsupported++;
+                if(symbol.Locations.Any(l=>l.IsInSource)||isWorkspaceSymbol?.Invoke(symbol)==true)counts.unsupported++;
                 else counts.externalResolved++;
                 continue;
             }
@@ -107,6 +120,6 @@ internal sealed class SemanticCalls
             else counts.internalResolved++;
             calls.Add(new Call(source.id,target.id,target.file,Line(invocation),dispatch));
         }
-        return new {mode="source-only-v1",declarations=byFile[Relative(tree.FilePath)],calls,coverage=counts};
+        return new {mode,declarations=byFile[Relative(tree.FilePath)],calls,coverage=counts};
     }
 }
