@@ -1,0 +1,42 @@
+name: Semantic analysis Windows
+
+on:
+  push:
+    branches:
+      - research/worktree-snapshots
+      - main
+  pull_request:
+    paths:
+      - 'src/tools/ast-csharp/**'
+      - 'src/tools/ast-csharp-workspace/**'
+      - 'src/core/graph/**'
+      - 'src/lib/analyze-repo.js'
+      - 'test/integration/csharp-*.test.js'
+      - '.github/workflows/semantic-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semantic:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: npm ci
+      - run: npm run build:csharp
+      - name: Compiler and workspace fixtures
+        run: node --test test/integration/csharp-semantic.test.js test/integration/csharp-workspace.test.js test/tools/resolved-calls.test.js

@@ -21,7 +21,7 @@ test("trusted workspace resolves actual project-reference calls and reports cove
  const restore=run("dotnet",["restore",project,"--ignore-failed-sources"]);
  assert.equal(restore.status,0,restore.stderr||restore.stdout);
  const result=run(process.execPath,["cli/index.js","analyze",root,"--out",out,"--no-install","--msbuild-project",project,"--trust-msbuild"]);
- assert.equal(result.status,0,result.stderr||result.stdout||result.error?.message);
+ assert.equal(result.status,0,[result.stdout,result.stderr,result.error?.message].filter(Boolean).join("\n"));
  const manifest=JSON.parse(readFileSync(join(out,"graph","manifest.json"),"utf8"));
  assert.equal(manifest.coverage.csharpSemantic.mode,"msbuild-workspace-v1");
  assert.equal(manifest.coverage.csharpWorkspace.projectsLoaded,2);
