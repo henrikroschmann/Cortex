@@ -1,21 +1,10 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { buildIndexes } from "./build-indexes.js";
+import { resolve } from "node:path";
+import { readGraphSnapshot } from "./snapshot.js";
 import { validateGraph } from "./validate-graph.js";
-
-function readJsonIfExists(filePath, fallback) {
-  if (!existsSync(filePath)) return fallback;
-  return JSON.parse(readFileSync(filePath, "utf8"));
-}
 
 export function readGraphDir(graphDir = ".cortex/graph") {
   const dir = resolve(graphDir);
-  const nodes = readJsonIfExists(join(dir, "nodes.json"), []);
-  const edges = readJsonIfExists(join(dir, "edges.json"), []);
-  const manifest = readJsonIfExists(join(dir, "manifest.json"), {});
-  const indexes = readJsonIfExists(join(dir, "indexes.json"), buildIndexes(nodes, edges, {
-    dirtyNodes: manifest.dirtyNodes || [],
-  }));
+  const {nodes,edges,indexes,manifest,integrity}=readGraphSnapshot(dir);
   const graph = {
     nodes,
     edges,
@@ -25,6 +14,7 @@ export function readGraphDir(graphDir = ".cortex/graph") {
       version: manifest.version || "unknown",
       commit: manifest.commit || "unknown",
       currentCommit: "unknown",
+      integrity,
       generatedAtUtc: manifest.generatedAtUtc || null,
       dirty: manifest.dirty === true,
       dirtyNodes: Array.isArray(manifest.dirtyNodes) ? manifest.dirtyNodes : [],

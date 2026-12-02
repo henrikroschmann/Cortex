@@ -12,16 +12,28 @@
     "verified_at"
   ],
   "properties": {
-    "proposal_id": { "type": "string" },
-    "success": { "type": "boolean" },
+    "proposal_id": {
+      "type": "string"
+    },
+    "success": {
+      "type": "boolean"
+    },
     "status": {
       "type": "string",
-      "enum": ["pass", "fail", "blocked"]
+      "enum": [
+        "pass",
+        "fail",
+        "blocked"
+      ]
     },
-    "summary": { "type": "string" },
+    "summary": {
+      "type": "string"
+    },
     "commands": {
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
     },
     "results": {
       "type": "array",
@@ -44,27 +56,84 @@
           "failure"
         ],
         "properties": {
-          "command": { "type": "string" },
-          "status": { "type": ["number", "null"] },
-          "signal": { "type": ["string", "null"] },
-          "error": { "type": ["string", "null"] },
-          "outcome": { "type": "string", "enum": ["passed", "failed"] },
-          "started_at": { "type": "string" },
-          "duration_ms": { "type": "number" },
-          "stdout_excerpt": { "type": "string" },
-          "stdout_truncated": { "type": "boolean" },
-          "stdout_length": { "type": "number" },
-          "stderr_excerpt": { "type": "string" },
-          "stderr_truncated": { "type": "boolean" },
-          "stderr_length": { "type": "number" },
+          "command": {
+            "type": "string"
+          },
+          "status": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "signal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed"
+            ]
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "duration_ms": {
+            "type": "number"
+          },
+          "stdout_excerpt": {
+            "type": "string"
+          },
+          "stdout_truncated": {
+            "type": "boolean"
+          },
+          "stdout_length": {
+            "type": "number"
+          },
+          "stderr_excerpt": {
+            "type": "string"
+          },
+          "stderr_truncated": {
+            "type": "boolean"
+          },
+          "stderr_length": {
+            "type": "number"
+          },
           "failure": {
-            "type": ["object", "null"],
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
-              "code": { "type": "string" },
-              "reason": { "type": "string" }
+              "code": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
             },
-            "required": ["code", "reason"],
+            "required": [
+              "code",
+              "reason"
+            ],
             "additionalProperties": false
+          },
+          "stdout_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "stderr_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
           }
         },
         "additionalProperties": false
@@ -73,33 +142,177 @@
     "counts": {
       "type": "object",
       "properties": {
-        "total": { "type": "number" },
-        "passed": { "type": "number" },
-        "failed": { "type": "number" }
+        "total": {
+          "type": "number"
+        },
+        "passed": {
+          "type": "number"
+        },
+        "failed": {
+          "type": "number"
+        }
       },
-      "required": ["total", "passed", "failed"],
+      "required": [
+        "total",
+        "passed",
+        "failed"
+      ],
       "additionalProperties": false
     },
-    "total_duration_ms": { "type": "number" },
+    "total_duration_ms": {
+      "type": "number"
+    },
     "failure_reason": {
-      "type": ["object", "null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "properties": {
-        "code": { "type": "string" },
-        "reason": { "type": "string" }
+        "code": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
       },
-      "required": ["code", "reason"],
+      "required": [
+        "code",
+        "reason"
+      ],
       "additionalProperties": false
     },
     "blocked_reason": {
-      "type": ["object", "null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "properties": {
-        "code": { "type": "string" },
-        "reason": { "type": "string" }
+        "code": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
       },
-      "required": ["code", "reason"],
+      "required": [
+        "code",
+        "reason"
+      ],
       "additionalProperties": false
     },
-    "verified_at": { "type": "string" }
+    "verified_at": {
+      "type": "string"
+    },
+    "binding": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "subject",
+        "after",
+        "planDigest",
+        "policyDigest",
+        "trust"
+      ],
+      "properties": {
+        "version": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "bound",
+            "unbound",
+            "stale"
+          ]
+        },
+        "subject": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "bound",
+                "unbound"
+              ]
+            },
+            "root": {
+              "type": "string"
+            },
+            "head": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "files": {
+              "type": "number"
+            },
+            "bytes": {
+              "type": "number"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        "after": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "bound",
+                "unbound"
+              ]
+            },
+            "root": {
+              "type": "string"
+            },
+            "head": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "files": {
+              "type": "number"
+            },
+            "bytes": {
+              "type": "number"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        "planDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "policyDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "trust": {
+          "type": "string",
+          "enum": [
+            "local-advisory"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
   },
   "additionalProperties": false
 }

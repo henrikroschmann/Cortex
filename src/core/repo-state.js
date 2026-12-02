@@ -1,11 +1,12 @@
 "use strict";
 
 import fsExtra from "fs-extra";
-const { existsSync, readJsonSync } = fsExtra;
+const { existsSync } = fsExtra;
 import { join, resolve, dirname } from "path";
 import { fileURLToPath } from "url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 import { spawnSync } from "child_process";
+import { readPublishedManifest } from "./analysis-snapshot.js";
 
 const CLI_PATH = join(__dirname, "..", "..", "cli", "index.js");
 
@@ -14,17 +15,28 @@ function getCurrentCommit(repoPath) {
     return result.status === 0 ? result.stdout.trim() : null;
 }
 
+// Generated Cortex artifacts do not represent source edits. Other visible
+// tracked and untracked changes invalidate a HEAD-only analysis cache.
+function getWorktreeStatus(repoPath) {
+    const result = spawnSync("git", ["-C", repoPath, "status", "--porcelain", "--untracked-files=normal", "--", ".", ":(exclude).cortex"], { encoding: "utf8", timeout: 5000 });
+    if (result.status !== 0 || result.error) return "unknown";
+    return result.stdout.trim() ? "dirty" : "clean";
+}
+
 function isManifestFresh(manifestPath, repoPath, options = {}) {
     if (!existsSync(manifestPath)) return false;
 
     try {
-        const manifest = readJsonSync(manifestPath);
+        const manifest = readPublishedManifest(manifestPath);
         const readCurrentCommit = options.getCurrentCommit || getCurrentCommit;
         const head = readCurrentCommit(repoPath);
 
         if (!head) return true;
         if (!manifest.commit || manifest.commit === "unknown") return false;
-        return manifest.commit === head;
+        if (manifest.commit !== head) return false;
+        // A custom commit reader may represent a synthetic repository in tests.
+        const readStatus = options.getWorktreeStatus || (options.getCurrentCommit ? null : getWorktreeStatus);
+        return readStatus ? manifest.worktreeStatus === "clean" && readStatus(repoPath) === "clean" : true;
     } catch {
         return false;
     }
@@ -66,7 +78,7 @@ async function ensureAnalyzedRepo(repoPath, options = {}) {
         throw new Error(`No .cortex/manifest.json found at ${brainDir}. Run analyze first.`);
     }
 
-    const manifest = readJsonSync(manifestPath);
+    const manifest = readPublishedManifest(manifestPath);
 
     return {
         repoPath: resolvedRepo,
@@ -83,6 +95,7 @@ export {
     defaultRunAnalysis,
     ensureAnalyzedRepo,
     getCurrentCommit,
+    getWorktreeStatus,
     isManifestFresh,
 };
 
@@ -90,5 +103,6 @@ export default {
     defaultRunAnalysis,
     ensureAnalyzedRepo,
     getCurrentCommit,
+    getWorktreeStatus,
     isManifestFresh,
 };

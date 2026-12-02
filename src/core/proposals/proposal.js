@@ -1,6 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { recordDirectory } from "../security/paths.js";
+import { randomUUID, createHash } from "node:crypto";
+import { captureSubject, evidenceBinding, assertFreshEvidence, digest } from "./subject.js";
 import { createCapabilityAuthorizer, loadCapabilityToken } from "../capabilities/authorizer.js";
 import { buildContextPack } from "../context/pack.js";
 import { buildTierBudget } from "../context/budget-profile.js";
@@ -86,8 +89,9 @@ function authorizeAny({ authorizer, actor, token, operation, resources, invocati
   let finalDecision = { allowed: false, code: "resource_outside_capability", reason: "resource outside capability" };
   for (const resource of resources) {
     const decision = authorizer.authorize({ actor, operation, resource, token, invocation: { ...invocation, resource } });
-    if (decision.allowed) return { ...decision, resource, operation };
-    finalDecision = { ...decision, resource, operation };
+    if (decision.code === "resource_denied_by_policy") return { ...decision, resource, operation };
+    if (decision.allowed) finalDecision = { ...decision, resource, operation };
+    if (!finalDecision.allowed) finalDecision = { ...decision, resource, operation };
   }
   return finalDecision;
 }
@@ -212,7 +216,7 @@ function writeJson(path, value) {
 }
 
 function proposalDir(proposalsDir, proposalId) {
-  return resolve(proposalsDir, proposalId);
+  return recordDirectory(proposalsDir, proposalId);
 }
 
 function loadProposalFiles(proposalsDir, proposalId) {
@@ -393,6 +397,13 @@ function updateProposalApproval({ proposalsDir = ".cortex/proposals", proposalId
     transitionApproval({ approval, verification: files.verification, status });
   }
 
+  if (status === "scope_approved") {
+    approval.scope_digest = digest({ request: files.request, plan: files.verification?.plan, memory: files.memoryUpdate });
+  }
+  if (status === "approved") {
+    assertFreshEvidence(files.verificationResult, files.verification?.plan || []);
+    if (approval.scope_digest !== digest({ request: files.request, plan: files.verification?.plan, memory: files.memoryUpdate })) throw Error("approved scope changed; create a new proposal");
+  }
   if (status !== undefined) approval.status = status;
   if (decision !== undefined) approval.decision = decision;
   if (decidedBy !== undefined) approval.decided_by = decidedBy;
@@ -448,6 +459,8 @@ function runVerificationCommand(command, repoPath, timeoutMs = 120000) {
     outcome: failure ? "failed" : "passed",
     started_at: new Date(startedAt).toISOString(),
     duration_ms: durationMs,
+    stdout_sha256: createHash("sha256").update(result.stdout || "").digest("hex"),
+    stderr_sha256: createHash("sha256").update(result.stderr || "").digest("hex"),
     stdout_excerpt: stdout.excerpt,
     stdout_truncated: stdout.truncated,
     stdout_length: stdout.length,
@@ -502,6 +515,9 @@ function runProposalVerification({ proposalsDir = ".cortex/proposals", proposalI
   }
 
   const allowedCommands = token?.constraints?.allowed_commands;
+  if (!Array.isArray(allowedCommands) || !allowedCommands.length || token?.constraints?.shell !== "allow") {
+    return blockedVerificationResult({ proposalId, files, commands: verification.plan, code: "explicit_command_allowlist_required", reason: "Shell verification requires explicit shell permission and exact command allowlist" });
+  }
   if (Array.isArray(allowedCommands)) {
     const deniedCommand = verification.plan.find(command => !allowedCommands.includes(command));
     if (deniedCommand) {
@@ -515,16 +531,26 @@ function runProposalVerification({ proposalsDir = ".cortex/proposals", proposalI
     }
   }
 
+  const required = token?.verification_required || [];
+  if (required.some(command => !verification.plan.includes(command))) {
+    return blockedVerificationResult({ proposalId, files, commands: verification.plan, code: "required_check_missing", reason: "Verification plan omits a required check" });
+  }
+  if (approval.scope_digest !== digest({ request: files.request, plan: verification.plan, memory: files.memoryUpdate })) {
+    return blockedVerificationResult({proposalId, files, commands: verification.plan, code: "scope_changed", reason: "Approved scope or verification plan changed; create a new proposal"});
+  }
+  const before = captureSubject(repoPath);
   const commandResults = verification.plan.map(command => runVerificationCommand(command, repoPath, timeoutMs));
+  const binding = evidenceBinding({before, after: captureSubject(repoPath), plan: verification.plan, token});
   const failedCount = commandResults.filter(r => r.status !== 0 || (r.status === null && r.error)).length;
-  const status = failedCount === 0 ? "pass" : "fail";
+  const status = failedCount === 0 ? (binding.status === "stale" ? "blocked" : "pass") : "fail";
   const completedAt = new Date().toISOString();
 
   const resultSummary = {
     proposal_id: proposalId,
-    success: failedCount === 0,
+    success: status === "pass",
     status,
-    summary: failedCount === 0
+    binding,
+    summary: binding.status === "stale" ? "Verification changed the source subject; rerun from a stable state." : failedCount === 0
       ? `Verification passed for ${commandResults.length} command(s).`
       : `Verification failed for ${failedCount} of ${commandResults.length} command(s).`,
     commands: verification.plan,
@@ -669,7 +695,7 @@ export function createProposalSkeleton({
   const authorizer = createCapabilityAuthorizer();
   const traceResult = traceImpact(graph, target, { maxDepth, minConfidence, direction });
   const targetNode = graph.indexes?.nodesById?.[target] || null;
-  const proposalId = `prop_${new Date().toISOString().replace(/[-:.]/g, "").slice(0, 15)}`;
+  const proposalId = `prop_${randomUUID()}`;
   const resources = targetResourceCandidates(target, targetNode);
   const invocation = { target, nodeId: targetNode?.id, file: nodeFile(targetNode), path: nodeFile(targetNode) };
   const authorization = [

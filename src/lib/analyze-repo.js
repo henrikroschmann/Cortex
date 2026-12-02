@@ -10,6 +10,8 @@ import simpleGit from "simple-git";
 import { normalizeArchitectureFacts } from "../core/architecture-facts.js";
 import { resolveCsharpTool, getRuntimeIdentifier } from "../core/csharp-analyzer-runtime.js";
 import { generateGraph } from "../core/graph/generate-graph.js";
+import { getCurrentCommit, getWorktreeStatus } from "../core/repo-state.js";
+import { acquireAnalysisLock, publishJson, contentDigest, finishParallel } from "../core/analysis-snapshot.js";
 
 import { fileURLToPath } from "node:url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -73,10 +75,6 @@ function createRunner(stdio) {
   return async (command, args) => execa(command, args, { stdio });
 }
 
-function hasFile(filePath) {
-  return existsSync(filePath);
-}
-
 function commandExists(command, args = ["--version"]) {
   try {
     const result = spawnSync(command, args, { stdio: "ignore" });
@@ -106,24 +104,11 @@ function resolvePythonRuntime() {
   return null;
 }
 
-async function runGeneratedStep(name, outputPath, runner, options = {}) {
-  const log = options.log || (() => { });
-  const resume = options.resume === true;
-
-  if (resume && hasFile(outputPath)) {
-    log(`-> ${name} skipped (existing output)`);
-    return;
-  }
-
-  await runStep(name, runner, log);
-}
-
 async function runLanguageAstSteps({
   resolvedRepo,
   artifactPaths,
   run,
   log,
-  resume,
   hasCsharp,
   hasScript,
   hasPython,
@@ -134,7 +119,7 @@ async function runLanguageAstSteps({
 
   if (hasCsharp) {
     astTasks.push(
-      runGeneratedStep("C# AST", artifactPaths.csharpAst, async () => {
+      runStep("C# AST", async () => {
         const tool = resolveCsharpTool();
         await run(tool.command, [
           ...tool.args,
@@ -143,7 +128,7 @@ async function runLanguageAstSteps({
           "--out",
           artifactPaths.csharpAst,
         ]);
-      }, { log, resume })
+      }, log)
     );
   } else {
     log("-> C# AST skipped (no .cs files)");
@@ -152,7 +137,7 @@ async function runLanguageAstSteps({
 
   if (hasScript) {
     astTasks.push(
-      runGeneratedStep("TS AST", artifactPaths.tsAst, async () => {
+      runStep("TS AST", async () => {
         await run("node", [
           join(ROOT_DIR, "tools", "ast-ts", "index.js"),
           "--repo",
@@ -160,7 +145,7 @@ async function runLanguageAstSteps({
           "--out",
           artifactPaths.tsAst,
         ]);
-      }, { log, resume })
+      }, log)
     );
   } else {
     log("-> TS AST skipped (no .js/.jsx/.ts/.tsx files)");
@@ -169,7 +154,7 @@ async function runLanguageAstSteps({
 
   if (hasPython && pythonRuntime) {
     astTasks.push(
-      runGeneratedStep("Python AST", artifactPaths.pythonAst, async () => {
+      runStep("Python AST", async () => {
         await run(pythonRuntime.command, [
           ...pythonRuntime.args,
           join(ROOT_DIR, "tools", "ast-python", "index.py"),
@@ -178,7 +163,7 @@ async function runLanguageAstSteps({
           "--out",
           artifactPaths.pythonAst,
         ]);
-      }, { log, resume })
+      }, log)
     );
   } else {
     if (hasPython) {
@@ -191,7 +176,7 @@ async function runLanguageAstSteps({
 
   if (hasCpp) {
     astTasks.push(
-      runGeneratedStep("C++ AST", artifactPaths.cppAst, async () => {
+      runStep("C++ AST", async () => {
         await run("node", [
           join(ROOT_DIR, "tools", "ast-cpp", "index.js"),
           "--repo",
@@ -199,14 +184,14 @@ async function runLanguageAstSteps({
           "--out",
           artifactPaths.cppAst,
         ]);
-      }, { log, resume })
+      }, log)
     );
   } else {
     log("-> C++ AST skipped (no C/C++ source files)");
     astTasks.push(writeJson(artifactPaths.cppAst, {}));
   }
 
-  await Promise.all(astTasks);
+  await finishParallel(astTasks);
 }
 
 async function analyzeRepo(repoPath, outDir, options = {}) {
@@ -215,9 +200,12 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
   const log = options.log || (() => { });
   const stdio = options.stdio || "inherit";
   const run = createRunner(stdio);
-  const skipRepomix = options.skipRepomix === true;
+  const skipRepomix = options.skipRepomix !== false;
+  const sourceCommit = getCurrentCommit(resolvedRepo) || "unknown";
+  const sourceStatus = getWorktreeStatus(resolvedRepo);
 
   await ensureDir(out);
+  const publication = acquireAnalysisLock(out);
 
   try {
     const repomixConfig = join(ROOT_DIR, "repomix.config.json");
@@ -241,8 +229,9 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       graphFacts: join(out, "graph", "facts.json"),
       graphManifest: join(out, "graph", "manifest.json"),
     };
-    const resume = !hasFile(artifactPaths.manifest)
-      && Object.values(artifactPaths).some(filePath => filePath !== artifactPaths.manifest && hasFile(filePath));
+    // Partial artifacts have no verified input fingerprint. Always rebuild.
+    await fsExtra.remove(artifactPaths.manifest);
+    await fsExtra.remove(artifactPaths.graphManifest);
 
     if (skipRepomix) {
       log("-> RepoMix full skipped (--skip-repomix)");
@@ -251,21 +240,19 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       await writeSkippedRepomixArtifact(artifactPaths.repomixCompressed, resolvedRepo, "compressed");
     } else {
       // RepoMix full and compressed are independent — run in parallel.
-      await Promise.all([
-        runGeneratedStep("RepoMix full", artifactPaths.repomixFull, async () => {
-          await run("npx", [
-            "repomix",
+      await finishParallel([
+        runStep("RepoMix full", async () => {
+          await run("repomix", [
             resolvedRepo,
             "--config",
             repomixConfig,
             "--output",
             artifactPaths.repomixFull
           ]);
-        }, { log, resume }),
+        }, log),
 
-        runGeneratedStep("RepoMix compressed", artifactPaths.repomixCompressed, async () => {
-          await run("npx", [
-            "repomix",
+        runStep("RepoMix compressed", async () => {
+          await run("repomix", [
             resolvedRepo,
             "--config",
             repomixConfig,
@@ -273,7 +260,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
             "--output",
             artifactPaths.repomixCompressed
           ]);
-        }, { log, resume }),
+        }, log),
       ]);
     }
 
@@ -304,7 +291,6 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       artifactPaths,
       run,
       log,
-      resume,
       hasCsharp,
       hasScript,
       hasPython,
@@ -312,7 +298,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       pythonRuntime,
     });
 
-    await runGeneratedStep("Merge signatures", artifactPaths.mergedAst, async () => {
+    await runStep("Merge signatures", async () => {
       await run("node", [
         join(ROOT_DIR, "tools", "merge-signatures", "index.js"),
         "--csharp",
@@ -326,9 +312,9 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
         "--out",
         artifactPaths.mergedAst
       ]);
-    }, { log, resume });
+    }, log);
 
-    await runGeneratedStep("Facts", artifactPaths.facts, async () => {
+    await runStep("Facts", async () => {
       await run("node", [
         join(ROOT_DIR, "tools", "facts", "index.js"),
         "--repo",
@@ -338,11 +324,11 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
         "--out",
         artifactPaths.facts
       ]);
-    }, { log, resume });
+    }, log);
 
     // Entrypoints, Relations, and Semantic index all depend on Facts but are independent of each other.
-    await Promise.all([
-      runGeneratedStep("Entrypoints", artifactPaths.entrypoints, async () => {
+    await finishParallel([
+      runStep("Entrypoints", async () => {
         await run("node", [
           join(ROOT_DIR, "tools", "entrypoints", "index.js"),
           "--facts",
@@ -350,9 +336,9 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
           "--out",
           artifactPaths.entrypoints
         ]);
-      }, { log, resume }),
+      }, log),
 
-      runGeneratedStep("Relations", artifactPaths.relations, async () => {
+      runStep("Relations", async () => {
         await run("node", [
           join(ROOT_DIR, "tools", "relations", "index.js"),
           "--repo",
@@ -364,9 +350,9 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
           "--out",
           artifactPaths.relations
         ]);
-      }, { log, resume }),
+      }, log),
 
-      runGeneratedStep("Semantic index", artifactPaths.semanticIndex, async () => {
+      runStep("Semantic index", async () => {
         await run("node", [
           join(ROOT_DIR, "tools", "semantic-index", "index.js"),
           "--repo",
@@ -378,10 +364,10 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
           "--out",
           artifactPaths.semanticIndex
         ]);
-      }, { log, resume }),
+      }, log),
     ]);
 
-    await runGeneratedStep("Graph", artifactPaths.graphManifest, async () => {
+    await runStep("Graph", async () => {
       const signatures = await readJson(artifactPaths.mergedAst);
       const facts = await readJson(artifactPaths.facts);
       const relations = await readJson(artifactPaths.relations);
@@ -394,18 +380,21 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       await writeJson(artifactPaths.graphNodes, graph.nodes);
       await writeJson(artifactPaths.graphEdges, graph.edges);
       await writeJson(artifactPaths.graphIndexes, graph.indexes);
-      await writeJson(artifactPaths.graphManifest, {
+      publishJson(artifactPaths.graphManifest, {
+        generationId: publication.generationId,
+        artifactDigests: {nodes:contentDigest(graph.nodes),edges:contentDigest(graph.edges),indexes:contentDigest(graph.indexes)},
         version: graph.version,
         commit: graph.commit,
         generatedAtUtc: graph.generatedAtUtc,
-        dirty: graph.dirty,
+        dirty: graph.dirty || sourceStatus === "dirty" || getWorktreeStatus(resolvedRepo) === "dirty" || sourceCommit !== (getCurrentCommit(resolvedRepo) || "unknown"),
         dirtyNodes: graph.dirtyNodes,
-      }, { spaces: 2 });
-    }, { log, resume });
+        coverage: graph.coverage,
+      });
+    }, log);
 
     // Graph and Architecture can run in parallel — Architecture depends on Relations/Entrypoints/SemanticIndex
     // (all already done above), not on the Graph step itself.
-    await runGeneratedStep("Architecture", artifactPaths.architecture, async () => {
+    await runStep("Architecture", async () => {
       await run("node", [
         join(ROOT_DIR, "tools", "architecture", "index.js"),
         "--repo",
@@ -423,9 +412,9 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
         "--out",
         artifactPaths.architecture
       ]);
-    }, { log, resume });
+    }, log);
 
-    await runGeneratedStep("Manifest", artifactPaths.manifest, async () => {
+    await runStep("Manifest", async () => {
       await run("node", [
         join(ROOT_DIR, "tools", "manifest", "index.js"),
         "--repo",
@@ -433,11 +422,19 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
         "--outDir",
         out,
         "--out",
-        artifactPaths.manifest
+        artifactPaths.manifest,
+        "--source-commit", sourceCommit,
+        "--source-status", sourceStatus,
+        "--generation-id", publication.generationId,
+        ...(skipRepomix ? ["--skip-repomix"] : [])
       ]);
-    }, { log, resume });
+    }, log);
   } catch (err) {
+    await fsExtra.remove(join(out,"manifest.json"));
+    await fsExtra.remove(join(out,"graph","manifest.json"));
     throw new Error(err.shortMessage || err.message);
+  } finally {
+    publication.release();
   }
 
   return {

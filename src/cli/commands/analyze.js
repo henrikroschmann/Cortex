@@ -14,19 +14,22 @@ export function registerAnalyzeCommands(program) {
     .option("-f, --format <format>", "output format: json, markdown, or both", "both")
     .option("--profile <profile>", "context window profile for tier extraction", "local-32k")
     .option("--budget <tokens>", "optional explicit context budget for tier extraction")
-    .option("--no-install", "skip auto-installing missing tools")
+    .option("--repomix", "explicitly generate full and compressed RepoMix packs")
+    .option("--install-tools", "explicitly allow installation of missing RepoMix tools")
+    .option("--no-install", "prohibit tool installation (overrides --install-tools)")
     .option("--skip-repomix", "skip RepoMix pack generation and write placeholder pack artifacts")
     .action(async (repoPath, options) => {
       const out = resolve(options.out);
 
       try {
-        if (!options.noInstall && !options.skipRepomix) {
+        const skipRepomix = options.skipRepomix === true || options.repomix !== true;
+        if (options.installTools === true && options.install !== false && !skipRepomix) {
           await ensureRepomix({ log: msg => process.stderr.write(msg + "\n") });
         }
 
         await analyzeRepo(repoPath, out, {
           stdio: "inherit",
-          skipRepomix: options.skipRepomix === true,
+          skipRepomix,
           log: message => {
             process.stdout.write(`${message}\n`);
           }

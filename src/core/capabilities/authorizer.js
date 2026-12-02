@@ -95,16 +95,32 @@ export function validateCapabilityToken(token, clock = Date) {
     }
   }
 
-  if (!Array.isArray(token.grants)) {
-    return { valid: false, code: "capability_token_invalid_grants", reason: "capability token grants must be an array" };
+  const nonEmptyString = value => typeof value === "string" && value.trim().length > 0;
+  if (!["token_id", "actor", "issued_by", "issued_at", "expires_at"].every(field => nonEmptyString(token[field]))) {
+    return { valid: false, code: "capability_token_invalid_field", reason: "capability token identity and time fields must be nonempty strings" };
+  }
+  if (!Array.isArray(token.grants) || token.grants.some(grant =>
+    !grant || !nonEmptyString(grant.operation) || !Array.isArray(grant.resources) ||
+    !grant.resources.every(nonEmptyString))) {
+    return { valid: false, code: "capability_token_invalid_grants", reason: "capability token grants must contain operations and resource arrays" };
+  }
+  if (token.constraints !== undefined && (!token.constraints || typeof token.constraints !== "object" || Array.isArray(token.constraints))) {
+    return { valid: false, code: "capability_token_invalid_constraints", reason: "capability token constraints must be an object" };
+  }
+  const denied = token.constraints?.denied_paths;
+  if (denied !== undefined && (!Array.isArray(denied) || !denied.every(nonEmptyString))) {
+    return { valid: false, code: "capability_token_invalid_constraints", reason: "denied_paths must be an array of nonempty strings" };
   }
 
+  for (const [value, field] of [[token.constraints?.allowed_commands, "allowed_commands"], [token.verification_required, "verification_required"]]) {
+    if (value !== undefined && (!Array.isArray(value) || !value.every(nonEmptyString))) return { valid: false, code: "capability_token_invalid_constraints", reason: `${field} must be an array of nonempty strings` };
+  }
   const expiresAt = parseTime(token.expires_at);
-  if (!expiresAt) return { valid: false, code: "capability_token_invalid_expiry", reason: "capability token expires_at is invalid" };
+  if (expiresAt === null) return { valid: false, code: "capability_token_invalid_expiry", reason: "capability token expires_at is invalid" };
   if (expiresAt <= nowMs(clock)) return { valid: false, code: "capability_token_expired", reason: "capability token expired" };
 
   const issuedAt = parseTime(token.issued_at);
-  if (!issuedAt) return { valid: false, code: "capability_token_invalid_issued_at", reason: "capability token issued_at is invalid" };
+  if (issuedAt === null || issuedAt > nowMs(clock) || issuedAt >= expiresAt) return { valid: false, code: "capability_token_invalid_issued_at", reason: "capability token issued_at is invalid or in the future" };
 
   return { valid: true, code: "capability_token_valid", reason: "valid capability token" };
 }

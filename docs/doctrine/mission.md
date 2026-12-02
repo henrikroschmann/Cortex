@@ -49,4 +49,4 @@ repo truth
   + scoped memory
 ```
 
-The doctrine is intentionally stable. Runtime implementation status belongs in [../current-state/implemented-vs-target.md](../current-state/implemented-vs-target.md).
+The doctrine is intentionally stable. Runtime implementation status belongs in [the documentation index](../README.md).

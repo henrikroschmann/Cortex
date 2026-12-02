@@ -12,21 +12,22 @@ Cortex documentation is organized by stability and maturity. Choose the right ti
 
 | Tier | Status | Use Case | Link |
 |------|--------|----------|------|
-| **Current** | ✅ Shipped & Stable | Production-ready features | [Browse →](./current/) |
-| **Preview** | ✨ Experimental | New features, feedback welcome | [Browse →](./preview/) |
+| **Current** | ✅ Shipped & Stable | Production-ready features | [Runtime overview](../README.md) |
+| **Preview** | ✨ Experimental | New features, feedback welcome | [Hardening notes](superpowers-next-hardening.md) |
 | **Target** | 🎯 Planned | Roadmap and architecture vision | [Browse →](./target/) |
-| **Deprecated** | ⚠️ Phasing out | Legacy features with replacements | [Browse →](./deprecated/) |
+| **Deprecated** | ⚠️ Phasing out | Legacy features with replacements | No separate published folder |
 
 [Learn more about the tier system →](./TIERED_DOCS.md)
 
 ## Current Runtime
 
 - Package: `@henrikroschmann/cortex`
-- Version: `0.1.6`
-- Runtime target: Node.js `>=18.0.0`
+- Version: `0.1.7` (research branch)
+- Runtime target: check package.json and installed dependency requirements
 - CLI binary: `cortex`
-- Primary runtime boundary: [current-state/runtime-boundary-v0.1.6.md](current-state/runtime-boundary-v0.1.6.md)
-- Implemented vs target matrix: [current-state/implemented-vs-target.md](current-state/implemented-vs-target.md)
+
+- [Hardening changes](superpowers-next-hardening.md)
+- [Consolidated workflows](consolidated-workflows.md)
 
 ## Commands
 
@@ -66,22 +67,12 @@ Cortex documentation is organized by stability and maturity. Choose the right ti
 
 ## Documentation Map
 
-- [current](current/README.md): stable workflow defaults, budget-aware routing, and shipped commands.
-- [preview](preview/README.md): preview MCP integration, proposal lifecycle, planning, compliance, and eval workflows.
-- [current-state](current-state/implemented-vs-target.md): runtime boundary, known gaps, package integrity notes.
-- [current-state/runtime-boundary-v0.1.6.md](current-state/runtime-boundary-v0.1.6.md): current runtime boundary for package `0.1.6`.
 - [architecture](architecture/system-overview.md): staged target architecture and current implementation mapping.
 - [decisions](decisions/ADR-0001-capability-oriented-agent-control-plane.md): ADRs with explicit implementation status.
 - [doctrine](doctrine/principles.md): stable product principles and non-goals.
 - [playbooks](playbooks/README.md): evidence-first workflows for humans and LLM-routed skills.
 - [prompts](prompts/extractor.prompt.md): structured prompt contracts for target role separation.
 - [schema](schema/README.md): runtime-used, target-only, draft, and historical schema labels.
-- [roadmap](roadmap/version-roadmap.md): staged implementation direction.
-- [roadmap/feature-epics.md](roadmap/feature-epics.md): proof-first feature epics, discovery tracks, and guardrails derived from the evaluation findings.
-- [research/local-llm-gateway-contract.md](research/local-llm-gateway-contract.md): operational contract for local reasoning backends.
-- [roadmap/3090-first-baseline.md](roadmap/3090-first-baseline.md): benchmark and acceptance baseline for a single-3090 workflow.
-- [review-evidence-packet.md](review-evidence-packet.md): reviewer-facing summary shape and runtime packet contract for Cortex-guided agent work.
-- [raw-sources](raw-sources/overview.md): provenance only, not canonical runtime documentation.
 
 ## Capabilities
 

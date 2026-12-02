@@ -1,5 +1,8 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { recordDirectory } from "../security/paths.js";
+import { assertFreshEvidence, digest } from "../proposals/subject.js";
+import { rankMemory } from "./retrieval.js";
 import { createCapabilityAuthorizer, loadCapabilityToken } from "../capabilities/authorizer.js";
 
 const ACCEPTED_FILE = "accepted-memory.jsonl";
@@ -101,7 +104,7 @@ export function invalidateMemoryEntry({ entryId, memoryDir = ".cortex/memory", r
 }
 
 function proposalDir(proposalsDir, proposalId) {
-  return resolve(proposalsDir, proposalId);
+  return recordDirectory(proposalsDir, proposalId);
 }
 
 function loadProposalFiles(proposalsDir, proposalId) {
@@ -112,6 +115,7 @@ function loadProposalFiles(proposalsDir, proposalId) {
     approval: readJson(join(dir, "approval.json")),
     memoryUpdate: readJson(join(dir, "memory-update.proposed.json")),
     verification: existsSync(join(dir, "verification.json")) ? readJson(join(dir, "verification.json")) : null,
+    verificationResult: existsSync(join(dir, "verification-result.json")) ? readJson(join(dir, "verification-result.json")) : null,
   };
 }
 
@@ -166,17 +170,24 @@ export function acceptMemory({
     throw new Error(`proposal ${proposalId} verification must pass before memory acceptance`);
   }
 
+  // Legacy approved records can still be inspected but cannot promote new knowledge without bound evidence.
+  const binding = assertFreshEvidence(files.verificationResult, files.verification.plan || []);
+  if (files.approval.scope_digest !== digest({ request: files.request, plan: files.verification.plan, memory: files.memoryUpdate })) throw Error("approved scope changed; create a new proposal");
   const entries = Array.isArray(files.memoryUpdate?.entries) ? files.memoryUpdate.entries : [];
   const accepted = entries.map(entry => validateProposedEntry({
     ...entry,
     human_decision: files.approval.decision_id || files.approval.approval_id || `approval_${proposalId}`,
     verification: entry.verification || files.verification?.plan || null,
-  }, proposalId));
+  }, proposalId)).map(entry => ({ ...entry, evidence_subject: binding.subject.digest, evidence_head: binding.subject.head, evidence_trust: binding.trust }));
 
   mkdirSync(resolve(memoryDir), { recursive: true });
   const acceptedPath = join(resolve(memoryDir), ACCEPTED_FILE);
+  const previous = new Map(readJsonl(acceptedPath).map(entry => [entry.id, entry]));
   for (const entry of accepted) {
-    appendJsonl(acceptedPath, entry);
+    const prior = previous.get(entry.id);
+    if (prior && (prior.claim !== entry.claim || prior.evidence_subject !== entry.evidence_subject)) throw Error(`memory entry ${entry.id} conflicts with accepted evidence`);
+    if (!prior) appendJsonl(acceptedPath, entry);
+    previous.set(entry.id, entry);
   }
 
   writeFileSync(join(files.dir, "memory-accepted.json"), JSON.stringify({
@@ -390,6 +401,8 @@ export function findScopedMemoryEntries({
   authorizer,
   token,
   actor,
+  query = "",
+  limit = 20,
 } = {}) {
   if (!memoryDir) return { included: [], excluded: [] };
 
@@ -424,7 +437,9 @@ export function findScopedMemoryEntries({
 
     if (!scopeMatches(entry.scope, files, symbols)) continue;
     const resource = `memory:${entry.id}`;
-    const decision = authorizer.authorize({
+    const scopes = normalizeScope(entry.scope);
+    const decisions = scopes.map(path => authorizer.authorize({ actor, operation: "read", resource, token, invocation: { resource, resourceId: entry.id, path } }));
+    const decision = decisions.find(item => !item.allowed) || authorizer.authorize({
       actor,
       operation: "read",
       resource,
@@ -452,7 +467,8 @@ export function findScopedMemoryEntries({
     });
   }
 
-  return { included, excluded };
+  const ranked = rankMemory(included, {query,limit});
+  return { included: ranked, excluded, omitted_count: included.length-ranked.length };
 }
 
 export default {

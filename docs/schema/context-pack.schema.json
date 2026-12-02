@@ -23,7 +23,10 @@
       "type": "string"
     },
     "capability_token": {
-      "type": ["string", "null"]
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "tier": {
       "type": "string"
@@ -43,40 +46,69 @@
       "properties": {
         "files": {
           "type": "array",
-          "items": { "type": "string" }
+          "items": {
+            "type": "string"
+          }
         },
         "symbols": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id", "name", "file", "role"],
+            "required": [
+              "id",
+              "name",
+              "file",
+              "role"
+            ],
             "properties": {
-              "id": { "type": "string" },
-              "name": { "type": "string" },
-              "file": { "type": ["string", "null"] },
-              "role": { "type": "string" }
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "file": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "role": {
+                "type": "string"
+              }
             },
             "additionalProperties": true
           }
         },
         "graph_nodes": {
           "type": "array",
-          "items": { "type": "string" }
+          "items": {
+            "type": "string"
+          }
         },
         "graph_edges": {
           "type": "array",
-          "items": { "type": "string" }
+          "items": {
+            "type": "string"
+          }
         },
         "artifacts": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["path", "access"],
+            "required": [
+              "path",
+              "access"
+            ],
             "properties": {
-              "path": { "type": "string" },
+              "path": {
+                "type": "string"
+              },
               "access": {
                 "type": "string",
-                "enum": ["available_if_authorized"]
+                "enum": [
+                  "available_if_authorized"
+                ]
               }
             },
             "additionalProperties": false
@@ -84,26 +116,40 @@
         },
         "tests": {
           "type": "array",
-          "items": { "type": "string" }
+          "items": {
+            "type": "string"
+          }
         },
         "rules": {
           "type": "array"
         },
         "memory": {
           "type": "array",
-          "items": { "$ref": "memory-entry.schema.json" }
+          "items": {
+            "$ref": "memory-entry.schema.json"
+          }
         },
         "memory_warnings": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id", "reason"],
+            "required": [
+              "id",
+              "reason"
+            ],
             "properties": {
-              "id": { "type": "string" },
-              "reason": { "type": "string" }
+              "id": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
             },
             "additionalProperties": false
           }
+        },
+        "memory_omitted_count": {
+          "type": "number"
         }
       },
       "additionalProperties": false
@@ -119,26 +165,36 @@
       "properties": {
         "denied_by_policy": {
           "type": "array",
-          "items": { "$ref": "authorization-denial.schema.json" }
+          "items": {
+            "$ref": "authorization-denial.schema.json"
+          }
         },
         "outside_capability": {
           "type": "array",
-          "items": { "$ref": "authorization-denial.schema.json" }
+          "items": {
+            "$ref": "authorization-denial.schema.json"
+          }
         },
         "irrelevant": {
           "type": "array",
-          "items": { "$ref": "authorization-denial.schema.json" }
+          "items": {
+            "$ref": "authorization-denial.schema.json"
+          }
         },
         "memory": {
           "type": "array",
-          "items": { "$ref": "authorization-denial.schema.json" }
+          "items": {
+            "$ref": "authorization-denial.schema.json"
+          }
         }
       },
       "additionalProperties": false
     },
     "audit": {
       "type": "array",
-      "items": { "$ref": "authorization-audit-entry.schema.json" }
+      "items": {
+        "$ref": "authorization-audit-entry.schema.json"
+      }
     }
   },
   "additionalProperties": false

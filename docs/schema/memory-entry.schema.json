@@ -20,7 +20,9 @@
     },
     "scope": {
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
     },
     "claim": {
       "type": "string"
@@ -32,27 +34,64 @@
       "type": "string"
     },
     "verification": {
-      "type": ["string", "array", "null"],
-      "items": { "type": "string" }
+      "type": [
+        "string",
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
     },
     "confidence": {
       "type": "string",
-      "enum": ["low", "medium", "high"]
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
     },
     "created_at": {
       "type": "string",
       "format": "date-time"
     },
     "review_after": {
-      "type": ["string", "null"]
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "review_state": {
       "type": "string",
-      "enum": ["not_scheduled", "invalid_review_after", "review_due", "current", "invalidated"]
+      "enum": [
+        "not_scheduled",
+        "invalid_review_after",
+        "review_due",
+        "current",
+        "invalidated"
+      ]
     },
     "invalidates_when": {
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidence_subject": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "evidence_head": {
+      "type": "string"
+    },
+    "evidence_trust": {
+      "type": "string",
+      "enum": [
+        "local-advisory"
+      ]
+    },
+    "retrieval_score": {
+      "type": "number"
     }
   },
   "additionalProperties": false

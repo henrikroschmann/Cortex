@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { execFileSync } from "node:child_process";
 import { buildIndexes } from "../../../src/core/graph/build-indexes.js";
 import { createProposalSkeleton, getProposalStatus, runProposalVerification, updateProposalApproval } from "../../../src/core/proposal.js";
 
@@ -14,6 +15,8 @@ function writeJson(path, value) {
 
 function makeGraphDir() {
   const root = mkdtempSync(join(tmpdir(), "cortex-proposal-"));
+  execFileSync("git", ["-C", root, "init", "-q"]);
+  execFileSync("git", ["-C", root, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-qm", "fixture"]);
   const graphDir = join(root, ".cortex", "graph");
   fs.mkdirSync(graphDir, { recursive: true });
   const nodes = [
@@ -153,7 +156,7 @@ test("proposal approval lifecycle tracks scope and plan endorsement", () => {
   const { root, graphDir } = makeGraphDir();
   const capPath = join(root, "cap.json");
   const proposalsDir = join(root, ".cortex", "proposals");
-  writeCap(capPath);
+  writeCap(capPath, { verification_required: ["node --version"], constraints: { shell: "allow", allowed_commands: ["node --version"] } });
 
   const proposal = createProposalSkeleton({
     task: "change a safely",
@@ -191,17 +194,9 @@ test("proposal approval lifecycle tracks scope and plan endorsement", () => {
     memoryUpdateAllowed: true,
   }), /must be verified/);
 
-  const verificationPath = join(proposalsDir, proposal.proposal_id, "verification.json");
-  writeJson(verificationPath, {
-    proposal_id: proposal.proposal_id,
-    plan: ["npm test"],
-    constraints: {},
-    status: "pass",
-  });
-  writeJson(join(proposalsDir, proposal.proposal_id, "approval.json"), {
-    ...scopeApproval,
-    status: "verified",
-  });
+  const verification = runProposalVerification({ proposalsDir, proposalId: proposal.proposal_id, repoPath: root, capabilityPath: capPath });
+  assert.equal(verification.status, "pass");
+  assert.equal(verification.binding.status, "bound");
 
   const planApproval = updateProposalApproval({
     proposalsDir,

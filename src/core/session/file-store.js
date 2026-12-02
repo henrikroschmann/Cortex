@@ -1,6 +1,7 @@
 import fs from "fs-extra";
 import path from "path";
 import crypto from "crypto";
+import { recordDirectory } from "../security/paths.js";
 
 /**
  * File-based session store for Cortex.
@@ -17,7 +18,7 @@ export class FileSessionStore {
   }
 
   getSessionPath(sessionId) {
-    return path.join(this.sessionsDir, sessionId, "session.json");
+    return path.join(recordDirectory(this.sessionsDir, sessionId), "session.json");
   }
 
   async createSession(metadata = {}) {
@@ -27,14 +28,14 @@ export class FileSessionStore {
     await fs.ensureDir(sessionDir);
 
     const session = {
+      ...metadata,
       id: sessionId,
       repoPath: this.repoPath,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       status: "active",
       events: [],
-      memory: [],
-      ...metadata
+      memory: []
     };
 
     await fs.writeJson(this.getSessionPath(sessionId), session, { spaces: 2 });
@@ -80,6 +81,8 @@ export class FileSessionStore {
     const updatedSession = {
       ...session,
       ...updates,
+      id: session.id,
+      repoPath: session.repoPath,
       updatedAt: new Date().toISOString()
     };
 

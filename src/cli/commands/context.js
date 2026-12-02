@@ -1,6 +1,7 @@
 import fsExtra from "fs-extra";
-const { existsSync, readJsonSync } = fsExtra;
+const { existsSync } = fsExtra;
 import { resolve } from "path";
+import { readPublishedManifest } from "../../core/analysis-snapshot.js";
 import { buildContextAuditReport, buildTokenLedger } from "../../core/context/reporting.js";
 import { classifyTaskIntent, getTierArtifacts } from "../../core/task-routing.js";
 
@@ -9,7 +10,7 @@ function readManifest(repoPath, outDir = ".cortex") {
   if (!existsSync(manifestPath)) {
     throw new Error(`manifest.json not found at ${manifestPath}`);
   }
-  return { manifestPath, manifest: readJsonSync(manifestPath) };
+  return { manifestPath, manifest: readPublishedManifest(manifestPath) };
 }
 
 export function registerContextCommands(program) {

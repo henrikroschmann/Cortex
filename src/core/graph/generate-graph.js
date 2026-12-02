@@ -601,6 +601,27 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
     }
   }
 
+  // Resolve only exact source/target identities after all symbols exist.
+  const callCoverage = { files: 0, total: 0, resolved: 0, unresolved: 0 };
+  for (const [file, sig] of Object.entries(signatures.typescript || {})) {
+    if (!sig.callCoverage) continue;
+    callCoverage.files++;
+    callCoverage.total += sig.callCoverage.total;
+    callCoverage.unresolved += sig.callCoverage.unresolved;
+    for (const call of sig.resolvedCalls || []) {
+      const from = tsSymbolId(file, call.source);
+      const to = tsSymbolId(call.targetFile, call.target);
+      if (!nodes.has(from) || !nodes.has(to)) { callCoverage.unresolved++; continue; }
+      callCoverage.resolved++;
+      addUnique(edges, makeEdge(
+        `edge:calls:${from}:${to}:${hashId(String(call.line))}`,
+        EdgeTypes.CALLS, from, to,
+        [{ type: "typed", file, line: call.line, reason: "TypeScript resolved direct call declaration", weight: 0.9 }],
+        { line: call.line, resolution: "typescript-signature" }
+      ));
+    }
+  }
+
   const nodeList = [...nodes.values()].sort((a, b) => a.id.localeCompare(b.id));
   const edgeList = [...edges.values()].sort((a, b) => a.id.localeCompare(b.id));
   return {
@@ -609,6 +630,7 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
     generatedAtUtc: new Date().toISOString(),
     dirty: false,
     dirtyNodes: [],
+    coverage: { typescriptCalls: callCoverage },
     nodes: nodeList,
     edges: edgeList,
     indexes: buildIndexes(nodeList, edgeList),

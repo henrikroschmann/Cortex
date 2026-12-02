@@ -150,7 +150,8 @@ test("skill matcher routes representative prompts to converted playbook skills",
 test("skills CLI lists, routes, and returns skill context", { skip: !fs.existsSync("node_modules/commander") }, async () => {
   const repo = makeAnalyzedRepo();
 
-  const listed = { skills: listSkills() };
+  const reviewClock = { now: "2026-05-09T00:00:00Z" };
+  const listed = { skills: listSkills(reviewClock) };
   assert.ok(listed.skills.some(skill => skill.id === "bug-investigation"));
   const supportedSkill = listed.skills.find(skill => skill.id === "service-relationship-mapping");
   assert.ok(supportedSkill);
@@ -158,7 +159,7 @@ test("skills CLI lists, routes, and returns skill context", { skip: !fs.existsSy
   assert.equal(supportedSkill.support.workflowRole, "service-relationship-mapping");
   assert.equal(supportedSkill.support.isStale, false);
 
-  const route = await buildTaskEnvelope({ task: "map service relationships", repoPath: repo, mode: "plan" });
+  const route = await buildTaskEnvelope({ task: "map service relationships", repoPath: repo, mode: "plan" }, reviewClock);
   assert.equal(route.mode, "plan");
   assert.equal(route.suggestedSkill.id, "service-relationship-mapping");
   assert.equal(route.suggestedSkill.support.tier, "supported-core");

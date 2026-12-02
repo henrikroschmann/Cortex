@@ -4,6 +4,8 @@ import fs from "node:fs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { captureSubject, evidenceBinding, digest } from "../../src/core/proposals/subject.js";
 import { buildContextPack } from "../../src/core/context-pack.js";
 import { acceptMemory, rejectMemory, listMemory } from "../../src/core/approved-memory.js";
 import { buildIndexes } from "../../src/core/graph/build-indexes.js";
@@ -260,6 +262,10 @@ test("runtime artifacts validate against documented schemas", () => {
   assertValid("memory-update-proposed.schema.json", readJson(join(proposalDir, "memory-update.proposed.json")));
   assertValid("review-evidence.schema.json", readJson(join(proposalDir, "review-evidence.json")));
 
+  execFileSync("git", ["-C", root, "init", "-q"]);
+  execFileSync("git", ["-C", root, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-qm", "schema fixture"]);
+  const subject = captureSubject(root);
+  const plan = ["npm test"];
   const approvalPath = join(proposalDir, "approval.json");
   writeJson(approvalPath, {
     proposal_id: proposal.proposal_id,
@@ -270,6 +276,7 @@ test("runtime artifacts validate against documented schemas", () => {
     decided_by: "human:test",
     decided_at: "2026-05-01T00:00:00.000Z",
     notes: "approved for schema contract test",
+    scope_digest: digest({request:readJson(join(proposalDir,"request.json")),plan,memory:readJson(join(proposalDir,"memory-update.proposed.json"))}),
     reason: "",
     memory_update_allowed: true,
   });
@@ -285,6 +292,7 @@ test("runtime artifacts validate against documented schemas", () => {
     success: true,
     status: "pass",
     summary: "Verification passed for 1 command(s).",
+    binding: evidenceBinding({before:subject,after:subject,plan,token:{}}),
     commands: ["npm test"],
     results: [{
       command: "npm test",

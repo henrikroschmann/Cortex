@@ -7,6 +7,8 @@ import { dirname, join } from "node:path";
 import { acceptMemory, invalidateMemoryEntry, listMemory, rejectMemory, reviewMemory } from "../../../src/core/approved-memory.js";
 import { buildIndexes } from "../../../src/core/graph/build-indexes.js";
 import { buildContextPack } from "../../../src/core/context-pack.js";
+import { execFileSync } from "node:child_process";
+import { captureSubject, evidenceBinding, digest } from "../../../src/core/proposals/subject.js";
 
 function writeJson(path, value) {
   fs.mkdirSync(dirname(path), { recursive: true });
@@ -33,6 +35,17 @@ function makeProposal(root, proposalId = "prop_test", approval = { status: "pend
       invalidates_when: ["service contract changes"],
     }],
   });
+  if (approval.status === "approved" && verification.status === "pass") {
+    execFileSync("git", ["-C", root, "init", "-q"]);
+    execFileSync("git", ["-C", root, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-qm", "fixture"]);
+    const request = JSON.parse(fs.readFileSync(join(dir,"request.json"),"utf8"));
+    const memory = JSON.parse(fs.readFileSync(join(dir,"memory-update.proposed.json"),"utf8"));
+    const plan = ["npm test"];
+    const subject = captureSubject(root);
+    // Synthetic bound evidence fixture, not an actual npm test execution.
+    writeJson(join(dir,"verification-result.json"), {status:"pass",results:[{command:"npm test",status:0,outcome:"passed"}],binding:evidenceBinding({before:subject,after:subject,plan,token:{}})});
+    writeJson(join(dir,"approval.json"), {proposal_id:proposalId,...approval,scope_digest:digest({request,plan,memory})});
+  }
   return dir;
 }
 

@@ -1,5 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import { existingArtifact } from "../security/paths.js";
+import { readPublishedManifest, contentDigest } from "../analysis-snapshot.js";
 import { logContextLoad } from "./history-telemetry.js";
 import { getTierArtifacts } from "./task-routing.js";
 
@@ -13,7 +15,7 @@ function readManifest(root) {
   return {
     cortexDir,
     manifestPath,
-    manifest: JSON.parse(readFileSync(manifestPath, "utf8")),
+    manifest: readPublishedManifest(manifestPath),
   };
 }
 
@@ -59,7 +61,7 @@ export function getContextBudget(tier, repoPath = ".", options = {}) {
 
 export async function loadContext(tier, repoPath = ".", options = {}) {
   const root = resolve(repoPath);
-  const { cortexDir } = readManifest(root);
+  const { cortexDir, manifest: initialManifest } = readManifest(root);
   const budgetResult = getContextBudget(tier, root, options);
   const maxInlineBytes = Number.isFinite(options.maxInlineBytes)
     ? Math.max(0, Math.floor(options.maxInlineBytes))
@@ -70,6 +72,7 @@ export async function loadContext(tier, repoPath = ".", options = {}) {
     : budgetResult.artifacts;
   const materializedArtifacts = selectedArtifacts.map(artifact => {
     const artifactPath = resolve(cortexDir, artifact.path);
+    if (existsSync(artifactPath)) existingArtifact(cortexDir, artifactPath);
     return {
       ...artifact,
       absolutePath: artifactPath,
@@ -77,6 +80,7 @@ export async function loadContext(tier, repoPath = ".", options = {}) {
     };
   });
 
+  if(contentDigest(readManifest(root).manifest)!==contentDigest(initialManifest)) throw Error("Analysis generation changed during context load");
   const result = {
     ...budgetResult,
     artifacts: materializedArtifacts,

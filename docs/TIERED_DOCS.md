@@ -95,6 +95,6 @@ For Epic 2 specifically:
 ## See Also
 
 - [Main README](../README.md)
-- [Current Features](./current/README.md)
-- [Preview Features](./preview/README.md)
+- [Runtime overview](../README.md)
+- [Hardening notes](superpowers-next-hardening.md)
 - [Target Architecture](./target/README.md)

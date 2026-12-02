@@ -138,7 +138,7 @@ test("evaluation scorecard aggregates workflow metrics and renders markdown", ()
     },
   ];
 
-  const scorecard = buildEvaluationScorecard(results, "C:/tmp/results.json");
+  const scorecard = buildEvaluationScorecard(results, "C:/tmp/results.json", {now:"2026-05-09T00:00:00Z"});
   assert.equal(scorecard.primaryWorkflowPass, true);
   assert.equal(scorecard.workflowTaskCount, 1);
   assert.equal(scorecard.reviewContextProofPass, true);

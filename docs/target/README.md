@@ -240,7 +240,7 @@ Contribution guidance is tracked outside this package until a repository-level c
 
 ## See Also
 
-- [Current (Stable) Features](../current/)
-- [Preview Features](../preview/)
+- [Runtime overview](../../README.md)
+- [Hardening notes](../superpowers-next-hardening.md)
 - [Documentation Tier System](../TIERED_DOCS.md)
 - [Principles & Non-Goals](../doctrine/)

@@ -2,130 +2,201 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'build/scripts/**'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build-and-release:
-    name: Build and Release
+  validate:
+    name: Validate release source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+          cache: npm
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check release tag matches package version
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
+      - run: npm ci
+      - run: npm test
+
+  build-assets:
+    name: Build archive (${{ matrix.rid }})
+    needs: validate
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            platform: linux
+          - os: ubuntu-24.04
             rid: linux-x64
-            suffix: linux-x64
-          - os: windows-latest
-            platform: windows
+          - os: windows-2025
             rid: win-x64
-            suffix: win-x64
-          - os: macos-latest
-            platform: macos
+          - os: macos-15-intel
             rid: osx-x64
-            suffix: osx-x64
-
-    runs-on: ${{ matrix.os }}
-
+    env:
+      RID: ${{ matrix.rid }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
         with:
-          node-version: lts/*
-          cache: npm
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+          architecture: x64
+          package-manager-cache: false
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build C# tool
-        run: node build/scripts/build-csharp.js ${{ matrix.rid }}
-
-      - name: Prepare Release Artifacts
+      - run: npm ci
+      - name: Build C# analyzer
+        shell: bash
+        run: node build/scripts/build-csharp.js "$RID"
+      - name: Stage distributable package and production dependencies
         shell: bash
         run: |
-          mkdir -p dist-release/cortex
-          cp -r cli src package.json package-lock.json README.md dist-release/cortex/
+          mkdir -p dist-release/cortex pack
+          npm pack --ignore-scripts --pack-destination pack
+          tar -xzf pack/*.tgz --strip-components=1 -C dist-release/cortex
+          cp package-lock.json dist-release/cortex/
           cd dist-release/cortex
           npm ci --omit=dev
-          if [ "${{ matrix.os }}" = "windows-latest" ]; then
-            echo '@ECHO OFF' > cortex.cmd
-            echo 'node "%~dp0\cli\index.js" %*' >> cortex.cmd
+          node cli/index.js --help
+          if [ "$RUNNER_OS" = Windows ]; then
+            test -f "src/tools/ast-csharp/publish/$RID/RepoAst.CSharp.exe"
+            printf '%s\r\n' '@ECHO OFF' 'node "%~dp0cli\index.js" %*' > cortex.cmd
           else
+            test -x "src/tools/ast-csharp/publish/$RID/RepoAst.CSharp"
             cat > cortex <<'EOF'
-            #!/usr/bin/env bash
-            DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
-            node "$DIR/cli/index.js" "$@"
-            EOF
+          #!/usr/bin/env bash
+          DIR="$(cd "$(dirname "$0")" && pwd)"
+          exec node "$DIR/cli/index.js" "$@"
+          EOF
             chmod +x cortex
+            ./cortex --help
           fi
-
-      - name: Archive Artifact (Unix)
+      - name: Archive (Unix)
         if: runner.os != 'Windows'
-        run: |
-          cd dist-release
-          tar -czvf ../cortex-${{ github.ref_name }}-${{ matrix.suffix }}.tar.gz cortex
-          
-      - name: Archive Artifact (Windows)
+        shell: bash
+        run: tar -czf "cortex-$RID.tar.gz" -C dist-release cortex
+      - name: Archive (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: |
-          cd dist-release
-          Compress-Archive -Path cortex -DestinationPath ../cortex-${{ github.ref_name }}-${{ matrix.suffix }}.zip
-
-      - name: Create Release and Upload Assets
-        uses: softprops/action-gh-release@v2
+        run: Compress-Archive -Path dist-release/cortex -DestinationPath "cortex-$env:RID.zip"
+      - uses: actions/upload-artifact@v6
         with:
-          files: |
-            cortex-${{ github.ref_name }}-${{ matrix.suffix }}.*
-          generate_release_notes: true
-          draft: false
-          prerelease: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          name: release-${{ matrix.rid }}
+          path: cortex-${{ matrix.rid }}.*
+          if-no-files-found: error
 
-  publish-npm:
-    name: Publish to GitHub Packages
-    needs: build-and-release
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
+  build-npm:
+    name: Build npm package
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
         with:
-          node-version: lts/*
-          registry-url: 'https://npm.pkg.github.com'
-          scope: '@henrikroschmann'
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build All RIDs for npm package
+      - run: npm ci
+      - name: Build supported runtime identifiers
         run: |
           node build/scripts/build-csharp.js linux-x64
           node build/scripts/build-csharp.js win-x64
           node build/scripts/build-csharp.js osx-x64
+      - name: Pack and verify runtime files
+        run: |
+          mkdir -p dist
+          npm pack --ignore-scripts --pack-destination dist
+          test "$(find dist -name '*.tgz' | wc -l)" -eq 1
+          tar -tzf dist/*.tgz > dist/contents.txt
+          grep -Fx 'package/src/tools/ast-csharp/publish/linux-x64/RepoAst.CSharp' dist/contents.txt
+          grep -Fx 'package/src/tools/ast-csharp/publish/win-x64/RepoAst.CSharp.exe' dist/contents.txt
+          grep -Fx 'package/src/tools/ast-csharp/publish/osx-x64/RepoAst.CSharp' dist/contents.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-npm
+          path: dist/*.tgz
+          if-no-files-found: error
 
-      - name: Build and Publish
-        run: npm publish
+  publish-npm:
+    name: Publish to GitHub Packages
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [build-assets, build-npm]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+          registry-url: https://npm.pkg.github.com
+          scope: '@henrikroschmann'
+          package-manager-cache: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-npm
+          path: dist
+      - name: Publish verified tarball
+        shell: bash
+        run: |
+          test "$(find dist -name '*.tgz' | wc -l)" -eq 1
+          npm publish dist/*.tgz --ignore-scripts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish-release:
+    name: Publish GitHub release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [build-assets, build-npm, publish-npm]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: release-*-x64
+          path: assets
+          merge-multiple: true
+      - name: Publish all platform archives once
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          test -f assets/cortex-linux-x64.tar.gz
+          test -f assets/cortex-win-x64.zip
+          test -f assets/cortex-osx-x64.tar.gz
+          gh release create "$GITHUB_REF_NAME" assets/* --verify-tag --generate-notes

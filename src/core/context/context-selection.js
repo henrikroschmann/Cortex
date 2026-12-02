@@ -249,13 +249,14 @@ function buildBudgetedRepoMapPlan({
 
   for (const key of candidateKeys) {
     const artifactTokens = getArtifactTokens(manifest, key);
-    if (selectedKeys.length > 0 && usedTokens + artifactTokens > budgetWindow.effectiveBudgetTokens) {
+    if (usedTokens + artifactTokens > budgetWindow.effectiveBudgetTokens) {
       continue;
     }
     selectedKeys.push(key);
     usedTokens += artifactTokens;
   }
 
+  if (selectedKeys.length === 0) warnings.push("No artifact fits the active token budget; request a smaller slice or increase the budget.");
   const excludedArtifacts = buildExcludedArtifacts(manifest, requestedArtifacts, selectedKeys, {
     strategyReason,
   });
@@ -288,7 +289,7 @@ function buildBudgetedRepoMapPlan({
     selectedArtifacts,
     excludedArtifacts,
     estimatedTokens: sumTokens(manifest, selectedKeys),
-    fitsBudget: true,
+    fitsBudget: usedTokens <= budgetWindow.effectiveBudgetTokens,
     overflowTokens: requestedBudget.overflowTokens,
     requestedFitsBudget: requestedBudget.fitsBudget,
     warnings,
