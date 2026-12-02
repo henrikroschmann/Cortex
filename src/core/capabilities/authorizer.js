@@ -112,6 +112,9 @@ export function validateCapabilityToken(token, clock = Date) {
     return { valid: false, code: "capability_token_invalid_constraints", reason: "denied_paths must be an array of nonempty strings" };
   }
 
+  for (const [value, field] of [[token.constraints?.allowed_commands, "allowed_commands"], [token.verification_required, "verification_required"]]) {
+    if (value !== undefined && (!Array.isArray(value) || !value.every(nonEmptyString))) return { valid: false, code: "capability_token_invalid_constraints", reason: `${field} must be an array of nonempty strings` };
+  }
   const expiresAt = parseTime(token.expires_at);
   if (expiresAt === null) return { valid: false, code: "capability_token_invalid_expiry", reason: "capability token expires_at is invalid" };
   if (expiresAt <= nowMs(clock)) return { valid: false, code: "capability_token_expired", reason: "capability token expired" };

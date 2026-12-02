@@ -44,11 +44,12 @@ function authorizeNode({ authorizer, actor, token, node }) {
         resource,
       },
     });
-    if (decision.allowed) return { ...decision, resource };
-    finalDecision = decision;
+    if (decision.code === "resource_denied_by_policy") return { ...decision, resource };
+    if (decision.allowed) finalDecision = { ...decision, resource };
+    if (!finalDecision.allowed) finalDecision = decision;
   }
 
-  return { ...finalDecision, resource: candidates[0] || node.id };
+  return { ...finalDecision, resource: finalDecision.resource || candidates[0] || node.id };
 }
 
 function excludedBucket(reason) {
@@ -59,23 +60,6 @@ function excludedBucket(reason) {
 
 function edgeAllowed(edge, allowedNodeIds) {
   return allowedNodeIds.has(edge.from) && allowedNodeIds.has(edge.to);
-}
-
-function artifactRefs(graphDir) {
-  const root = resolve(graphDir, "..");
-  return [
-    "manifest.json",
-    "repo_architecture.md",
-    "repo_facts.json",
-    "repo_entrypoints.json",
-    "repo_relations.json",
-    "repo_index.json",
-    "repo_signatures_all.json",
-    "graph/nodes.json",
-    "graph/edges.json",
-    "graph/indexes.json",
-    "graph/manifest.json",
-  ].map(path => ({ path: `${root}/${path}`, access: "available_if_authorized" }));
 }
 
 function writeAuditLog(auditPath, entries) {
@@ -168,7 +152,7 @@ export function buildContextPack({
       symbols,
       graph_nodes: includedNodes.map(node => node.id),
       graph_edges: includedEdges.map(edge => edge.id),
-      artifacts: artifactRefs(graphDir),
+      artifacts: [], // Whole-repository bundles are not capability-filtered.
       tests: files.filter(file => /(^|[./\\])test|spec/i.test(file)),
       rules: [],
       memory: memory.included,

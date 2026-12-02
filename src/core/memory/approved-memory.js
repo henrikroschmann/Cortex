@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { recordDirectory } from "../security/paths.js";
 import { createCapabilityAuthorizer, loadCapabilityToken } from "../capabilities/authorizer.js";
 
 const ACCEPTED_FILE = "accepted-memory.jsonl";
@@ -101,7 +102,7 @@ export function invalidateMemoryEntry({ entryId, memoryDir = ".cortex/memory", r
 }
 
 function proposalDir(proposalsDir, proposalId) {
-  return resolve(proposalsDir, proposalId);
+  return recordDirectory(proposalsDir, proposalId);
 }
 
 function loadProposalFiles(proposalsDir, proposalId) {
@@ -424,7 +425,9 @@ export function findScopedMemoryEntries({
 
     if (!scopeMatches(entry.scope, files, symbols)) continue;
     const resource = `memory:${entry.id}`;
-    const decision = authorizer.authorize({
+    const scopes = normalizeScope(entry.scope);
+    const decisions = scopes.map(path => authorizer.authorize({ actor, operation: "read", resource, token, invocation: { resource, resourceId: entry.id, path } }));
+    const decision = decisions.find(item => !item.allowed) || authorizer.authorize({
       actor,
       operation: "read",
       resource,

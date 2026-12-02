@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import { existingArtifact } from "../security/paths.js";
 import { logContextLoad } from "./history-telemetry.js";
 import { getTierArtifacts } from "./task-routing.js";
 
@@ -70,6 +71,7 @@ export async function loadContext(tier, repoPath = ".", options = {}) {
     : budgetResult.artifacts;
   const materializedArtifacts = selectedArtifacts.map(artifact => {
     const artifactPath = resolve(cortexDir, artifact.path);
+    if (existsSync(artifactPath)) existingArtifact(cortexDir, artifactPath);
     return {
       ...artifact,
       absolutePath: artifactPath,

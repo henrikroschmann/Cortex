@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { recordDirectory } from "../security/paths.js";
+import { randomUUID, createHash } from "node:crypto";
 import { createCapabilityAuthorizer, loadCapabilityToken } from "../capabilities/authorizer.js";
 import { buildContextPack } from "../context/pack.js";
 import { buildTierBudget } from "../context/budget-profile.js";
@@ -86,8 +88,9 @@ function authorizeAny({ authorizer, actor, token, operation, resources, invocati
   let finalDecision = { allowed: false, code: "resource_outside_capability", reason: "resource outside capability" };
   for (const resource of resources) {
     const decision = authorizer.authorize({ actor, operation, resource, token, invocation: { ...invocation, resource } });
-    if (decision.allowed) return { ...decision, resource, operation };
-    finalDecision = { ...decision, resource, operation };
+    if (decision.code === "resource_denied_by_policy") return { ...decision, resource, operation };
+    if (decision.allowed) finalDecision = { ...decision, resource, operation };
+    if (!finalDecision.allowed) finalDecision = { ...decision, resource, operation };
   }
   return finalDecision;
 }
@@ -212,7 +215,7 @@ function writeJson(path, value) {
 }
 
 function proposalDir(proposalsDir, proposalId) {
-  return resolve(proposalsDir, proposalId);
+  return recordDirectory(proposalsDir, proposalId);
 }
 
 function loadProposalFiles(proposalsDir, proposalId) {
@@ -448,6 +451,8 @@ function runVerificationCommand(command, repoPath, timeoutMs = 120000) {
     outcome: failure ? "failed" : "passed",
     started_at: new Date(startedAt).toISOString(),
     duration_ms: durationMs,
+    stdout_sha256: createHash("sha256").update(result.stdout || "").digest("hex"),
+    stderr_sha256: createHash("sha256").update(result.stderr || "").digest("hex"),
     stdout_excerpt: stdout.excerpt,
     stdout_truncated: stdout.truncated,
     stdout_length: stdout.length,
@@ -502,6 +507,9 @@ function runProposalVerification({ proposalsDir = ".cortex/proposals", proposalI
   }
 
   const allowedCommands = token?.constraints?.allowed_commands;
+  if (!Array.isArray(allowedCommands) || !allowedCommands.length || token?.constraints?.shell !== "allow") {
+    return blockedVerificationResult({ proposalId, files, commands: verification.plan, code: "explicit_command_allowlist_required", reason: "Shell verification requires explicit shell permission and exact command allowlist" });
+  }
   if (Array.isArray(allowedCommands)) {
     const deniedCommand = verification.plan.find(command => !allowedCommands.includes(command));
     if (deniedCommand) {
@@ -515,6 +523,10 @@ function runProposalVerification({ proposalsDir = ".cortex/proposals", proposalI
     }
   }
 
+  const required = token?.verification_required || [];
+  if (required.some(command => !verification.plan.includes(command))) {
+    return blockedVerificationResult({ proposalId, files, commands: verification.plan, code: "required_check_missing", reason: "Verification plan omits a required check" });
+  }
   const commandResults = verification.plan.map(command => runVerificationCommand(command, repoPath, timeoutMs));
   const failedCount = commandResults.filter(r => r.status !== 0 || (r.status === null && r.error)).length;
   const status = failedCount === 0 ? "pass" : "fail";
@@ -669,7 +681,7 @@ export function createProposalSkeleton({
   const authorizer = createCapabilityAuthorizer();
   const traceResult = traceImpact(graph, target, { maxDepth, minConfidence, direction });
   const targetNode = graph.indexes?.nodesById?.[target] || null;
-  const proposalId = `prop_${new Date().toISOString().replace(/[-:.]/g, "").slice(0, 15)}`;
+  const proposalId = `prop_${randomUUID()}`;
   const resources = targetResourceCandidates(target, targetNode);
   const invocation = { target, nodeId: targetNode?.id, file: nodeFile(targetNode), path: nodeFile(targetNode) };
   const authorization = [
