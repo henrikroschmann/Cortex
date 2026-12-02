@@ -40,6 +40,11 @@ export function loadGraph(graphDir = ".cortex/graph", options = {}) {
     warnings: [],
   };
 
+  if (!manifest.coverage?.typescriptCalls?.files) {
+    lifecycle.warnings.push("TypeScript direct-call coverage is unavailable");
+  } else if (manifest.coverage.typescriptCalls.unresolved > 0) {
+    lifecycle.warnings.push(`TypeScript direct-call coverage is partial: ${manifest.coverage.typescriptCalls.unresolved} unresolved call sites (including external/dynamic calls)`);
+  }
   if (worktreeStatus === "unknown") {
     lifecycle.warnings.push("Repository worktree freshness could not be established");
   }

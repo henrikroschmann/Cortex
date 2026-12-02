@@ -383,6 +383,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
         generatedAtUtc: graph.generatedAtUtc,
         dirty: graph.dirty || sourceStatus === "dirty" || getWorktreeStatus(resolvedRepo) === "dirty" || sourceCommit !== (getCurrentCommit(resolvedRepo) || "unknown"),
         dirtyNodes: graph.dirtyNodes,
+        coverage: graph.coverage,
       }, { spaces: 2 });
     }, log);
 

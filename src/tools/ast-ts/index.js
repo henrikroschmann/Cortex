@@ -3,6 +3,7 @@ const { readdirSync, ensureDirSync, writeJsonSync } = fsExtra;
 import { join, extname, basename, resolve, relative, dirname } from "path";
 import { JsxEmit, ScriptTarget, ModuleKind } from "typescript";
 import { Node, Project, SyntaxKind } from "ts-morph";
+import { collectResolvedCalls } from "./resolved-calls.js";
 
 const IGNORED_DIRS = new Set([
     ".cortex",
@@ -373,7 +374,9 @@ const project = new Project({
     },
 });
 
-for (const sourcePath of collectSourceFilePaths(repo)) {
+const sourcePaths = collectSourceFilePaths(repo);
+const knownFiles = new Set(sourcePaths.map(path => resolve(path).replaceAll("\\", "/")));
+for (const sourcePath of sourcePaths) {
     project.addSourceFileAtPathIfExists(sourcePath);
 }
 
@@ -418,6 +421,7 @@ for (const file of project.getSourceFiles()) {
     const hooks = unique(functions.filter(fn => /^use[A-Z]/.test(fn.name || "")).map(fn => fn.name));
     const classes = collectClasses(file, exportedNames);
     const calls = collectCalls(file);
+    const resolved = collectResolvedCalls(file, repo, knownFiles);
     const routes = collectExpressRoutes(file);
     const events = collectEventSignals(file);
     const config = collectConfigSignals(file);
@@ -449,6 +453,8 @@ for (const file of project.getSourceFiles()) {
             hooks,
             classes,
             calls,
+            resolvedCalls: resolved.calls,
+            callCoverage: resolved.coverage,
             routes,
             events,
             httpCalls,
