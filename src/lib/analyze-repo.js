@@ -321,7 +321,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       await runStep("Trusted MSBuild workspace (explicit opt-in; target build logic may execute)",async()=>{
         await fsExtra.remove(artifactPaths.csharpWorkspace);
         const worker=join(ROOT_DIR,"tools","ast-csharp-workspace","Cortex.Workspace.csproj");
-        await run("dotnet",["run","--project",worker,"--configuration","Release","--","--repo",resolvedRepo,"--project",msbuildProject,"--out",artifactPaths.csharpWorkspace],{timeout:300000});
+        await run("dotnet",["run","--project",worker,"--configuration","Release","--","--repo",realpathSync.native(resolvedRepo),"--project",msbuildProject,"--out",artifactPaths.csharpWorkspace],{timeout:300000});
         const report=await readJson(artifactPaths.csharpWorkspace);
         if(report.mode!=="msbuild-workspace-v1"||!report.coverage?.projectsLoaded||!Object.keys(report.files||{}).length)throw Error("MSBuild workspace produced no usable analysis");
         const syntax=await readJson(artifactPaths.csharpAst);
