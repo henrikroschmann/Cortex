@@ -154,3 +154,18 @@ test("private, overloaded and cross-type syntactic invocation sources never inve
  assert.equal(graph.coverage.csharpCalls.unresolved,4);
  assert.equal(graph.coverage.droppedDanglingEdges,0);
 });
+
+test("semantic declarations sharing legacy short names retain separate exact identities",()=>{
+ const file="Example.cs";
+ const declarations=[
+ {id:"csharp-semantic:Example.cs:M:Example.Outer1.Inner.Run",name:"Run",namespaceName:"Example",typeName:"Inner",signature:"void Run()",file,line:2},
+ {id:"csharp-semantic:Example.cs:M:Example.Outer2.Inner.Run",name:"Run",namespaceName:"Example",typeName:"Inner",signature:"void Run()",file,line:5}
+ ];
+ const semantic={mode:"source-only-v1",declarations,calls:[{source:declarations[0].id,target:declarations[1].id,targetFile:file,line:3,dispatch:"direct"}],coverage:{total:1,internalResolved:1}};
+ const graph=generateGraph({signatures:{csharp:{[file]:{namespace:"Example",types:[{name:"Inner",members:["void Run()"],invocations:[]}],semantic}}}});
+ const calls=graph.edges.filter(e=>e.type==="calls");
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].from,declarations[0].id);
+ assert.equal(calls[0].to,declarations[1].id);
+ assert.equal(validateGraph(graph).valid,true);
+});

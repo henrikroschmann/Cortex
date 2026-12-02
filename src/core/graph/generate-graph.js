@@ -575,13 +575,19 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
     const key=JSON.stringify([node.file,owner?.attributes?.canonicalId,node.attributes?.signature]);
     const ids=legacyMethods.get(key)||[];ids.push(node.id);legacyMethods.set(key,ids);
   }
+  const semanticLegacyCounts=new Map();
+  for(const [file,sig] of Object.entries(signatures.csharp||{}))for(const decl of sig.semantic?.declarations||[]){
+    const key=JSON.stringify([file,csharpTypeId(decl.namespaceName,decl.typeName),decl.signature]);
+    semanticLegacyCounts.set(key,(semanticLegacyCounts.get(key)||0)+1);
+  }
   for(const [file,sig] of Object.entries(signatures.csharp||{})){
     if(!["source-only-v1","msbuild-workspace-v1"].includes(sig.semantic?.mode))continue;
     csharpSemantic.mode=sig.semantic.mode;csharpSemantic.files++;
     for(const key of ["total","internalResolved","interfaceDispatch","virtualDispatch","externalResolved","dynamic","unsupported","unresolved"])csharpSemantic[key]+=sig.semantic.coverage[key]||0;
     for(const decl of sig.semantic.declarations||[]){
-      const existing=legacyMethods.get(JSON.stringify([file,csharpTypeId(decl.namespaceName,decl.typeName),decl.signature]))||[];
-      const id=existing.length===1?existing[0]:decl.id;
+      const key=JSON.stringify([file,csharpTypeId(decl.namespaceName,decl.typeName),decl.signature]);
+      const existing=legacyMethods.get(key)||[];
+      const id=existing.length===1&&semanticLegacyCounts.get(key)===1?existing[0]:decl.id;
       semanticIds.set(decl.id,id);
       if(nodes.has(id)){
         const node=nodes.get(id);node.location={file,startLine:decl.line};node.attributes.semanticId=decl.id;

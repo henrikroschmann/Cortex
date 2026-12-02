@@ -477,7 +477,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
     const graphManifest = await readJson(artifactPaths.graphManifest);
     if(manifest.generationId!==publication.generationId||graphManifest.generationId!==publication.generationId)throw Error("Analysis generation changed");
     manifest.analyzer=analyzer;
-    manifest.analysisOptions={semanticCsharp:options.semanticCsharp===true||Boolean(msbuildProject),csharpMode:msbuildProject?"msbuild-workspace-v1":options.semanticCsharp===true?"source-only-v1":"syntax",repomix:!skipRepomix};
+    manifest.analysisOptions={semanticCsharp:options.semanticCsharp===true||Boolean(msbuildProject),csharpMode:msbuildProject?"msbuild-workspace-v1":options.semanticCsharp===true?"source-only-v1":"syntax",workspaceEntry:msbuildProject?relative(resolvedRepo,msbuildProject).split(sep).join("/"):null,repomix:!skipRepomix};
     if (sourceSubject?.status === "bound" &&
         sourceSubject.head === sourceCommit &&
         sameAnalysisSubject(sourceSubject, captureAnalysisSubject(resolvedRepo)) &&
