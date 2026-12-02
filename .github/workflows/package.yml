@@ -2,26 +2,39 @@ name: Package
 
 on:
   push:
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-package:
     name: Build distributable package
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: lts/*
+          node-version: '24.x'
           cache: npm
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
 
       - name: Install dependencies
         run: npm ci
@@ -29,17 +42,22 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Build C# analyzer
+        run: npm run build:csharp
+
       - name: Validate package contents
-        run: npm run smoke:pack
+        run: npm pack --dry-run --ignore-scripts
 
       - name: Build package tarball
         run: |
           mkdir -p dist
-          npm pack --pack-destination dist
+          npm pack --ignore-scripts --pack-destination dist
           test "$(find dist -maxdepth 1 -name '*.tgz' | wc -l)" -eq 1
+          tar -tzf dist/*.tgz | grep -Fx 'package/cli/index.js'
+          tar -tzf dist/*.tgz | grep -Fx 'package/src/tools/ast-csharp/publish/linux-x64/RepoAst.CSharp'
 
       - name: Upload package artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: cortex-package
           path: dist/*.tgz
