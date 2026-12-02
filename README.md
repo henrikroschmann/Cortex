@@ -39,8 +39,8 @@ Agents consume these artifacts in tiers:
 tier-1-orient    -> manifest + architecture + entrypoints
 tier-2-navigate  -> + facts + semantic index
 tier-3-implement -> + relations + merged signatures
-tier-4-review    -> + compressed repomix
-tier-5-full      -> + full repomix
+tier-4-review    -> + compressed repomix when generated
+tier-5-full      -> + full repomix when generated
 ```
 
 `src/tools/context-select` uses the same tiering heuristics as the CLI wrappers.
@@ -54,7 +54,7 @@ npm install
 dotnet build src/tools/ast-csharp
 ```
 
-If `repomix` is not already installed, `cortex analyze` falls back to `npx --yes repomix` and downloads it on demand as part of the workflow.
+Analysis is graph-first by default. To generate complete or compressed source packs, explicitly pass `--repomix` with a locally installed RepoMix executable. `--install-tools` explicitly permits installation; `--no-install` overrides it. No implicit `npx` downloads are used for RepoMix. Explicit remote repository analysis can still use the network.
 
 ## CLI
 
@@ -64,7 +64,7 @@ Analyze a local repo:
 cortex analyze /path/to/repo --out /path/to/repo/.cortex
 ```
 
-Analyze without RepoMix pack generation, useful for smoke tests and offline CI:
+Graph-first analysis (also available explicitly for smoke tests and offline CI):
 
 ```bash
 cortex analyze test/fixtures/simple-ts --out /tmp/cortex-smoke --no-install --skip-repomix
