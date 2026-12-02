@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, unlinkSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { acquireAnalysisLock, publishJson, contentDigest, readPublishedManifest, finishParallel } from "../../../src/core/analysis-snapshot.js";
+import { readGraphSnapshot } from "../../../src/core/graph/snapshot.js";
+test("writer lock and atomic manifest publication prevent mixed graph generations",t=>{
+ const root=mkdtempSync(join(tmpdir(),"cortex-snapshot-"));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const graph=join(root,"graph");
+ const lock=acquireAnalysisLock(root);
+ const nodes=[],edges=[],indexes={};
+ assert.throws(()=>acquireAnalysisLock(root),/locked/);
+ for(const [name,value] of Object.entries({nodes,edges,indexes}))publishJson(join(graph,name+".json"),value);
+ publishJson(join(graph,"manifest.json"),{generationId:lock.generationId,artifactDigests:{nodes:contentDigest(nodes),edges:contentDigest(edges),indexes:contentDigest(indexes)}});
+ publishJson(join(root,"manifest.json"),{generationId:lock.generationId});
+ assert.throws(()=>readGraphSnapshot(graph),/publication in progress/);
+ assert.throws(()=>readPublishedManifest(join(root,"manifest.json")),/publication in progress/);
+ lock.release();
+ assert.equal(readGraphSnapshot(graph).integrity,"checked");
+ publishJson(join(graph,"nodes.json"),[{id:"unexpected"}]);
+ assert.throws(()=>readGraphSnapshot(graph),/integrity mismatch/);
+ publishJson(join(graph,"nodes.json"),nodes);
+ publishJson(join(root,"manifest.json"),{generationId:"another-generation"});
+ assert.throws(()=>readGraphSnapshot(graph),/not published/);
+ unlinkSync(join(graph,"manifest.json"));
+ assert.throws(()=>readGraphSnapshot(graph),/incomplete/);
+});
+test("parallel writer failure waits for siblings to settle",async()=>{
+ let finished=false;
+ await assert.rejects(finishParallel([Promise.reject(Error("failure")),Promise.resolve().then(()=>{finished=true;})]),/failure/);
+ assert.equal(finished,true);
+});

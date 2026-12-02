@@ -3,6 +3,7 @@ const { statSync, ensureDirSync, writeJsonSync, readJsonSync, existsSync, writeF
 import { resolve, join, dirname } from "path";
 import { spawnSync } from "child_process";
 import { getWorktreeStatus } from "../../core/repo-state.js";
+import { publishJson } from "../../core/analysis-snapshot.js";
 import { buildTierBudget } from "../../core/context/budget-profile.js";
 import { buildRepoMap } from "../../core/context/repo-map.js";
 import {
@@ -108,6 +109,7 @@ function buildManifest({ repo, commit, branch, artifacts, repoMapSummary }) {
     const manifest = {
         commit,
         branch,
+        generationId: getArg("--generation-id"),
         worktreeStatus: getArg("--source-commit") === commit && getArg("--source-status") === "clean" && getWorktreeStatus(repo) === "clean" ? "clean" : "unverified",
         generatedAtUtc: new Date().toISOString(),
         tokenEstimator: getTokenEstimatorMetadata(),
@@ -255,4 +257,4 @@ manifest = buildManifest({
 });
 
 ensureDirSync(dirname(out));
-writeJsonSync(out, manifest, { spaces: 2 });
+publishJson(out, manifest);

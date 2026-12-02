@@ -1,13 +1,7 @@
-import fsExtra from "fs-extra";
-const { existsSync, readJsonSync } = fsExtra;
 import { dirname, join, resolve } from "path";
 import { getCurrentCommit, getWorktreeStatus } from "../repo-state.js";
-import { buildIndexes } from "./build-indexes.js";
+import { readGraphSnapshot } from "./snapshot.js";
 import { validateGraph } from "./validate-graph.js";
-
-function readJsonIfExists(filePath, fallback) {
-  return existsSync(filePath) ? readJsonSync(filePath) : fallback;
-}
 
 function repoRootFromGraphDir(graphDir) {
   const absolute = resolve(graphDir);
@@ -20,10 +14,7 @@ function repoRootFromGraphDir(graphDir) {
 export function loadGraph(graphDir = ".cortex/graph", options = {}) {
   const dir = resolve(graphDir);
   const repoRoot = options.repoRoot ? resolve(options.repoRoot) : repoRootFromGraphDir(dir);
-  const nodes = readJsonIfExists(join(dir, "nodes.json"), []);
-  const edges = readJsonIfExists(join(dir, "edges.json"), []);
-  const manifest = readJsonIfExists(join(dir, "manifest.json"), {});
-  const indexes = readJsonIfExists(join(dir, "indexes.json"), buildIndexes(nodes, edges, { dirtyNodes: manifest.dirtyNodes || [] }));
+  const {nodes,edges,indexes,manifest,integrity}=readGraphSnapshot(dir);
   const commit = getCurrentCommit(repoRoot) || "unknown";
   const worktreeStatus = commit === "unknown" ? "unknown" : getWorktreeStatus(repoRoot);
 
@@ -34,6 +25,7 @@ export function loadGraph(graphDir = ".cortex/graph", options = {}) {
     generatedAtUtc: manifest.generatedAtUtc || null,
     dirty: manifest.dirty === true || worktreeStatus === "dirty",
     worktreeStatus,
+    integrity,
     dirtyNodes: Array.isArray(manifest.dirtyNodes) ? manifest.dirtyNodes : [],
     stale: commit !== "unknown" && manifest.commit !== commit,
     confidencePenalty: 0,

@@ -11,6 +11,7 @@ import { normalizeArchitectureFacts } from "../core/architecture-facts.js";
 import { resolveCsharpTool, getRuntimeIdentifier } from "../core/csharp-analyzer-runtime.js";
 import { generateGraph } from "../core/graph/generate-graph.js";
 import { getCurrentCommit, getWorktreeStatus } from "../core/repo-state.js";
+import { acquireAnalysisLock, publishJson, contentDigest, finishParallel } from "../core/analysis-snapshot.js";
 
 import { fileURLToPath } from "node:url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -190,7 +191,7 @@ async function runLanguageAstSteps({
     astTasks.push(writeJson(artifactPaths.cppAst, {}));
   }
 
-  await Promise.all(astTasks);
+  await finishParallel(astTasks);
 }
 
 async function analyzeRepo(repoPath, outDir, options = {}) {
@@ -204,6 +205,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
   const sourceStatus = getWorktreeStatus(resolvedRepo);
 
   await ensureDir(out);
+  const publication = acquireAnalysisLock(out);
 
   try {
     const repomixConfig = join(ROOT_DIR, "repomix.config.json");
@@ -229,6 +231,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
     };
     // Partial artifacts have no verified input fingerprint. Always rebuild.
     await fsExtra.remove(artifactPaths.manifest);
+    await fsExtra.remove(artifactPaths.graphManifest);
 
     if (skipRepomix) {
       log("-> RepoMix full skipped (--skip-repomix)");
@@ -237,7 +240,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       await writeSkippedRepomixArtifact(artifactPaths.repomixCompressed, resolvedRepo, "compressed");
     } else {
       // RepoMix full and compressed are independent — run in parallel.
-      await Promise.all([
+      await finishParallel([
         runStep("RepoMix full", async () => {
           await run("repomix", [
             resolvedRepo,
@@ -324,7 +327,7 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
     }, log);
 
     // Entrypoints, Relations, and Semantic index all depend on Facts but are independent of each other.
-    await Promise.all([
+    await finishParallel([
       runStep("Entrypoints", async () => {
         await run("node", [
           join(ROOT_DIR, "tools", "entrypoints", "index.js"),
@@ -377,14 +380,16 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
       await writeJson(artifactPaths.graphNodes, graph.nodes);
       await writeJson(artifactPaths.graphEdges, graph.edges);
       await writeJson(artifactPaths.graphIndexes, graph.indexes);
-      await writeJson(artifactPaths.graphManifest, {
+      publishJson(artifactPaths.graphManifest, {
+        generationId: publication.generationId,
+        artifactDigests: {nodes:contentDigest(graph.nodes),edges:contentDigest(graph.edges),indexes:contentDigest(graph.indexes)},
         version: graph.version,
         commit: graph.commit,
         generatedAtUtc: graph.generatedAtUtc,
         dirty: graph.dirty || sourceStatus === "dirty" || getWorktreeStatus(resolvedRepo) === "dirty" || sourceCommit !== (getCurrentCommit(resolvedRepo) || "unknown"),
         dirtyNodes: graph.dirtyNodes,
         coverage: graph.coverage,
-      }, { spaces: 2 });
+      });
     }, log);
 
     // Graph and Architecture can run in parallel — Architecture depends on Relations/Entrypoints/SemanticIndex
@@ -420,11 +425,16 @@ async function analyzeRepo(repoPath, outDir, options = {}) {
         artifactPaths.manifest,
         "--source-commit", sourceCommit,
         "--source-status", sourceStatus,
+        "--generation-id", publication.generationId,
         ...(skipRepomix ? ["--skip-repomix"] : [])
       ]);
     }, log);
   } catch (err) {
+    await fsExtra.remove(join(out,"manifest.json"));
+    await fsExtra.remove(join(out,"graph","manifest.json"));
     throw new Error(err.shortMessage || err.message);
+  } finally {
+    publication.release();
   }
 
   return {
