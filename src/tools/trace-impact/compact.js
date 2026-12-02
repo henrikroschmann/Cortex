@@ -13,7 +13,7 @@ export function compactImpact(graph,symbol,{maxDepth=2,direction="both",maxResul
   const raw=traceImpact(graph,symbol,{maxDepth,direction,maxEdges,minConfidence,strict});
   const all=[...raw.directImpact,...raw.indirectImpact];
   const out={symbol,direction,directImpact:[],indirectImpact:[],warnings:[],errors:[],
-    riskLevel:raw.riskLevel,confidence:raw.confidence,
+    riskLevel:raw.riskLevel,confidence:raw.confidence,riskScope:"observed-paths-only",
     limits:{maxDepth,maxEdges,maxResults,budgetTokens},
     coverage:{examinedEdges:raw.traversal?.examinedEdges??0,discovered:all.length,returned:0,omitted:all.length,traversalTruncated:raw.traversal?.truncated??false,truncated:true},
     estimatedTokens:0,trust:"advisory"};
@@ -47,6 +47,6 @@ export function compactImpact(graph,symbol,{maxDepth=2,direction="both",maxResul
   // Even an untruncated result is limited to the requested depth, graph
   // coverage and confidence threshold; no proof of absence.
   out.estimatedTokens=estimateTokensFromBytes(size(out)+16);
-  if(size(out)>cap)throw Error("Compact impact envelope exceeded budget");
+  if(size(out)>cap||out.estimatedTokens>budgetTokens)throw Error("Compact impact envelope exceeded budget");
   return out;
 }

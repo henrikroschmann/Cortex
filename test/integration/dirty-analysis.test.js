@@ -27,6 +27,8 @@ test("dirty analysis is bound to edited bytes and rejects later changes",{timeou
  const path=join(root,".cortex","manifest.json");
  const manifest=JSON.parse(readFileSync(path,"utf8"));
  assert.equal(manifest.worktreeStatus,"dirty");
+ assert.equal(manifest.artifacts.manifest.sizeBytes,readFileSync(path).length);
+ assert.equal(manifest.artifacts.manifest.estimatedTokens,Math.ceil(readFileSync(path).length/4));
  assert.equal(manifest.sourceSubject.status,"bound");
  assert.equal(JSON.parse(run(process.execPath,[cli,"worktree-subject","--repo",root])).digest,manifest.sourceSubject.digest);
  assert.equal(isManifestFresh(path,root),true);

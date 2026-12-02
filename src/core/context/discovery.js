@@ -1,14 +1,15 @@
 import { estimateTokensFromBytes } from "./token-estimator.js";
 const stop=new Set("a an and are as at be by can do does for from has have how i in into is it its of on or that the this to use was what when where which why will with investigate investigation fix debug failing failure error issue test tests".split(" "));
 const words=text=>String(text??"").replace(/([a-z0-9])([A-Z])/g,"$1 $2").toLowerCase().match(/[a-z0-9]{2,}/g)||[];
-const terms=text=>[...new Set(words(text).filter(w=>!stop.has(w)))].slice(0,32);
+const terms=text=>[...new Set(words(text).filter(w=>w.length<=64&&!stop.has(w)))].slice(0,24);
 const cmp=(a,b)=>b.score-a.score||a.nodeId.localeCompare(b.nodeId);
 export function discoverTargets(graph,task,{maxResults=10,budgetTokens=1200}={}){
   if(typeof task!=="string"||task.length>4000||!Number.isInteger(maxResults)||maxResults<1||maxResults>30||
       !Number.isInteger(budgetTokens)||budgetTokens<256||budgetTokens>2000)throw Error("Invalid discovery request");
   const query=terms(task);
   const out={method:"lexical-graph-v1",terms:query,targets:[],scanned:0,matched:0,truncated:false,estimatedTokens:0,trust:"advisory"};
-  if(graph.lifecycle?.stale||graph.lifecycle?.dirty){out.warning="Graph is stale or dirty; rebuild before discovery.";return out;}
+  while(Buffer.byteLength(JSON.stringify(out))+192>budgetTokens*4&&out.terms.length)out.terms.pop();
+  if(graph.lifecycle?.stale||graph.lifecycle?.dirty){out.warning="Graph is stale or dirty; rebuild before discovery.";out.estimatedTokens=estimateTokensFromBytes(Buffer.byteLength(JSON.stringify(out))+16);return out;}
   const ranked=[];
   if(query.length)for(const node of graph.nodes||[]){
     if(!["symbol","file","api-endpoint","config-key","feature-flag"].includes(node.type))continue;
@@ -29,10 +30,11 @@ export function discoverTargets(graph,task,{maxResults=10,budgetTokens=1200}={})
   // Exact graph IDs, no inferred call relationships or source contents.
   for(const target of ranked){
     out.targets.push(target);
-    if(Buffer.byteLength(JSON.stringify(out))+64>budgetTokens*4){out.targets.pop();out.truncated=true;}
+    if(Buffer.byteLength(JSON.stringify(out))+192>budgetTokens*4){out.targets.pop();out.truncated=true;}
   }
   out.truncated ||= out.matched>out.targets.length;
   if(!out.targets.length)out.warning="No lexical match; provide concrete test name, symbol, route or error term. Use source inspection for uncovered files.";
   out.estimatedTokens=estimateTokensFromBytes(Buffer.byteLength(JSON.stringify(out))+16);
+  if(out.estimatedTokens>budgetTokens)throw Error("Discovery envelope exceeds budget");
   return out;
 }

@@ -66,17 +66,9 @@ function isFatalValidationError(error = {}) {
   ].includes(code);
 }
 
-function edgesFor(graph, nodeId, direction) {
-  const outgoing = graph.indexes.outgoingByNode[nodeId] || [];
-  const incoming = graph.indexes.incomingByNode[nodeId] || [];
-
-  if (direction === "forward") return outgoing.map(edge => ({ edge, nextNodeId: edge.to, traversal: "forward" }));
-  if (direction === "reverse") return incoming.map(edge => ({ edge, nextNodeId: edge.from, traversal: "reverse" }));
-
-  return [
-    ...outgoing.map(edge => ({ edge, nextNodeId: edge.to, traversal: "forward" })),
-    ...incoming.map(edge => ({ edge, nextNodeId: edge.from, traversal: "reverse" })),
-  ];
+function* edgesFor(graph, nodeId, direction) {
+  if(direction!=="reverse")for(const edge of graph.indexes.outgoingByNode[nodeId]||[])yield {edge,nextNodeId:edge.to,traversal:"forward"};
+  if(direction!=="forward")for(const edge of graph.indexes.incomingByNode[nodeId]||[])yield {edge,nextNodeId:edge.from,traversal:"reverse"};
 }
 
 function pathHasNode(path, nodeId) {

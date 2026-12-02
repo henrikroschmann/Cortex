@@ -16,39 +16,105 @@
     "errors"
   ],
   "properties": {
-    "symbol": { "type": "string" },
+    "symbol": {
+      "type": "string"
+    },
     "riskLevel": {
       "type": "string",
-      "enum": ["low", "medium", "high", "critical"]
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
     },
     "riskReasons": {
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
     },
-    "confidence": { "type": "number" },
-    "directImpact": { "type": "array" },
-    "indirectImpact": { "type": "array" },
-    "flows": { "type": "array" },
+    "confidence": {
+      "type": "number"
+    },
+    "directImpact": {
+      "type": "array"
+    },
+    "indirectImpact": {
+      "type": "array"
+    },
+    "flows": {
+      "type": "array"
+    },
     "summaries": {
       "type": "object",
-      "required": ["affectedEndpoints", "emittedEvents", "subscribers", "dataEntities", "externalCalls"],
+      "required": [
+        "affectedEndpoints",
+        "emittedEvents",
+        "subscribers",
+        "dataEntities",
+        "externalCalls"
+      ],
       "properties": {
-        "affectedEndpoints": { "type": "array" },
-        "emittedEvents": { "type": "array" },
-        "subscribers": { "type": "array" },
-        "dataEntities": { "type": "array" },
-        "externalCalls": { "type": "array" }
+        "affectedEndpoints": {
+          "type": "array"
+        },
+        "emittedEvents": {
+          "type": "array"
+        },
+        "subscribers": {
+          "type": "array"
+        },
+        "dataEntities": {
+          "type": "array"
+        },
+        "externalCalls": {
+          "type": "array"
+        }
       },
       "additionalProperties": false
     },
-    "requiredContext": { "type": "array" },
+    "requiredContext": {
+      "type": "array"
+    },
     "warnings": {
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
     },
     "errors": {
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
+    },
+    "traversal": {
+      "type": "object",
+      "required": [
+        "examinedEdges",
+        "maxEdges",
+        "maxDepth",
+        "truncated"
+      ],
+      "properties": {
+        "examinedEdges": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxEdges": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxDepth": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false
