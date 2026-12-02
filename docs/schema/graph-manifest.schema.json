@@ -52,6 +52,34 @@
             },
             "unresolved": {
               "type": "number"
+            },
+            "internalDirect": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "memberDispatch": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "externalResolved": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "dynamic": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unsupported": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unresolvedSymbol": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unclassified": {
+              "type": "integer",
+              "minimum": 0
             }
           },
           "additionalProperties": false

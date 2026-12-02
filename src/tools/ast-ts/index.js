@@ -3,7 +3,7 @@ const { readdirSync, ensureDirSync, writeJsonSync } = fsExtra;
 import { join, extname, basename, resolve, relative, dirname } from "path";
 import { JsxEmit, ScriptTarget, ModuleKind } from "typescript";
 import { Node, Project, SyntaxKind } from "ts-morph";
-import { collectResolvedCalls } from "./resolved-calls.js";
+import { collectResolvedCalls, collectClassCallables } from "./resolved-calls.js";
 
 const IGNORED_DIRS = new Set([
     ".cortex",
@@ -423,6 +423,7 @@ for (const file of project.getSourceFiles()) {
         .map(fn => fn.name));
     const hooks = unique(functions.filter(fn => /^use[A-Z]/.test(fn.name || "")).map(fn => fn.name));
     const classes = collectClasses(file, exportedNames);
+    const classCallables = collectClassCallables(file);
     const calls = collectCalls(file);
     const resolved = collectResolvedCalls(file, repo, knownFiles);
     const routes = collectExpressRoutes(file);
@@ -444,6 +445,7 @@ for (const file of project.getSourceFiles()) {
         || httpCalls.length
         || config.configKeys.length
         || config.featureFlags.length
+        || resolved.coverage.total
         || Object.values(detections).some(Boolean)
     ) {
         result[rel] = {
@@ -455,6 +457,7 @@ for (const file of project.getSourceFiles()) {
             components,
             hooks,
             classes,
+            classCallables,
             calls,
             resolvedCalls: resolved.calls,
             callCoverage: resolved.coverage,

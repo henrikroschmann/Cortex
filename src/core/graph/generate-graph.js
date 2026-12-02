@@ -220,6 +220,10 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
     for (const name of tsSig.components || []) addSymbol(name, "component");
     for (const name of tsSig.hooks || []) addSymbol(name, "hook");
     for (const classDecl of tsSig.classes || []) addSymbol(classDecl.name, "class", classDecl);
+    for (const item of tsSig.classCallables || []) {
+      addSymbol(item.name,item.kind,item);
+      const node=nodes.get(tsSymbolId(file,item.name));if(node)node.location={file,startLine:item.line};
+    }
 
     for (const httpCall of tsSig.httpCalls || []) {
       const targetId = externalDependencyNodeId(httpCall.target);
@@ -646,22 +650,25 @@ export function generateGraph({ repoRoot = process.cwd(), signatures = {}, facts
   }
 
   // Resolve only exact source/target identities after all symbols exist.
-  const callCoverage = { files: 0, total: 0, resolved: 0, unresolved: 0 };
+  const callCoverage = { files:0,total:0,resolved:0,unresolved:0,internalDirect:0,memberDispatch:0,externalResolved:0,dynamic:0,unsupported:0,unresolvedSymbol:0,unclassified:0 };
   for (const [file, sig] of Object.entries(signatures.typescript || {})) {
     if (!sig.callCoverage) continue;
     callCoverage.files++;
     callCoverage.total += sig.callCoverage.total;
     callCoverage.unresolved += sig.callCoverage.unresolved;
+    for(const key of ["externalResolved","dynamic","unsupported","unresolvedSymbol"])callCoverage[key]+=sig.callCoverage[key]||0;
+    callCoverage.unclassified+=Math.max(0,sig.callCoverage.unresolved-["externalResolved","dynamic","unsupported","unresolvedSymbol"].reduce((n,k)=>n+(sig.callCoverage[k]||0),0));
     for (const call of sig.resolvedCalls || []) {
       const from = tsSymbolId(file, call.source);
       const to = tsSymbolId(call.targetFile, call.target);
-      if (!nodes.has(from) || !nodes.has(to)) { callCoverage.unresolved++; continue; }
+      if (!nodes.has(from) || !nodes.has(to)) { callCoverage.unresolved++;callCoverage.unsupported++;continue; }
       callCoverage.resolved++;
+      callCoverage[call.dispatch==="declared-member"?"memberDispatch":"internalDirect"]++;
       addUnique(edges, makeEdge(
         `edge:calls:${from}:${to}:${hashId(String(call.line))}`,
         EdgeTypes.CALLS, from, to,
-        [{ type: "typed", file, line: call.line, reason: "TypeScript resolved direct call declaration", weight: 0.9 }],
-        { line: call.line, resolution: "typescript-signature" }
+        [{ type: "typed", file, line: call.line, reason: "TypeScript compiler-selected call declaration; runtime dispatch not established", weight: 0.9 }],
+        { line: call.line, resolution: "typescript-signature", dispatch:call.dispatch||"direct" }
       ));
     }
   }

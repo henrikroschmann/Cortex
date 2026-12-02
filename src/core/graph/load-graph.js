@@ -40,7 +40,7 @@ export function loadGraph(graphDir = ".cortex/graph", options = {}) {
   if (!manifest.coverage?.typescriptCalls?.files) {
     lifecycle.warnings.push("TypeScript direct-call coverage is unavailable");
   } else if (manifest.coverage.typescriptCalls.unresolved > 0) {
-    lifecycle.warnings.push(`TypeScript direct-call coverage is partial: ${manifest.coverage.typescriptCalls.unresolved} unresolved call sites (including external/dynamic calls)`);
+    lifecycle.warnings.push(`TypeScript call coverage is partial: ${manifest.coverage.typescriptCalls.unresolved} sites without internal graph edges (external, dynamic, unsupported or unresolved)`);
   }
   const csharp = manifest.coverage?.csharpCalls;
   if(manifest.coverage?.csharpSemantic?.mode==="source-only-v1") lifecycle.warnings.push("C# semantic analysis uses source-only compilation; project references, MSBuild configuration and runtime dispatch are not established.");
