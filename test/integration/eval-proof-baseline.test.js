@@ -85,7 +85,7 @@ test("supported-skill suite reports the reviewed core skills and outcome metadat
   const out = join(outDir, "results.json");
   const suite = join("test", "fixtures", "eval-supported-skills", "suite");
 
-  const result = await runEvaluationSuite({ suiteDir: suite, out });
+  const result = await runEvaluationSuite({ suiteDir: suite, out }, {now:"2026-05-09T00:00:00Z"});
 
   assert.equal(result.summary.total, 5);
   assert.equal(result.summary.failed, 0);

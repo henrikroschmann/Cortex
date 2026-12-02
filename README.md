@@ -209,7 +209,7 @@ npm test
 
 Cortex provides a preview MCP (Model Context Protocol) server for integration with agents like Claude Code, Cline, Claude Desktop, and Roo Code.
 
-The same MCP surface is suitable for external coding-agent workflows. Stable routing defaults live in [docs/current/README.md](docs/current/README.md), and preview MCP setup plus tool groups live in [docs/preview/README.md](docs/preview/README.md).
+The same MCP surface is suitable for external coding-agent workflows. See the [documentation index](docs/README.md) for runtime boundaries and the MCP setup below for preview integrations.
 
 Start the server:
 
@@ -223,13 +223,9 @@ Or run it directly from source:
 node src/mcp-server/index.js
 ```
 
-See [docs/preview/README.md](docs/preview/README.md) for configuration examples and preview tool details.
+The MCP configuration above is experimental; see the [hardening notes](docs/superpowers-next-hardening.md) for limitations.
 
 For local-runtime and benchmark guidance, see:
-
-- [docs/research/local-llm-gateway-contract.md](docs/research/local-llm-gateway-contract.md)
-- [docs/roadmap/3090-first-baseline.md](docs/roadmap/3090-first-baseline.md)
-- [docs/review-evidence-packet.md](docs/review-evidence-packet.md)
 
 ## C# extractor publish modes
 

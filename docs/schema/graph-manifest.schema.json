@@ -10,16 +10,54 @@
     "dirtyNodes"
   ],
   "properties": {
-    "version": { "type": "string" },
-    "commit": { "type": "string" },
+    "version": {
+      "type": "string"
+    },
+    "commit": {
+      "type": "string"
+    },
     "generatedAtUtc": {
       "type": "string",
       "format": "date-time"
     },
-    "dirty": { "type": "boolean" },
+    "dirty": {
+      "type": "boolean"
+    },
     "dirtyNodes": {
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "typescriptCalls": {
+          "type": "object",
+          "required": [
+            "files",
+            "total",
+            "resolved",
+            "unresolved"
+          ],
+          "properties": {
+            "files": {
+              "type": "number"
+            },
+            "total": {
+              "type": "number"
+            },
+            "resolved": {
+              "type": "number"
+            },
+            "unresolved": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": true

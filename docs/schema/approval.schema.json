@@ -11,27 +11,55 @@
   ],
   "properties": {
     "approval_id": {
-      "type": ["string", "null"]
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "decision_id": {
-      "type": ["string", "null"]
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "proposal_id": {
       "type": "string"
     },
     "status": {
       "type": "string",
-      "enum": ["pending_scope", "scope_approved", "verified", "approved", "rejected", "verification_failed", "needs_changes"]
+      "enum": [
+        "pending_scope",
+        "scope_approved",
+        "verified",
+        "approved",
+        "rejected",
+        "verification_failed",
+        "needs_changes"
+      ]
     },
     "decision": {
-      "type": ["string", "null"],
-      "enum": ["approved", "rejected", "needs_changes", null]
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "approved",
+        "rejected",
+        "needs_changes",
+        null
+      ]
     },
     "decided_by": {
-      "type": ["string", "null"]
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "decided_at": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "format": "date-time"
     },
     "notes": {
@@ -45,6 +73,10 @@
     },
     "approval_required": {
       "type": "boolean"
+    },
+    "scope_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     }
   },
   "additionalProperties": false

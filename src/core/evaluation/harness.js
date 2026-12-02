@@ -467,7 +467,7 @@ async function runReviewContextProofTask(task, suiteRoot) {
   };
 }
 
-async function runSupportedSkillRoutingTask(task, suiteRoot) {
+async function runSupportedSkillRoutingTask(task, suiteRoot, options = {}) {
   const repo = resolve(suiteRoot, task.repo || ".");
   const tempRepo = createTempRepoCopy(repo);
   const cortexDir = join(tempRepo, ".cortex");
@@ -487,6 +487,7 @@ async function runSupportedSkillRoutingTask(task, suiteRoot) {
 
   const expectedSkillId = task.expectedSkillId || null;
   const supportState = deriveSkillSupportState(envelope.suggestedSkill?.support, {
+    now: options.now,
     evalSuiteStatusById: buildSingleEvalStatusMap(task.id || task.name, envelope.suggestedSkill?.id === expectedSkillId),
   });
   const repomixRequired = planRequiresRepomix(envelope.selectedContextPlan);
@@ -543,7 +544,7 @@ async function runSupportedSkillRoutingTask(task, suiteRoot) {
   };
 }
 
-async function runTask(task, suiteRoot) {
+async function runTask(task, suiteRoot, options = {}) {
   const started = Date.now();
   const repo = resolve(suiteRoot, task.repo || ".");
 
@@ -605,7 +606,7 @@ async function runTask(task, suiteRoot) {
       knownBlockingGaps = reviewResult.knownBlockingGaps;
       workflow = reviewResult.workflow;
     } else if (task.type === "supported-skill-routing") {
-      const supportedSkillResult = await runSupportedSkillRoutingTask(task, suiteRoot);
+      const supportedSkillResult = await runSupportedSkillRoutingTask(task, suiteRoot, options);
       metrics = supportedSkillResult.metrics;
       checks = supportedSkillResult.checks;
       knownBlockingGaps = supportedSkillResult.knownBlockingGaps;
@@ -645,16 +646,16 @@ async function runTask(task, suiteRoot) {
   }
 }
 
-function buildSupportedSkillSummaries(results) {
+function buildSupportedSkillSummaries(results, options = {}) {
   const evalSuiteStatusById = Object.fromEntries(
     results.map(result => [result.id, { pass: result.pass, outcome_status: result.metrics?.outcome_status || null }]),
   );
-  const supportedSkills = listSkills()
+  const supportedSkills = listSkills({now: options.now})
     .filter(skill => skill.support?.tier === SUPPORTED_SKILL_TIER)
     .sort((left, right) => left.id.localeCompare(right.id));
 
   return supportedSkills.map(skill => {
-    const supportState = deriveSkillSupportState(skill.support, { evalSuiteStatusById });
+    const supportState = deriveSkillSupportState(skill.support, { evalSuiteStatusById, now: options.now });
     const matchedResults = results.filter(result => skill.support?.evalSuiteIds?.includes(result.id));
     const latestResult = matchedResults[0] || null;
     return {
@@ -674,12 +675,12 @@ function buildSupportedSkillSummaries(results) {
   });
 }
 
-function buildEvaluationScorecard(results, outPath) {
+function buildEvaluationScorecard(results, outPath, options = {}) {
   const workflowResults = results.filter(result => result.type === "implementation-planning-workflow");
   const reviewContextResults = results.filter(result => result.type === "review-context-proof");
   const supportedSkillResults = results.filter(result => result.type === "supported-skill-routing");
   const proofResults = [...workflowResults, ...reviewContextResults];
-  const supportedSkillSummaries = buildSupportedSkillSummaries(results);
+  const supportedSkillSummaries = buildSupportedSkillSummaries(results, options);
   const subscoreSummary = Object.fromEntries(
     WORKFLOW_SUBSCORE_KEYS.map(name => {
       const passed = workflowResults.filter(result => result.subscores?.[name]?.pass === true).length;
@@ -849,7 +850,7 @@ function renderEvaluationScorecardMarkdown(scorecard) {
   return `${lines.join("\n")}\n`;
 }
 
-export async function runEvaluationSuite({ suiteDir, out = ".cortex/eval/results.json" } = {}) {
+export async function runEvaluationSuite({ suiteDir, out = ".cortex/eval/results.json" } = {}, options = {}) {
   if (!suiteDir) throw new Error("suite directory is required");
   const root = resolve(suiteDir);
   if (!existsSync(root)) throw new Error(`suite directory not found: ${suiteDir}`);
@@ -860,7 +861,7 @@ export async function runEvaluationSuite({ suiteDir, out = ".cortex/eval/results
   });
   const results = [];
   for (const task of tasks) {
-    results.push(await runTask(task, root));
+    results.push(await runTask(task, root, options));
   }
 
   const passed = results.filter(result => result.pass).length;
@@ -880,7 +881,7 @@ export async function runEvaluationSuite({ suiteDir, out = ".cortex/eval/results
     },
     results,
   };
-  report.scorecard = buildEvaluationScorecard(results, out);
+  report.scorecard = buildEvaluationScorecard(results, out, options);
 
   writeJson(out, report);
   writeText(report.scorecard.markdownPath, renderEvaluationScorecardMarkdown(report.scorecard));
